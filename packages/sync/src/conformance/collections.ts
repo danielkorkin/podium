@@ -616,11 +616,17 @@ export function describeCollectionStore(instantiation: SyncInstantiation): void 
             expect(cache.read(SESSION, 'S9')).toBeDefined()
             expect(replica.posture).toBe('bootstrapping')
             expect(cache.readLoadingSince()).not.toBeNull()
+            const fetches = server.fetches.length
             release()
             await fetching
             await until(() => replica.posture === 'live')
             await replica.settled()
+            await ticks()
+            await replica.settled()
             expect(replica.posture).toBe('live')
+            // The tree's answer brought what its records come with: going live
+            // asks the server for none of it again.
+            expect(server.fetches.slice(fetches)).toEqual([])
             expect(cache.readLoadingSince()).toBeNull()
             expect(marked(cache, tree('A1'))).toBe(true)
             expect(cache.read(ISSUE, 'D1')).toBeDefined()

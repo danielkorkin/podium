@@ -7,9 +7,14 @@ import { asMutationId } from '@podium/model'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createPoolTransactions } from './transactions'
 
-/** Machine commands paint a pending effect and dismissal removes it.
- * Session launches have their own placeholder (PoolLaunches, POD-6408). */
-const PAINTS_NOTHING = new Set(['sendText'])
+/** Commands with no row to paint for this input: the plain chat send, and an
+ *  effect without a command name, such as a start.
+ *  ADR 3 D6: absence is valid; they still show as pending. */
+const PAINTS_NOTHING = new Set([
+  // Starts paint from their own data (PoolLaunches, POD-6408).
+  'effectCreate',
+  'sendText',
+])
 
 /** One input that satisfies every reducer's reads. */
 const INPUT = {

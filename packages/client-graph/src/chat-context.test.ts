@@ -238,7 +238,7 @@ it('updates reference fields, ordering, resume ranking and membership without st
     publish(1, { status: 'live', archived: false })
     expect(seen.sessions.map((row) => row.sessionId)).toEqual(['first-session', 'second-session'])
     expect(seen.sessions[1]).toMatchObject({ status: 'live', archived: false })
-    // Once both twins exit, only the most recent conversation is listed again.
+    // Both parked again: rows of one conversation collapse to the most recent.
     publish(1, { status: 'exited' })
     expect(seen.sessions.map((row) => row.sessionId)).toEqual(['first-session'])
     pool.apply({
@@ -246,8 +246,8 @@ it('updates reference fields, ordering, resume ranking and membership without st
       rows: [{ kind: 'session', id: 'first-session', value: undefined }],
     })
     expect(seen.sessions.map((row) => row.sessionId)).toEqual(['second-session'])
-    publish(0, { title: 'Readmitted', resume: { kind: 'codex', value: 'distinct-native' } })
-    expect(seen.sessions.map((row) => row.sessionId)).toEqual(['first-session', 'second-session'])
+    publish(0, { title: 'Readmitted' })
+    expect(seen.sessions.map((row) => row.sessionId)).toEqual(['first-session'])
     expect(seen.sessions[0]?.title).toBe('Readmitted')
     pool.apply({
       type: 'replace',

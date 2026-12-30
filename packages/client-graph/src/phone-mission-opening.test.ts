@@ -327,8 +327,8 @@ it('a fresh offline kernel opens the cached phone mission from disk, refreshing,
         rootId,
         ready: opened.ready,
         tree: current.pool.collections.status(treeOf('R')),
-        // The crew holds models, which point back at their pool.
-        crewLoaded: settled(() => opened!.crew) !== LOADING,
+        // Ids: the models hold their pool, which JSON cannot print.
+        crew: settled(() => opened!.crew.map((session) => session.id)),
         readings,
       }),
     ).toBe(true)

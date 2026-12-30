@@ -172,7 +172,7 @@ it('keeps the loading port addressed before the pool import resolves', () => {
   }
 })
 
-it('anchors an archived shell with an invalid timestamp and releases addressed path observers', () => {
+it('anchors archived/shell sessions with invalid timestamps and releases addressed path observers', () => {
   const f = fixture([session('anchor', '/unlisted/sub', { agentKind: 'shell', lastActiveAt: '' })])
   let value = false,
     runs = 0
@@ -182,8 +182,11 @@ it('anchors an archived shell with an invalid timestamp and releases addressed p
   })
   try {
     expect(value).toBe(true)
-    expect(f.provider.hasWorktreeSession!('/unlisted')).toBe(true)
-    expect(f.provider.hasWorktreeSession!('/unlisted/s')).toBe(false)
+    // Containment is by path segment: a trailing slash names the same
+    // directory, and a sibling that shares the prefix is another one.
+    expect(f.provider.hasWorktreeSession!('/unlisted/')).toBe(true)
+    expect(f.provider.hasWorktreeSession!('/unlist')).toBe(false)
+    expect(f.provider.hasWorktreeSession!('/unlisted/su')).toBe(false)
     f.publish({
       type: 'update',
       rows: [
