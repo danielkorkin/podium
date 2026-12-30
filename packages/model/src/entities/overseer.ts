@@ -90,6 +90,10 @@ export const OVERSEER_ANSWER_IN_SESSION = 'You can answer it only in the session
 export const isAnsweredInSession = (entry: Pick<OverseerEntryWire, 'needs'>): boolean =>
   entry.needs === OVERSEER_ANSWER_IN_SESSION
 
+/** An offer has no id of its own: its session, and when it was made. What `promptId` says of one. */
+export const offerPromptId = (sessionId: string, createdAt: string): string =>
+  `offer:${sessionId}:${createdAt}`
+
 /** A run's or an entry's id: its time first, so ids in order are times in order. */
 export function overseerId(at: string, unique: string): string {
   return `${at}_${unique}`

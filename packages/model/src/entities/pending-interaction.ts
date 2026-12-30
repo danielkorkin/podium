@@ -413,6 +413,28 @@ export function isResumeTimeRecovery(reason: RecoveryAskReason): boolean {
   return (RESUME_TIME_RECOVERY_REASONS as readonly string[]).includes(reason)
 }
 
+/**
+ * WHETHER PODIUM CAN ANSWER THIS ASK, so that a person or the overseer may be offered answers for it
+ * anywhere but in the session itself. The one rule: the server decides with it what waits for the
+ * person, and the apps say before the person leaves what only they can answer.
+ *
+ * `structured`: the driver takes the answer. By keystrokes, two asks cannot be answered: a
+ * permission, whose menu differs from prompt to prompt, and a resume-time recovery, which holds the
+ * session in startup.
+ */
+export function podiumCanAnswer(ask: {
+  readonly kind: InteractionKind
+  readonly answerable: InteractionAnswerability
+  /** Only a recovery's `reason` is read. */
+  readonly payload?: unknown
+}): boolean {
+  if (ask.answerable === 'structured') return true
+  if (ask.kind === 'permission') return false
+  if (ask.kind !== 'recovery') return true
+  const reason = (ask.payload as { reason?: RecoveryAskReason } | null | undefined)?.reason
+  return reason === undefined || !isResumeTimeRecovery(reason)
+}
+
 export const RecoveryAsk = z.object({
   ...ASK_VERSION,
   reason: z.enum(['cache-miss', 'trust-prompt', 'context-overflow', 'unknown']),
