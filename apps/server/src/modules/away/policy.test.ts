@@ -181,6 +181,25 @@ describe('a question, a plan and the rest', () => {
     )
   })
 
+  it('take the more careful choice when they ask for something hard to undo', () => {
+    const by = (ask: InteractionAskSpec, over: object) =>
+      decidePrompt(ask, AwayPolicy.parse({ questions: 'accept', ...over })).by
+    const merge = question('Should I merge?', 'Yes', 'No')
+    expect(by(merge, { hardToUndo: 'hold' })).toBe('hold')
+    expect(by(merge, { hardToUndo: 'overseer' })).toBe('overseer')
+    expect(by(merge, { hardToUndo: 'accept' })).toBe('accept')
+    expect(by(merge, { questions: 'hold', hardToUndo: 'accept' })).toBe('hold')
+    // By the answer that would be taken, and by no other option.
+    expect(by(question('How to go on?', 'Deploy it', 'Wait'), { hardToUndo: 'hold' })).toBe('hold')
+    expect(by(question('How to go on?', 'Wait', 'Deploy it'), { hardToUndo: 'hold' })).toBe(
+      'accept',
+    )
+    expect(by(question('May I delete it?'), { hardToUndo: 'hold' })).toBe('hold')
+    // A plan is judged as a plan: its text would nearly always match.
+    const plan = spec('plan-approval', { plan: 'Build it, then merge it' })
+    expect(by(plan, { plans: 'accept', hardToUndo: 'hold' })).toBe('accept')
+  })
+
   it('wait for the person when they pay or sign in', () => {
     for (const ask of [
       question('Buy more credits?', 'Yes', 'No'),

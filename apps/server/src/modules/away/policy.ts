@@ -221,8 +221,11 @@ export function decideOffer(
   return recommended ? decideAction(recommended, policy) : withNothingToAccept(policy, 'offers')
 }
 
-const withNothingToAccept = (policy: AwayPolicy, kind: AwayPromptKind): AwayDecision => {
-  const decision = byPolicy(policy, kind)
+const withNothingToAccept = (
+  policy: AwayPolicy,
+  ...kinds: readonly AwayPromptKind[]
+): AwayDecision => {
+  const decision = byPolicy(policy, ...kinds)
   return decision.by === 'accept' ? { by: 'overseer' } : decision
 }
 
@@ -365,7 +368,11 @@ export function decidePrompt(
     case 'question': {
       const person = onlyThePerson(questionText(spec, recommended))
       if (person) return person
-      return recommended ? byPolicy(policy, 'questions') : withNothingToAccept(policy, 'questions')
+      // Its words and the answer that would be taken: "Should I merge?" merges.
+      const kinds: AwayPromptKind[] = HARD_WORDS.test(wordsOf(questionText(spec, recommended)))
+        ? ['questions', 'hardToUndo']
+        : ['questions']
+      return recommended ? byPolicy(policy, ...kinds) : withNothingToAccept(policy, ...kinds)
     }
     case 'plan-approval':
       return matches(PAYMENT_WORDS, spec.payload.plan) ? PAYMENT : byPolicy(policy, 'plans')
