@@ -174,8 +174,8 @@
   border: 1px solid var(--border-strong);
   align-self: center;
   transition:
-    background 150ms ease,
-    color 150ms ease;
+    background var(--motion-state) var(--motion-ease-out),
+    color var(--motion-state) var(--motion-ease-out);
 }
 [data-sonner-toast].cn-toast[data-styled="true"] [data-button]:hover {
   color: var(--text-strong, var(--foreground));
@@ -211,7 +211,7 @@
   height: var(--need-row-h);
 }
 .need-slot[data-phase="entering"] {
-  animation: need-slot-open var(--motion-move) var(--motion-ease-out);
+  animation: need-slot-open var(--motion-structure) var(--motion-ease-out);
 }
 .need-slot[data-phase="exiting"] {
   overflow: hidden;

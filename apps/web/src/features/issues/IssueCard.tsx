@@ -102,7 +102,7 @@ function StateSlot({ slot }: { slot: CardStateSlot }): JSX.Element | null {
         >
           <span className="h-[3px] w-[26px] overflow-hidden rounded-full bg-muted">
             <span
-              className="block h-full rounded-full bg-[var(--neutral)] transition-[width] duration-300"
+              className="block h-full rounded-full bg-[var(--neutral)] transition-[width] duration-(--motion-structure)"
               style={{ width: `${Math.round((slot.done / slot.total) * 100)}%` }}
             />
           </span>
@@ -269,7 +269,7 @@ const IssueCardLeaf = observer(function IssueCardLeaf({
           // objects. Separation between things must beat separation within one.
           'flex w-full select-none flex-col gap-1.5 rounded-[9px] p-3 text-left',
           'surface-mix-6 surface-base-card surface-hairline-24 border',
-          'transition-[background-color,border-color] duration-150 ease-out',
+          'transition-[background-color,border-color]',
           // Hover is conditioned on the selection rather than layered over it.
           // Both write `background-color` from one class each, so the variant
           // won on source order and putting the mouse on a SELECTED card took
@@ -413,7 +413,7 @@ const IssueCardLeaf = observer(function IssueCardLeaf({
           // title runs 56px rather than 24 — at 24 the text stopped dead a few
           // pixels from a yellow slab instead of receding under it. Only the
           // button takes the pointer: a press on the fade opens the card.
-          className="pointer-events-none absolute right-3 bottom-3 flex translate-y-0.5 items-center gap-1 pl-14 opacity-0 transition-[opacity,transform] duration-150 ease-out group-hover/card:translate-y-0 group-hover/card:opacity-100 focus-within:translate-y-0 focus-within:opacity-100"
+          className="pointer-events-none absolute right-3 bottom-3 flex translate-y-0.5 items-center gap-1 pl-14 opacity-0 transition-[opacity,transform] group-hover/card:translate-y-0 group-hover/card:opacity-100 focus-within:translate-y-0 focus-within:opacity-100"
           style={{
             background:
               'linear-gradient(90deg, transparent, color-mix(in srgb, var(--neutral) calc(11 * var(--surface-tint-scale, 1%)), var(--card)) 56px)',

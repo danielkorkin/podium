@@ -178,6 +178,6 @@ describe('the message foot’s two registers, in the stylesheet', () => {
 
   it('brings the clock up under the pointer, on the design’s curve', () => {
     expect(css).toMatch(/\.transcript-row:hover \.msg-foot \.chat-clk[\s\S]{0,80}opacity:\s*1/)
-    expect(block('.msg-foot .chat-clk')).toMatch(/280ms cubic-bezier\(0\.22, 1, 0\.36, 1\)/)
+    expect(block('.msg-foot .chat-clk')).toContain('var(--motion-state) var(--motion-ease-out)')
   })
 })

@@ -38,7 +38,7 @@ export const FinishedFold = observer(function FinishedFold({
           size={12}
           aria-hidden="true"
           className={cn(
-            '-ml-[18px] text-text-dim transition-transform duration-(--motion-fold) ease-(--motion-ease-fold)',
+            '-ml-[18px] text-text-dim transition-transform duration-(--motion-structure)',
             open && 'rotate-90',
           )}
         />

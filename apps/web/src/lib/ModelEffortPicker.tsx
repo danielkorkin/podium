@@ -87,7 +87,7 @@ const PickerButton = forwardRef<HTMLButtonElement, PickerProps>(
         type="button"
         data-pressable
         className={cn(
-          'inline-flex h-7 min-w-0 items-center gap-1.5 rounded-[7px] px-2 text-[12px] leading-none text-text-dim transition-colors duration-150 hover:bg-accent hover:text-text-strong focus-visible:outline-2 focus-visible:outline-ring aria-expanded:bg-accent aria-expanded:text-text-strong disabled:cursor-default disabled:hover:bg-transparent disabled:hover:text-text-dim motion-reduce:transition-none',
+          'inline-flex h-7 min-w-0 items-center gap-1.5 rounded-[7px] px-2 text-[12px] leading-none text-text-dim transition-colors hover:bg-accent hover:text-text-strong focus-visible:outline-2 focus-visible:outline-ring aria-expanded:bg-accent aria-expanded:text-text-strong disabled:cursor-default disabled:hover:bg-transparent disabled:hover:text-text-dim motion-reduce:transition-none',
           className,
         )}
         {...(props as ComponentProps<'button'>)}

@@ -1,11 +1,12 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react'
+import { MOTION_STATE_MS } from '@/lib/motion/tokens'
 
 /** The bar's own exit animation, before the undo row takes its place. */
-export const OFFER_EXIT_MS = 180
+export const OFFER_EXIT_MS = MOTION_STATE_MS
 /** How long the offer stays recoverable before the server write goes out. */
 export const OFFER_UNDO_MS = 10_000
 /** The undo row's fade, run inside the tail of the undo window. */
-export const OFFER_UNDO_FADE_MS = 500
+export const OFFER_UNDO_FADE_MS = MOTION_STATE_MS
 
 export type OfferDismissalPhase = 'visible' | 'leaving' | 'undo' | 'undo-leaving'
 

@@ -340,14 +340,6 @@ export function groupGatingPace(g: AccountQuotaGroup, nowMs: number): QuotaPace 
   return windowPace(worst, nowMs)
 }
 
-/** A one-shot bar surge fires only on a real jump, not a 60s poll tick. */
-export const QUOTA_SURGE_DELTA = 15
-
-export function quotaSurge(prev: number | undefined, next: number): boolean {
-  if (prev === undefined) return false
-  return Math.abs(next - prev) >= QUOTA_SURGE_DELTA
-}
-
 /**
  * The one-line answer to "will quota get me to the reset?" shown in the quota
  * popover header. Derived from the worst *gating* window across every ok

@@ -165,7 +165,7 @@ function ConditionLabel({
       return (
         <>
           <span className="sync-bad">
-            <WifiOff size={12} aria-hidden="true" className="sync-pulse" />
+            <WifiOff size={12} aria-hidden="true" />
             <span>Offline</span>
           </span>
           {queued > 0 && <span className="sync-sub">· {queued} queued</span>}

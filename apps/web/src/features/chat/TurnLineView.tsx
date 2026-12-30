@@ -10,6 +10,7 @@ import { observer } from 'mobx-react-lite'
 import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useAgeNow } from '@/lib/clock-hooks'
 import { renderMarkdown } from '@/lib/markdown'
+import { EASE_OUT_CSS, MOTION_STATE_MS, MOTION_STRUCTURE_MS } from '@/lib/motion/tokens'
 import { WorkingMark } from '@/lib/motion/WorkingMark'
 import { cn } from '@/lib/utils'
 import { ChatBlockView, StableMarkdown } from './ChatBlockView'
@@ -127,12 +128,12 @@ function Phrase({
         { opacity: 0, transform: 'translateY(7px)' },
         { opacity: 1, transform: 'translateY(0)' },
       ],
-      { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' },
+      { duration: MOTION_STRUCTURE_MS, easing: EASE_OUT_CSS },
     )
     // Cancelling on unmount/supersession rejects the finished promise; nobody awaits it, so
     // observe the rejection rather than leave an unhandled AbortError.
     void animation.finished.catch(() => {})
-    const timer = setTimeout(() => setLeaving(undefined), 220)
+    const timer = setTimeout(() => setLeaving(undefined), MOTION_STRUCTURE_MS)
     return () => {
       // Canceling rejects `finished`. Browsers mark that rejection handled;
       // happy-dom does not, so without a handler every canceled phrase change
@@ -191,7 +192,7 @@ export const TurnLineView = observer(function TurnLineView({
       setRetiringMark(false)
       return
     }
-    const timer = setTimeout(() => setRetiringMark(false), 200)
+    const timer = setTimeout(() => setRetiringMark(false), MOTION_STATE_MS)
     return () => clearTimeout(timer)
   }, [live])
   // A fold with no closer yet ends, at the earliest, where the agent last

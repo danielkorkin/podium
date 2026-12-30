@@ -3,12 +3,6 @@
    the `.worker-label` / `.worker-name` class names are kept only as hooks for the
    `.dot.parked + .worker-label .worker-name` rule below (hibernated row look). */
 
-@keyframes conn-pulse {
-  50% {
-    opacity: 0.35;
-  }
-}
-
 /* ── Transcript / document layout ───────────────────────────────────────────
    Each message row is a flex container: a narrow left-rail column (3px wide +
    12px gap) and a body column. Rails are only shown for user messages (--info)
@@ -266,7 +260,7 @@
      corners, or the line shows through them. */
   background: linear-gradient(to bottom, var(--card) 24px, transparent 24px);
   pointer-events: none;
-  animation: brief-shelf-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: brief-shelf-in var(--motion-structure) var(--motion-ease-out) both;
 }
 .brief-shelf {
   box-sizing: border-box;
@@ -346,7 +340,7 @@ html[data-density="compact"] .brief-shelf {
      the shelf making room, which is what it is. Height is the only property
      that can carry this, so it is the one that animates; the distance is
      measured, so the easing is spent on the text and not on empty space. */
-  transition: max-height 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: max-height var(--motion-structure) var(--motion-ease-out);
 }
 /* The fade is only for a brief that is ACTUALLY cut — a two-line message inside
    a three-line clamp must not have its last line dimmed for nothing. It starts
@@ -428,7 +422,7 @@ html[data-density="compact"] .brief-shelf {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-dim, var(--muted-foreground));
-  transition: color 160ms ease;
+  transition: color var(--motion-state) var(--motion-ease-out);
 }
 .brief-shelf-toggle:hover {
   color: var(--text-strong);
@@ -814,8 +808,8 @@ html[data-density="compact"] .brief-shelf {
   color: color-mix(in oklab, var(--muted-foreground) 62%, transparent);
   cursor: pointer;
   transition:
-    color 120ms ease,
-    background-color 120ms ease;
+    color var(--motion-press) var(--motion-ease-out),
+    background-color var(--motion-press) var(--motion-ease-out);
 }
 .chat-rail-btn:hover {
   background: color-mix(in oklab, var(--foreground) 7%, transparent);
@@ -1094,7 +1088,7 @@ html[data-density="compact"] .brief-shelf {
   gap: 8px;
   color: var(--text-dim, var(--muted-foreground));
   font-size: 11px;
-  transition: color 120ms ease;
+  transition: color var(--motion-press) var(--motion-ease-out);
 }
 button.pane-branch {
   cursor: pointer;
@@ -1417,7 +1411,7 @@ button.pane-branch:hover {
   color: var(--muted-foreground);
   text-align: left;
   cursor: pointer;
-  transition: color 120ms ease-out;
+  transition: color var(--motion-press) var(--motion-ease-out);
 }
 .compaction-note-head:hover {
   color: var(--foreground);
@@ -1453,7 +1447,7 @@ button.pane-branch:hover {
   font-size: 11px;
 }
 .compaction-note-chevron {
-  transition: transform 120ms ease-out;
+  transition: transform var(--motion-press) var(--motion-ease-out);
 }
 .compaction-note-head[aria-expanded="true"] .compaction-note-chevron {
   transform: rotate(90deg);
@@ -1655,7 +1649,7 @@ button.pane-branch:hover {
   text-align: left;
   cursor: pointer;
   color: var(--quiet-ink);
-  transition: color 160ms ease;
+  transition: color var(--motion-state) var(--motion-ease-out);
 }
 .work-line-row:hover,
 .work-line[data-open="true"] > .work-line-row {
@@ -1674,7 +1668,7 @@ button.pane-branch:hover {
   width: 15px;
   height: 15px;
   color: var(--quiet-mark);
-  transition: color 160ms ease;
+  transition: color var(--motion-state) var(--motion-ease-out);
 }
 .work-line-row:hover .work-line-glyph,
 .work-line[data-open="true"] > .work-line-row .work-line-glyph {
@@ -1724,7 +1718,7 @@ button.pane-branch:hover {
   font-variant-numeric: tabular-nums;
   color: var(--quiet-mark);
   opacity: 0;
-  transition: opacity 160ms ease;
+  transition: opacity var(--motion-state) var(--motion-ease-out);
 }
 .work-line-chev {
   flex: none;
@@ -1733,7 +1727,7 @@ button.pane-branch:hover {
   margin-left: -4px;
   color: var(--quiet-mark);
   transform: rotate(0deg);
-  transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform var(--motion-structure) var(--motion-ease-out);
 }
 .work-line[data-open="true"] > .work-line-row .work-line-chev {
   transform: rotate(90deg);
@@ -1750,7 +1744,7 @@ button.pane-branch:hover {
   margin: 2px 0 6px 7px;
   padding-left: 18px;
   border-left: 1px solid var(--chat-rule);
-  animation: work-line-unfold 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: work-line-unfold var(--motion-structure) var(--motion-ease-out);
 }
 .work-line-list .work-line {
   margin: 0;
@@ -1853,7 +1847,7 @@ button.pane-branch:hover {
   grid-area: 1 / 1;
   display: grid;
   place-items: center;
-  transition: opacity 200ms;
+  transition: opacity var(--motion-state) var(--motion-ease-out);
 }
 .tl-spin {
   color: var(--live);
@@ -1883,7 +1877,7 @@ button.pane-branch:hover {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  animation: tl-leave 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: tl-leave var(--motion-structure) var(--motion-ease-out) both;
 }
 .tl-meta {
   display: flex;
@@ -1895,7 +1889,7 @@ button.pane-branch:hover {
   font-variant-numeric: tabular-nums;
   color: var(--quiet-mark);
   opacity: 0;
-  transition: opacity 160ms;
+  transition: opacity var(--motion-state) var(--motion-ease-out);
 }
 .turn-line:is([data-state="live"], [data-state="paused"], [data-open="true"])
   > .work-line-row
@@ -1961,7 +1955,7 @@ button.pane-branch:hover {
   line-height: 30px;
 }
 .turn-entry.is-new {
-  animation: tl-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: tl-in var(--motion-structure) var(--motion-ease-out) both;
 }
 .turn-entry-context .transcript-row {
   display: block;
@@ -1985,7 +1979,7 @@ button.pane-branch:hover {
 .tl-answer {
   display: grid;
   grid-template-rows: 1fr;
-  transition: grid-template-rows 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: grid-template-rows var(--motion-structure) var(--motion-ease-out);
 }
 .tl-answer > div {
   min-height: 0;
@@ -1998,8 +1992,8 @@ button.pane-branch:hover {
   opacity: 1;
   transform: translateY(0);
   transition:
-    opacity 220ms 60ms,
-    transform 220ms 60ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    opacity var(--motion-state) var(--motion-ease-out),
+    transform var(--motion-structure) var(--motion-ease-out);
 }
 @starting-style {
   .tl-answer.is-new {
@@ -2141,12 +2135,12 @@ button.pane-branch:hover {
 .work-line-time,
 .work-line-glyph {
   transition:
-    color 320ms ease,
-    opacity 160ms ease;
+    color var(--motion-state) var(--motion-ease-out),
+    opacity var(--motion-state) var(--motion-ease-out);
 }
 @media (prefers-reduced-motion: no-preference) {
   .work-line[data-settle="true"] .work-line-glyph {
-    animation: work-line-settle 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    animation: work-line-settle var(--motion-structure) var(--motion-ease-out);
   }
 }
 @keyframes work-line-settle {
@@ -2167,7 +2161,7 @@ button.pane-branch:hover {
    mount, so painting a transcript of finished runs replays none of them. */
 @media (prefers-reduced-motion: no-preference) {
   .work-line[data-push="true"] .work-line-row {
-    animation: work-line-push 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    animation: work-line-push var(--motion-structure) var(--motion-ease-out);
   }
 }
 @keyframes work-line-push {
@@ -2276,7 +2270,7 @@ button.pane-branch:hover {
   /* Resolve in at 180ms. `both` holds opacity 0 through the delay, so a read that
      beats it — the warm-miss p50 is 188ms — never blinks anything on screen, and
      no JS timer or extra state exists to get out of step with the read. */
-  animation: transcript-cold-in 160ms ease-out 180ms both;
+  animation: transcript-cold-in var(--motion-state) var(--motion-ease-out) 180ms both;
 }
 @keyframes transcript-cold-in {
   from {
@@ -2392,7 +2386,7 @@ button.pane-branch:hover {
   font-size: var(--shell-type-micro);
   line-height: var(--shell-leading-micro);
   color: var(--text-dim, var(--muted-foreground));
-  animation: transcript-cold-in 200ms ease-out 1200ms both;
+  animation: transcript-cold-in var(--motion-structure) var(--motion-ease-out) 1200ms both;
 }
 .transcript-cold-note.is-compact {
   margin-top: 14px;
@@ -2461,7 +2455,7 @@ button.pane-branch:hover {
   flex: none;
   width: 100%;
   padding-bottom: 2px;
-  animation: transcript-standby-in 260ms cubic-bezier(0.22, 0.8, 0.28, 1) both;
+  animation: transcript-standby-in var(--motion-structure) var(--motion-ease-out) both;
 }
 /* Hanging caret: the block is indented by the caret's own column, so the
    question, the note and the coordinates all start on the same axis and only
@@ -2532,7 +2526,7 @@ button.pane-branch:hover {
   /* Dim, not Faint: the folder is the fact that stops an operator prompting the
      wrong worktree, so it has to be READ, not merely present. */
   color: var(--text-dim, var(--muted-foreground));
-  animation: transcript-standby-in 260ms cubic-bezier(0.22, 0.8, 0.28, 1) 70ms both;
+  animation: transcript-standby-in var(--motion-structure) var(--motion-ease-out) both;
 }
 .transcript-standby-where > span {
   min-width: 0;
@@ -2589,8 +2583,8 @@ button.pane-branch:hover {
   font-size: var(--shell-type-micro);
   cursor: pointer;
   transition:
-    color 120ms ease,
-    background-color 120ms ease;
+    color var(--motion-press) var(--motion-ease-out),
+    background-color var(--motion-press) var(--motion-ease-out);
 }
 .transcript-pager:hover:not(:disabled) {
   background: color-mix(in oklab, var(--foreground) 4%, transparent);
@@ -2727,8 +2721,8 @@ button.pane-branch:hover {
   color: inherit;
   text-align: left;
   transition:
-    border-color 140ms ease,
-    background-color 140ms ease;
+    border-color var(--motion-state) var(--motion-ease-out),
+    background-color var(--motion-state) var(--motion-ease-out);
 }
 .handoff-transcript-card:hover {
   border-color: var(--border-strong);
@@ -3179,7 +3173,7 @@ button.pane-branch:hover {
    pointer or keyboard focus, with the copy and quote actions. */
 .msg-foot .chat-clk {
   opacity: 0;
-  transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity var(--motion-state) var(--motion-ease-out);
 }
 .transcript-row:hover .msg-foot .chat-clk,
 .msg-foot:focus-within .chat-clk {
@@ -3191,8 +3185,8 @@ button.pane-branch:hover {
   opacity: 0;
   transform: translateY(2px);
   transition:
-    opacity 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    opacity var(--motion-state) var(--motion-ease-out),
+    transform var(--motion-structure) var(--motion-ease-out);
 }
 .transcript-row:hover .msg-tools,
 .msg-foot:focus-within .msg-tools {
@@ -3209,8 +3203,8 @@ button.pane-branch:hover {
   color: var(--text-dim, var(--muted-foreground));
   cursor: pointer;
   transition:
-    color 160ms ease,
-    background-color 160ms ease;
+    color var(--motion-state) var(--motion-ease-out),
+    background-color var(--motion-state) var(--motion-ease-out);
 }
 .msg-action:hover {
   background: var(--chat-chip);
@@ -3289,63 +3283,6 @@ button.pane-branch:hover {
 .pane-state-bar-word {
   color: var(--text-strong, var(--foreground));
 }
-/* Waking is the one lifecycle state that resolves by itself, so it carries a
-   quiet loop instead of a static mark. A low-dose `--live` wash crosses the
-   existing chrome while the glyph tilts toward the same semantic moving color;
-   the bar's footprint, surface, copy and emphasis stay unchanged. */
-.pane-state-bar-waking {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-}
-.pane-state-bar-waking::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0 auto 0 -24%;
-  width: 22%;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in srgb, var(--live, var(--info)) 7%, transparent),
-    transparent
-  );
-  content: "";
-  filter: blur(2px);
-  pointer-events: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .pane-state-bar-waking::before {
-    animation: pane-state-wake-wash 4.2s cubic-bezier(0.46, 0, 0.54, 1) infinite;
-  }
-  .pane-state-bar-waking .pane-state-bar-mark {
-    animation: pane-state-wake-mark 4.2s ease-in-out infinite;
-  }
-}
-@keyframes pane-state-wake-wash {
-  0% {
-    opacity: 0;
-    transform: translateX(0);
-  }
-  15%,
-  82% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translateX(565%);
-  }
-}
-@keyframes pane-state-wake-mark {
-  0%,
-  100% {
-    color: var(--text-faint, var(--muted-foreground));
-    transform: rotate(-5deg);
-  }
-  50% {
-    color: var(--live, var(--info));
-    transform: rotate(5deg);
-  }
-}
 .pane-state-bar[data-tone="fault"] .pane-state-bar-mark,
 .pane-state-bar[data-tone="fault"] .pane-state-bar-word {
   color: var(--warning, var(--destructive));
@@ -3388,7 +3325,7 @@ button.pane-branch:hover {
   /* The sending → working hand-off no longer remounts the row (see
      TranscriptTail), so the two tones are a fade rather than a cut. Colour only:
      the box is fixed by .feed-tail-slot and nothing here may move. */
-  transition: color 240ms ease;
+  transition: color var(--motion-state) var(--motion-ease-out);
 }
 @media (prefers-reduced-motion: reduce) {
   .feed-tail {
@@ -3534,7 +3471,7 @@ button.pane-branch:hover {
    remounts and replays), then total stillness. */
 @media (prefers-reduced-motion: no-preference) {
   .feed-tail {
-    animation: feed-tail-arrive 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    animation: feed-tail-arrive var(--motion-structure) var(--motion-ease-out);
   }
 }
 @keyframes feed-tail-arrive {
@@ -3556,7 +3493,7 @@ button.pane-branch:hover {
 @media (prefers-reduced-motion: no-preference) {
   .transcript-placeholder,
   .transcript-arrive {
-    animation: transcript-arrive 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    animation: transcript-arrive var(--motion-state) var(--motion-ease-out);
   }
   /* THE CARD ARRIVES AS A CARD (POD-993 round 2). A row of prose slides up six
      pixels; the operator's turn is an OBJECT, so it comes in from a little
@@ -3564,7 +3501,7 @@ button.pane-branch:hover {
      the difference between "text appeared" and "your message landed", and it is
      the whole of what makes pressing send feel like sending. */
   .transcript-arrive-bubble {
-    animation: transcript-arrive-bubble 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: transcript-arrive-bubble var(--motion-structure) var(--motion-ease-out) both;
   }
 }
 @keyframes transcript-arrive {
@@ -3691,7 +3628,7 @@ button.pane-branch:hover {
 .offer-dock {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 340ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: grid-template-rows var(--motion-structure) var(--motion-ease-out);
 }
 .offer-dock--open {
   grid-template-rows: 1fr;
@@ -3707,8 +3644,8 @@ button.pane-branch:hover {
   transform: translateY(12px);
   opacity: 0;
   transition:
-    transform 340ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 240ms ease-out;
+    transform var(--motion-structure) var(--motion-ease-out),
+    opacity var(--motion-state) var(--motion-ease-out);
 }
 .offer-dock--open .offer-dock-inner {
   transform: none;
@@ -3733,10 +3670,10 @@ button.pane-branch:hover {
   opacity: 1;
   transform: translateY(0);
   transition:
-    border-color 160ms ease,
-    background-color 160ms ease,
-    opacity 180ms ease,
-    transform 180ms ease;
+    border-color var(--motion-state) var(--motion-ease-out),
+    background-color var(--motion-state) var(--motion-ease-out),
+    opacity var(--motion-state) var(--motion-ease-out),
+    transform var(--motion-state) var(--motion-ease-out);
 }
 .offer-fold-root--expanded {
   background: color-mix(in srgb, var(--attention) 2.6%, transparent);
@@ -3773,8 +3710,8 @@ button.pane-branch:hover {
   line-height: 1;
   white-space: nowrap;
   transition:
-    opacity 100ms ease,
-    transform 100ms ease;
+    opacity var(--motion-press) var(--motion-ease-out),
+    transform var(--motion-press) var(--motion-ease-out);
 }
 .offer-fold-primary:hover {
   opacity: 0.85;
@@ -3853,7 +3790,7 @@ button.pane-branch:hover {
   gap: 2px;
 }
 .offer-fold-chevron svg {
-  transition: transform 180ms ease;
+  transition: transform var(--motion-state) var(--motion-ease-out);
 }
 .offer-fold-root--expanded .offer-fold-chevron svg {
   transform: rotate(180deg);
@@ -3867,8 +3804,8 @@ button.pane-branch:hover {
   grid-template-rows: 0fr;
   opacity: 0;
   transition:
-    grid-template-rows var(--offer-lift-motion, 240ms ease-out),
-    opacity 160ms ease;
+    grid-template-rows var(--offer-lift-motion, var(--motion-structure) var(--motion-ease-out)),
+    opacity var(--motion-state) var(--motion-ease-out);
 }
 .offer-fold-root--expanded .offer-fold-detail {
   grid-template-rows: 1fr;
@@ -3907,7 +3844,7 @@ button.pane-branch:hover {
   color: var(--text-dim);
   font-size: 11px;
   opacity: 1;
-  transition: opacity 500ms ease;
+  transition: opacity var(--motion-state) var(--motion-ease-out);
 }
 .offer-fold-undo--leaving {
   opacity: 0;
@@ -3991,7 +3928,7 @@ button.pane-branch:hover {
 /* Dismiss is a way out, not a peer of the chevron: it waits for the pointer. */
 .offer-card-dismiss {
   opacity: 0;
-  transition: opacity 140ms ease;
+  transition: opacity var(--motion-state) var(--motion-ease-out);
 }
 .offer-card:hover .offer-card-dismiss,
 .offer-card-dismiss:focus-visible {
@@ -4086,7 +4023,7 @@ button.pane-branch:hover {
   border: 1px solid var(--border-strong);
   border-radius: 7px;
   background: var(--well-floor);
-  transition: border-color 120ms ease;
+  transition: border-color var(--motion-press) var(--motion-ease-out);
 }
 .offer-evidence-tile:hover .offer-evidence-preview {
   border-color: color-mix(in srgb, var(--primary) 60%, var(--border-strong));
@@ -4143,7 +4080,7 @@ button.pane-branch:hover {
   line-height: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transition: color 120ms ease;
+  transition: color var(--motion-press) var(--motion-ease-out);
 }
 .offer-evidence-tile:hover .offer-evidence-caption {
   color: var(--text-strong);
@@ -4184,7 +4121,7 @@ button.pane-branch:hover {
    falls back to the in-flow reveal above. */
 :root {
   /* Ease-out: the pane leaves fast and settles under the header. */
-  --offer-lift-motion: 240ms ease-out;
+  --offer-lift-motion: var(--motion-structure) var(--motion-ease-out);
 }
 /* The seat reads its OWN copy of the number, not the panel's: chat mode keeps
    the native dock mounted at zero height so it can animate away, and a seat
@@ -4225,7 +4162,7 @@ button.pane-branch:hover {
   overflow: hidden;
   transition:
     height var(--offer-lift-motion),
-    opacity 160ms ease;
+    opacity var(--motion-state) var(--motion-ease-out);
 }
 .offer-fold-root--lifted .offer-fold-detail-clip {
   height: 100%;
@@ -4255,7 +4192,7 @@ button.pane-branch:hover {
 .offer-feedback {
   max-height: 160px;
   overflow: hidden;
-  animation: offer-feedback-reveal 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: offer-feedback-reveal var(--motion-structure) var(--motion-ease-out) both;
 }
 @media (prefers-reduced-motion: reduce) {
   .offer-dock,
@@ -4600,9 +4537,9 @@ html[data-density="compact"] .chat-md {
   cursor: pointer;
   opacity: 0;
   transition:
-    opacity 0.12s ease,
-    color 0.12s ease,
-    background-color 0.12s ease;
+    opacity var(--motion-press) var(--motion-ease-out),
+    color var(--motion-press) var(--motion-ease-out),
+    background-color var(--motion-press) var(--motion-ease-out);
 }
 .chat-md pre > .code-copy::after,
 .markdown-preview pre > .code-copy::after {
@@ -5074,7 +5011,7 @@ a.ref-link--session::before {
   background: color-mix(in oklab, black 62%, transparent);
   backdrop-filter: blur(7px) saturate(0.4);
   outline: none;
-  animation: calm-reader-fade 180ms ease-out both;
+  animation: calm-reader-fade var(--motion-state) var(--motion-ease-out) both;
 }
 
 .calm-reader-sheet {
@@ -5088,7 +5025,7 @@ a.ref-link--session::before {
   background: color-mix(in oklab, var(--background) 97%, var(--muted));
   border-inline: 1px solid color-mix(in oklab, var(--border) 78%, transparent);
   box-shadow: 0 0 120px rgb(0 0 0 / 40%);
-  animation: calm-reader-arrive 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: calm-reader-arrive var(--motion-structure) var(--motion-ease-out) both;
 }
 
 .calm-reader-header {
@@ -5200,7 +5137,7 @@ a.ref-link--session::before {
   text-wrap: balance;
   overflow-wrap: anywhere;
   border-radius: 6px;
-  transition: color 160ms ease;
+  transition: color var(--motion-state) var(--motion-ease-out);
 }
 
 .calm-reader-outline button[data-level="3"] {

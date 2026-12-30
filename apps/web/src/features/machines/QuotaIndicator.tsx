@@ -32,7 +32,6 @@ import { useResolvedDescriptors } from '@/lib/harness-descriptors'
 import { cn } from '@/lib/utils'
 import { HealthPopover } from './HealthPopover'
 import { QuotaPanel } from './QuotaPanel'
-import { useQuotaSurge } from './useQuotaSurge'
 
 // Severity → status-strip colors, matching the host memory glyph's contract
 // (HostIndicators): the bar fill is always tinted; the icon stays neutral while
@@ -148,11 +147,6 @@ export function QuotaIndicator({
   const descriptors = useResolvedDescriptors((machines ?? []).map((m) => m.machineId))
   const groups = groupQuotaByAccount(machines ?? [])
   const pools = quotaPools(groups)
-  const surging = useQuotaSurge(
-    pools.flatMap((pool) =>
-      pool.percent === null ? [] : [{ key: pool.group.key, percent: pool.percent }],
-    ),
-  )
   if (!machines || groups.length === 0) return null
 
   const worst = worstPercent(groups)
@@ -203,14 +197,7 @@ export function QuotaIndicator({
                   </span>
                 )
                 return (
-                  <span
-                    key={group.key}
-                    className={cn(
-                      'header-quota-pool',
-                      surging.has(group.key) && 'header-quota-surge',
-                    )}
-                    data-harness={group.agent}
-                  >
+                  <span key={group.key} className="header-quota-pool" data-harness={group.agent}>
                     <QuotaHarnessIcon agent={group.agent} descriptors={descriptors} />
                     <span className="header-mark">{agentShortLabel(group.agent, descriptors)}</span>
                     {/* The fallback rail exists only for a pool that reports

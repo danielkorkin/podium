@@ -181,7 +181,7 @@ export function ExitedBanner(props: ExitedProps & { waking?: boolean }): JSX.Ele
   // reported, not offered again. It also stops being a FAULT while it runs —
   // the process is on its way back, which is the parked tone, not the warning
   // ink an exit earns.
-  if (props.waking) return <WakingBar mark={<RotateCcw size={13} strokeWidth={1.7} />} />
+  if (props.waking) return <WakingBar />
   return (
     <div className="pane-state-bar" data-tone="fault">
       <span className="pane-state-bar-mark" aria-hidden="true">
@@ -203,17 +203,17 @@ export function ExitedBanner(props: ExitedProps & { waking?: boolean }): JSX.Ele
 
 /**
  * The state bar while a wake is in flight — the SAME object as the two below,
- * in the parked tone, with the state's own word in strong ink and the glyph
- * pulsing because this state is the one that ends by itself (POD-762).
+ * in the parked tone, with the state's own word in strong ink and a spinner
+ * because this state is the one that ends by itself (POD-762).
  *
  * It is a live region: unlike "Hibernated" or "Exited", which are true when you
  * arrive, this one appears in answer to a key the operator just pressed.
  */
-function WakingBar({ mark, queuedCount = 0 }: { mark: JSX.Element; queuedCount?: number }) {
+function WakingBar({ queuedCount = 0 }: { queuedCount?: number }) {
   return (
     <div className="pane-state-bar pane-state-bar-waking" data-tone="parked" role="status">
       <span className="pane-state-bar-mark" aria-hidden="true">
-        {mark}
+        <Spinner size={12} />
       </span>
       <span className="pane-state-bar-copy">
         <span className="pane-state-bar-word">Waking</span> the agent — your{' '}
@@ -245,8 +245,7 @@ export function HibernatedBanner({
   queuedCount?: number
 }): JSX.Element {
   const action = recoveryAction('parked', 'resume')
-  if (waking)
-    return <WakingBar mark={<Moon size={13} strokeWidth={1.7} />} queuedCount={queuedCount} />
+  if (waking) return <WakingBar queuedCount={queuedCount} />
   return (
     <div className="pane-state-bar" data-tone="parked">
       <span className="pane-state-bar-mark" aria-hidden="true">
@@ -289,8 +288,7 @@ export function IssueOutcomeBanner({
   queuedCount?: number
 }): JSX.Element {
   const Mark = outcome.kind === 'landed' ? Check : Minus
-  if (waking)
-    return <WakingBar mark={<Mark size={13} strokeWidth={1.7} />} queuedCount={queuedCount} />
+  if (waking) return <WakingBar queuedCount={queuedCount} />
   return (
     <div
       className="pane-state-bar"

@@ -71,8 +71,8 @@
   text-align: left;
   cursor: pointer;
   transition:
-    border-color 120ms ease,
-    box-shadow 120ms ease;
+    border-color var(--motion-press) var(--motion-ease-out),
+    box-shadow var(--motion-press) var(--motion-ease-out);
 }
 .chat-image-tile:hover {
   border-color: var(--text-dim);

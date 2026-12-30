@@ -20,6 +20,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
+import { EASE_OUT_CSS, MOTION_STRUCTURE_MS } from '@/lib/motion/tokens'
 import { useReducedMotion } from '@/lib/use-reduced-motion'
 import { cn } from '@/lib/utils'
 
@@ -41,14 +42,6 @@ export const SIDEBAR_WIDTH_KEY = 'podium:sidebar:width'
 export const SIDEBAR_WIDTH_MIN = 240
 export const SIDEBAR_WIDTH_MAX = 360
 export const SIDEBAR_WIDTH_DEFAULT = 306
-
-/** Motion for the right dock entering and leaving the layout. */
-export const COLLAPSE_MS = 280
-export const COLLAPSE_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
-
-/** Flight Deck width motion. Section height folds use their own timing. */
-export const COLUMN_FOLD_MS = 240
-export const COLUMN_FOLD_EASE = 'cubic-bezier(0.4, 0.4, 0.15, 1)'
 
 export function ResizableColumn({
   storageKey,
@@ -130,7 +123,7 @@ export function ResizableColumn({
     if (measuredOpenWidth > 0) setRenderedWidth(measuredOpenWidth)
     const animation = root.animate(
       [{ width: `${open ? 0 : animationWidth}px` }, { width: `${open ? animationWidth : 0}px` }],
-      { duration: COLLAPSE_MS, easing: COLLAPSE_EASE, fill: 'both' },
+      { duration: MOTION_STRUCTURE_MS, easing: EASE_OUT_CSS, fill: 'both' },
     )
     collapseAnimation.current = animation
     // `cancel()` on reopen does NOT fire this, so an interrupted close never
@@ -142,7 +135,7 @@ export function ResizableColumn({
         onCollapsedRef.current?.()
         return
       }
-      // A viewport can change during the 280ms motion. Settle against the
+      // A viewport can change during the motion. Settle against the
       // browser's final answer instead of retaining the opening-frame width.
       const settledWidth = root.getBoundingClientRect().width
       if (settledWidth > 0) setRenderedWidth(settledWidth)

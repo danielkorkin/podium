@@ -1,5 +1,6 @@
 import type { JSX } from 'react'
 import { useSyncExternalStore } from 'react'
+import { Spinner } from '@/components/ui/spinner'
 import { useClock } from '@/lib/clock-hooks'
 import logoUrl from '@/lib/icons/podium-logo.svg'
 import type { SyncProgressSnapshot, SyncProgressStore } from '@/lib/sync-progress'
@@ -28,7 +29,7 @@ const P_PATH =
  */
 const LETTER = '#f5eddd'
 
-/** Shared paint definitions for the hero tile and the ledger's charge glyph. */
+/** Paint definitions for the hero tile. */
 function SyncDefs(): JSX.Element {
   return (
     <svg width="0" height="0" className="sync-loader-defs" aria-hidden="true">
@@ -44,34 +45,15 @@ function SyncDefs(): JSX.Element {
           <stop stopColor="#232019" />
           <stop offset="1" stopColor="#0b0a08" />
         </linearGradient>
-        <linearGradient
-          id="podsync-charge"
-          x1="0"
-          y1="0"
-          x2="0"
-          y2="106"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop stopColor="#ffe0a8" />
-          <stop offset=".08" stopColor="var(--sync-acc, #d9b477)" />
-          <stop offset="1" stopColor="var(--sync-acc, #d9b477)" stopOpacity=".72" />
-        </linearGradient>
         <clipPath id="podsync-tile">
           <rect width="100" height="100" rx="22" />
         </clipPath>
-        <mask id="podsync-letter" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
-          <path
-            transform="translate(50 50) scale(.285) translate(-378.45 -383.85)"
-            fill="#fff"
-            d={P_PATH}
-          />
-        </mask>
       </defs>
     </svg>
   )
 }
 
-/** The app-icon tile with the accent tide lapping behind the stone 'P'. Dark in
+/** The app-icon tile with the accent band behind the stone 'P'. Dark in
  *  both themes on purpose — it is the app icon, not a themed surface. */
 function HeroTile(): JSX.Element {
   return (
@@ -79,16 +61,11 @@ function HeroTile(): JSX.Element {
       <g clipPath="url(#podsync-tile)">
         <rect width="100" height="100" fill="url(#podsync-ground)" />
         <polygon
-          className="sync-loader-tide-b"
           points="-24,96 124,72 124,150 -24,150"
           opacity=".4"
           fill="var(--sync-acc, #d9b477)"
         />
-        <polygon
-          className="sync-loader-tide-a"
-          points="-24,92 124,70 124,150 -24,150"
-          fill="var(--sync-acc, #d9b477)"
-        />
+        <polygon points="-24,92 124,70 124,150 -24,150" fill="var(--sync-acc, #d9b477)" />
         <path
           transform="translate(50 46) scale(.235) translate(-378.45 -383.85)"
           fill={LETTER}
@@ -96,29 +73,6 @@ function HeroTile(): JSX.Element {
         />
       </g>
       <rect width="100" height="100" rx="22" fill="none" stroke="rgba(255,255,255,.08)" />
-    </svg>
-  )
-}
-
-/** The 'P' filling with accent — the ledger's "in progress" glyph. */
-function ChargeGlyph(): JSX.Element {
-  return (
-    <svg
-      viewBox="0 0 100 100"
-      width="14"
-      height="14"
-      className="sync-loader-row-icon"
-      aria-hidden="true"
-    >
-      <g mask="url(#podsync-letter)">
-        <rect width="100" height="100" fill="var(--sync-glyph-well)" />
-        <rect
-          className="sync-loader-charge-fill"
-          width="100"
-          height="106"
-          fill="url(#podsync-charge)"
-        />
-      </g>
     </svg>
   )
 }
@@ -137,7 +91,9 @@ function LedgerRow({
   return (
     <div className="sync-loader-row" data-state={state}>
       {state === 'active' ? (
-        <ChargeGlyph />
+        <span className="sync-loader-row-icon">
+          <Spinner />
+        </span>
       ) : (
         <span className="sync-loader-row-icon">{state === 'done' ? '✓' : '–'}</span>
       )}
@@ -177,7 +133,6 @@ export function SyncLoader({
   )
   const metaRight = snapshot.phase === 'saving' ? 'saving…' : pct === null ? '' : `${pct}% received`
   const barDone = snapshot.phase === 'ready'
-  const indeterminate = pct === null && snapshot.phase !== 'error'
 
   return (
     <div className="sync-loading" role="status" aria-live="polite">
@@ -198,11 +153,7 @@ export function SyncLoader({
           <span className="sync-loader-meta-pct">{metaRight}</span>
         </div>
         <div className="sync-loader-track">
-          <div
-            className="sync-loader-fill"
-            data-indeterminate={indeterminate || undefined}
-            style={indeterminate ? undefined : { width: `${barDone ? 100 : (pct ?? 0)}%` }}
-          />
+          <div className="sync-loader-fill" style={{ width: `${barDone ? 100 : (pct ?? 0)}%` }} />
         </div>
 
         <SyncFailure store={store} snapshot={snapshot} />

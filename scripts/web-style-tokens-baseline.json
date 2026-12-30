@@ -170,24 +170,9 @@
     "features/messages/MessageLedgerView.tsx": 3
   },
   "duration": {
-    "features/chat/ChatComposer.tsx": 1,
-    "features/chat/chat-image-gallery.css": 2,
-    "features/chat/command-execution.css": 1,
-    "features/chat/concertmaster/concertmaster-murmur.css": 3,
-    "features/issues/IssueCard.tsx": 1,
-    "features/setup/first-prompt-tip.css": 1,
-    "features/tips/tips.css": 1,
-    "features/worklist/row-progress.tsx": 1,
-    "lib/motion/murmur-bot.css": 9,
-    "styles/artifacts.css": 3,
-    "styles/composer.css": 10,
-    "styles/concertmaster.css": 3,
-    "styles/flight-deck-full.css": 2,
-    "styles/flight-deck.css": 9,
-    "styles/new-task.css": 9,
-    "styles/settings-frame.css": 2,
-    "styles/shell.css": 38,
-    "styles/transcript.css": 68,
-    "styles/usage.css": 1
+    "lib/motion/murmur-bot.css": 7,
+    "styles/flight-deck-full.css": 1,
+    "styles/shell.css": 3,
+    "styles/transcript.css": 4
   }
 }

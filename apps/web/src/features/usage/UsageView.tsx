@@ -188,10 +188,8 @@ function UsageBody({
       aria-busy={cold || undefined}
     >
       {/* A refresh earns a hairline only once it has been slow enough to be
-          worth admitting (PENDING_REVEAL_MS). It is bounded by a request in
-          flight rather than ambient, which is what keeps it clear of the
-          standing ban on perpetual motion — the working spinner and its timer
-          stay the only always-on movement in the shell. */}
+          worth admitting (PENDING_REVEAL_MS). It stands still: only an agent
+          at work moves. */}
       {feed.waiting && <div className="usage-refreshing" aria-hidden="true" />}
       {cold && <span className="sr-only">Loading usage…</span>}
       {/* THE FIGURES SCROLL; THE FRAME DOES NOT (POD-755). The sheet ends where

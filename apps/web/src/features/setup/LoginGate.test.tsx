@@ -1,13 +1,14 @@
 import { HOSTED_SIGN_IN_KEY } from '@podium/client-core/accounts'
 import { preparePrincipalNamespace } from '@podium/client-core/replica'
 import { httpsRequiredRefusal } from '@podium/protocol'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ClientRegistration, clientRegistration } from '@/app/client-registration'
 import { serverConfig, type Trpc } from '@/app/trpc'
 import { useAccount } from '@/lib/account-context'
 import { heldReplicas } from '@/lib/accounts'
 import { KERNEL_SIDE_CACHE_PREFIX } from '@/lib/kernelReplica'
+import { MOTION_STRUCTURE_MS } from '@/lib/motion/tokens'
 import type { NativeClientRegistrationStatus, NativeDesktopBridge } from '@/lib/nativeDesktop'
 import {
   accountCapabilities,
@@ -573,8 +574,9 @@ describe('LoginGate success reveal', () => {
         expect.stringMatching(/\/auth\/login$/),
       ])
       expect(screen.getByLabelText(/password/i)).toBeTruthy()
-      // …and the layer unmounts after the reveal completes.
-      await vi.advanceTimersByTimeAsync(2000)
+      // …and the layer is gone within half a second: one step to the reveal, one out.
+      await act(() => vi.advanceTimersByTimeAsync(MOTION_STRUCTURE_MS))
+      await act(() => vi.advanceTimersByTimeAsync(MOTION_STRUCTURE_MS))
       expect(screen.queryByLabelText(/password/i)).toBeNull()
       expect(screen.getByText('APP-READY')).toBeTruthy()
     } finally {

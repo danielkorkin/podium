@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { MOTION_PRESS_MS } from './tokens'
 
-/** How long a removed row is retained: its exit (140ms in the work sidebar's
- *  motion tokens) plus a frame, so the neighbours close the gap only once the
- *  row has gone (POD-2080; it was 820ms). */
-export const ROW_EXIT_MS = 160
+/** How long a removed row is retained: its exit plus a frame, so the neighbours
+ *  close the gap only once the row has gone (POD-2080). */
+export const ROW_EXIT_MS = MOTION_PRESS_MS + 16
 
 export interface RowTransitionTarget<T> {
   key: string

@@ -33,6 +33,7 @@ import {
   SYNC_AUTH_EXPIRED_EVENT,
 } from '@/lib/account-context'
 import { REFUSED_CREDENTIALS, webAccounts, webAuth } from '@/lib/accounts'
+import { MOTION_STRUCTURE_MS } from '@/lib/motion/tokens'
 import { nativeDesktopBridge } from '@/lib/nativeDesktop'
 import { navigateReload } from '@/lib/navigate'
 import { hasSyncedReplica } from '@/lib/replica-presence'
@@ -41,7 +42,6 @@ import type { AuthBootstrap } from '@/lib/use-kernel-replica'
 import { currentWorkspaceSlug, webWorkspace } from '@/lib/workspace-request'
 import { beginDesktopSignIn } from './DesktopWelcome'
 import { InviteView } from './InviteView'
-import { prefersReducedMotion } from './podium-wordmark'
 import { SetupField, SetupPage } from './SetupPage'
 import { WorkspaceNotice } from './WorkspaceNotice'
 
@@ -196,7 +196,6 @@ export function LoginView({
   }
 
   const host = server?.capabilities.hosted ? 'Podium Cloud' : originHost(httpOrigin)
-  const reduced = prefersReducedMotion()
   const workspacesUrl =
     (capabilities && accountPageUrl(capabilities, 'workspaces')) ??
     (!nativeDesktopBridge() && currentWorkspaceSlug() ? '/account/workspaces' : undefined)
@@ -213,7 +212,7 @@ export function LoginView({
     <div
       className="podium-login fixed inset-0 z-(--layer-system)"
       style={{
-        transition: reduced ? 'opacity .2s ease' : 'opacity .6s ease',
+        transition: 'opacity var(--motion-structure) var(--motion-ease-out)',
         opacity: leaving ? 0 : 1,
         pointerEvents: leaving ? 'none' : 'auto',
       }}
@@ -560,11 +559,11 @@ export function LoginGate({
 
   useEffect(() => {
     if (phase === 'success') {
-      const id = setTimeout(() => setPhase('reveal'), 900)
+      const id = setTimeout(() => setPhase('reveal'), MOTION_STRUCTURE_MS)
       return () => clearTimeout(id)
     }
     if (phase === 'reveal') {
-      const id = setTimeout(() => setPhase('ready'), prefersReducedMotion() ? 250 : 600)
+      const id = setTimeout(() => setPhase('ready'), MOTION_STRUCTURE_MS)
       return () => clearTimeout(id)
     }
   }, [phase])
@@ -616,23 +615,10 @@ export function LoginGate({
         </InlineError>
       </SetupPage>
     )
-  const reduced = prefersReducedMotion()
   const appMounted = phase === 'success' || phase === 'reveal'
-  const blurred = phase === 'success' && !reduced
   return (
     <>
-      {appMounted && (
-        <div
-          style={{
-            height: '100%',
-            filter: blurred ? 'blur(3px) saturate(.5) brightness(.6)' : 'none',
-            transform: blurred ? 'scale(.985)' : 'scale(1)',
-            transition: reduced ? 'none' : 'filter .6s ease, transform .6s ease',
-          }}
-        >
-          {app}
-        </div>
-      )}
+      {appMounted && <div style={{ height: '100%' }}>{app}</div>}
       <LoginView
         httpOrigin={httpOrigin}
         capabilities={status.capabilities}

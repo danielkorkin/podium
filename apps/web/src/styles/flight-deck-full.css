@@ -1015,7 +1015,7 @@ button.flight-v6-fold:hover,
    they show, the state words and phase meters they cross fade out, and come
    back when the lines go. */
 .flight-full-groups :is(.flight-v6-state, .flight-full-phase-meter, .flight-full-phase-counter) {
-  transition: opacity 120ms ease;
+  transition: opacity var(--motion-press) var(--motion-ease-out);
 }
 .flight-full-groups [data-under-lines="true"] {
   opacity: 0;

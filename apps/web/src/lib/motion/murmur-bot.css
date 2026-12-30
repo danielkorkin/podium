@@ -5,7 +5,7 @@
   flex: none;
   overflow: visible;
   color: var(--motion-working);
-  transition: color 240ms ease;
+  transition: color var(--motion-state) var(--motion-ease-out);
 }
 .murmur-bot .mb-line,
 .murmur-bot .mb-head {
@@ -210,7 +210,7 @@
 
 /* Waking: the eyes open once, then it thinks. */
 .murmur-bot[data-gesture="wake"] .mb-lids {
-  animation: mb-wake 700ms ease-out 1 both;
+  animation: mb-wake var(--motion-structure) var(--motion-ease-out) both;
 }
 @keyframes mb-wake {
   from {

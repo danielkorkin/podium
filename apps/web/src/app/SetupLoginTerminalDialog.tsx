@@ -1,10 +1,12 @@
 import type { AgentLoginEnding } from '@podium/client-graph/agent-setup-view'
 import type { SessionId } from '@podium/model'
-import { CircleAlert, CircleCheck, LoaderCircle } from 'lucide-react'
+import { CircleAlert, CircleCheck } from 'lucide-react'
 import type { JSX } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Spinner } from '@/components/ui/spinner'
 import { AgentPanelBoundary } from '@/features/terminal/AgentPanelBoundary'
+import { cn } from '@/lib/utils'
 
 export function SetupLoginTerminalDialog({
   sessionId,
@@ -96,8 +98,7 @@ function LoginEnding({
   onTryAgain?: () => void
 }): JSX.Element {
   const done = ending.kind === 'signed-in' || ending.kind === 'finished'
-  const Icon =
-    ending.kind === 'failed' ? CircleAlert : ending.kind === 'checking' ? LoaderCircle : CircleCheck
+  const Icon = ending.kind === 'failed' ? CircleAlert : CircleCheck
   const tryAgain = onTryAgain && !done && (
     <Button
       type="button"
@@ -112,17 +113,18 @@ function LoginEnding({
   return (
     <div className="flex flex-col gap-4 px-5 pt-5 pb-4" data-login-ending={ending.kind}>
       <div className="flex items-start gap-3">
-        <Icon
-          aria-hidden="true"
-          size={20}
-          className={
-            ending.kind === 'failed'
-              ? 'mt-0.5 flex-none text-warning'
-              : ending.kind === 'checking'
-                ? 'mt-0.5 flex-none animate-spin text-muted-foreground'
-                : 'mt-0.5 flex-none text-success'
-          }
-        />
+        {ending.kind === 'checking' ? (
+          <Spinner size={16} className="mt-0.5 text-muted-foreground" />
+        ) : (
+          <Icon
+            aria-hidden="true"
+            size={20}
+            className={cn(
+              'mt-0.5 flex-none',
+              ending.kind === 'failed' ? 'text-warning' : 'text-success',
+            )}
+          />
+        )}
         <div className="flex min-w-0 flex-col gap-1">
           <DialogTitle className="text-[15px] font-semibold">{ending.title}</DialogTitle>
           <p className="m-0 text-[13px] text-muted-foreground">{ending.detail}</p>

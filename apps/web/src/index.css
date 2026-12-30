@@ -132,6 +132,9 @@
   --radius-tray: var(--radius-lg);
   /* The one curve: quick to start, soft to land. */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  /* A bare `transition-*` utility is a state change. */
+  --default-transition-duration: var(--motion-state);
+  --default-transition-timing-function: var(--motion-ease-out);
   --carve-engraved: rgb(0 0 0 / 0.85);
   --carve-drop: rgb(0 0 0 / 0.9);
   --carve-popover-far: rgb(0 0 0 / 0.65);
@@ -227,10 +230,14 @@
   --control-lg: 32px;
 
   /* Motion. Press answers a finger, state changes a colour or an icon,
-     structure opens or closes space. Curve: --motion-ease-out. */
+     structure opens or closes space. One curve for all of them. Script-driven
+     motion reads the same numbers from lib/motion/tokens.ts. */
   --motion-press: 100ms;
   --motion-state: 150ms;
   --motion-structure: 220ms;
+  --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Not a movement: how long a "here it is" mark stands before it goes. */
+  --motion-hold: 1400ms;
 
   /* Overlay layers, lowest first. Inside a component use small local numbers;
      anything that leaves its own box names one of these. A dialog shares the
@@ -724,15 +731,6 @@ html[data-density="compact"] {
 }
 
 /* Neutral surface treatments follow the theme in both appearances. */
-@media (prefers-reduced-motion: no-preference) {
-  .phase-surface {
-    transition:
-      background-color 0.4s,
-      border-color 0.4s,
-      color 0.4s,
-      opacity 0.4s;
-  }
-}
 @utility surface-mix-* {
   background-color: color-mix(
     in srgb,
@@ -893,6 +891,18 @@ html[data-density="compact"] {
     visibility: visible;
     pointer-events: auto;
     opacity: 1;
+  }
+}
+
+/* Reduced motion, in one place: whatever is timed by a token lands on its final
+   state at once. Not 0, because a zero-length transition sends no end event and
+   some components wait for one. --motion-hold stays: a mark that only stands
+   there is not motion. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-press: 0.01ms;
+    --motion-state: 0.01ms;
+    --motion-structure: 0.01ms;
   }
 }
 

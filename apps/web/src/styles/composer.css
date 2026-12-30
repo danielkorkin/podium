@@ -132,8 +132,8 @@
     inset 0 2px 3px -2px var(--well-lip),
     inset 0 -1px 0 var(--well-lit);
   transition:
-    background-color 150ms ease,
-    box-shadow 150ms ease;
+    background-color var(--motion-state) var(--motion-ease-out),
+    box-shadow var(--motion-state) var(--motion-ease-out);
 }
 /* Focus is a MATERIAL change, not a coloured callout: the floor lifts one step
    and the groove's rim brightens from the idle-composer border to the ink ramp.
@@ -169,8 +169,8 @@
   background: color-mix(in srgb, var(--foreground) 4%, var(--card));
   box-shadow: inset 0 0 0 1px var(--chat-rim);
   transition:
-    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow var(--motion-state) var(--motion-ease-out),
+    background-color var(--motion-state) var(--motion-ease-out);
 }
 .chat-composer-well:hover:not(:focus-within) {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 22%, var(--card));
@@ -284,7 +284,7 @@
 .chat-composer-well:not(:focus-within):has(textarea:placeholder-shown) .composer-chord {
   display: inline-flex;
   opacity: 1;
-  transition: opacity 520ms cubic-bezier(0.22, 1, 0.36, 1) 260ms;
+  transition: opacity var(--motion-state) var(--motion-ease-out);
 }
 @starting-style {
   .chat-composer-well:not(:focus-within):has(textarea:placeholder-shown) .composer-chord {
@@ -347,7 +347,7 @@
   padding: 2px 6px;
   border-radius: 5px;
   color: var(--foreground);
-  transition: background-color 150ms;
+  transition: background-color var(--motion-state) var(--motion-ease-out);
 }
 .composer-notice--switch button:hover {
   background: var(--accent);
@@ -459,11 +459,11 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .transcript-pending {
-    transition: opacity 180ms ease;
+    transition: opacity var(--motion-state) var(--motion-ease-out);
   }
   .composer-notice,
   .attachment-chip {
-    animation: composer-row-arrive 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    animation: composer-row-arrive var(--motion-state) var(--motion-ease-out);
   }
 }
 @keyframes composer-row-arrive {
@@ -508,8 +508,8 @@
   scale: 0.97;
   pointer-events: none;
   transition:
-    opacity 120ms ease-out,
-    scale 140ms cubic-bezier(0.22, 1, 0.36, 1);
+    opacity var(--motion-press) var(--motion-ease-out),
+    scale var(--motion-state) var(--motion-ease-out);
 }
 .quote-pill[data-below="true"] {
   transform: translate(-50%, 0);
@@ -572,7 +572,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .chat-composer-well[data-quote-arrived],
   .prompt-well[data-quote-arrived] {
-    animation: quote-arrive 600ms ease-out;
+    animation: quote-arrive var(--motion-structure) var(--motion-ease-out);
   }
 }
 @keyframes quote-arrive {
@@ -593,17 +593,17 @@
   padding-block: 3px;
   overflow: hidden;
   transition-property: height;
-  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  transition-timing-function: var(--motion-ease-out);
   transition-duration: 0s;
 }
 .prompt-input[data-capped="true"] {
   overflow-y: auto;
 }
 .prompt-input[data-grow="up"] {
-  transition-duration: 150ms;
+  transition-duration: var(--motion-state);
 }
 .prompt-input[data-grow="down"] {
-  transition-duration: 240ms;
+  transition-duration: var(--motion-structure);
 }
 /* Content sizing avoids the height:auto / scrollHeight / offsetHeight cycle
    on every compact-composer key. The hook updates the pane cap only on resize;

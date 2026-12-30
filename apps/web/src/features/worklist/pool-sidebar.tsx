@@ -86,13 +86,7 @@ import {
 import { FoldedWorkRow, FoldPanel, WorklistFoldedRow } from './work-folds'
 import { useWorkFilterState, WorkFilterEmpty, WorkFilterFootnote } from './work-search'
 import { WorklistMotion } from './worklist-motion'
-import {
-  cssEase,
-  EASE_IN,
-  EASE_OUT,
-  MOTION_S,
-  ROW_LAYOUT_TRANSITION,
-} from './worklist-motion-tokens'
+import { EASE_OUT, EASE_OUT_CSS, MOTION_S, ROW_LAYOUT_TRANSITION } from './worklist-motion-tokens'
 import { WorklistWindow } from './worklist-window'
 
 type Slot = {
@@ -223,7 +217,7 @@ const FullPoolSidebarUnified = observer(function FullPoolSidebarUnified(): JSX.E
   }, [model, state])
   const [lane, setLane] = useState<WorkLane>('open')
   // A lane change swaps the whole list in one commit; the list fades up into
-  // place over 140ms so the swap reads as the switch's answer (POD-2080). One
+  // place so the swap reads as the switch's answer (POD-2080). One
   // compositor animation on the scroller, never per row.
   const reduceMotion = useReducedMotion()
   const shownLane = useRef(lane)
@@ -237,7 +231,7 @@ const FullPoolSidebarUnified = observer(function FullPoolSidebarUnified(): JSX.E
         { opacity: 0, transform: 'translateY(3px)' },
         { opacity: 1, transform: 'none' },
       ],
-      { duration: MOTION_S.lane * 1000, easing: cssEase(EASE_OUT) },
+      { duration: MOTION_S.lane * 1000, easing: EASE_OUT_CSS },
     )
   }, [lane, reduceMotion])
   const [pointerNear, setPointerNear] = useState(false)
@@ -1186,9 +1180,7 @@ const PoolMotionRow = observer(function PoolMotionRow({
         onAnimationComplete={
           exiting && quickArchive ? () => discardExit(item.key, item.placement) : undefined
         }
-        transition={
-          reduceMotion ? { duration: 0 } : exiting ? ROW_EXIT : arriving ? ROW_ENTER : ROW_RESTORE
-        }
+        transition={reduceMotion ? { duration: 0 } : exiting ? ROW_EXIT : ROW_ENTER}
       >
         {inner}
       </m.div>
@@ -1196,18 +1188,6 @@ const PoolMotionRow = observer(function PoolMotionRow({
   )
 })
 
-/** A row leaves on a short ease-in and arrives on a strong ease-out, both
- *  under 200ms (POD-2080). The arrival's opacity waits one frame or two so the
- *  neighbours have begun opening its slot before it shows in it. */
-const ROW_EXIT = {
-  opacity: { duration: MOTION_S.exit - 0.02, ease: EASE_IN },
-  y: { duration: MOTION_S.exit, ease: EASE_IN },
-}
-const ROW_ENTER = {
-  opacity: { duration: MOTION_S.enter - 0.04, delay: 0.04, ease: EASE_OUT },
-  y: { duration: MOTION_S.enter, ease: EASE_OUT },
-}
-const ROW_RESTORE = {
-  opacity: { duration: MOTION_S.enter, ease: EASE_OUT },
-  y: { duration: MOTION_S.enter, ease: EASE_OUT },
-}
+/** A row leaves faster than it arrives: what replaces it is the news (POD-2080). */
+const ROW_EXIT = { duration: MOTION_S.exit, ease: EASE_OUT }
+const ROW_ENTER = { duration: MOTION_S.enter, ease: EASE_OUT }

@@ -623,7 +623,7 @@ export const CommentComposer = observer(function CommentComposer({
           disabled={busy}
           className={cn(
             'resize-none rounded-[9px] text-[13.5px]',
-            'transition-[min-height,border-color,background-color] duration-150',
+            'transition-[min-height,border-color,background-color]',
             active
               ? 'min-h-[76px]'
               : 'min-h-[34px] border-transparent bg-input/20 hover:border-border/60 dark:bg-input/20',

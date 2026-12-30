@@ -40,7 +40,7 @@ export function RowProgressMeter({
   const pct = (n: number): string => `${(n / progress.total) * 100}%`
   const label = rowProgressLabel(progress)
   const segment =
-    'h-full transition-[width] duration-[450ms] ease-out motion-reduce:transition-none'
+    'h-full transition-[width] duration-(--motion-structure) motion-reduce:transition-none'
   return (
     <span
       data-testid="row-progress"

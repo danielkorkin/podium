@@ -185,11 +185,11 @@
   outline-offset: -2px;
 }
 .settings-search-highlight {
-  animation: settings-search-flash 1400ms ease-out;
+  animation: settings-search-flash var(--motion-hold) var(--motion-ease-out);
 }
 @keyframes settings-search-flash {
   0%,
-  30% {
+  90% {
     background: var(--wash-strong);
   }
   100% {
@@ -198,7 +198,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .settings-search-highlight {
-    animation: settings-search-flash 1400ms steps(1);
+    animation-timing-function: step-end;
   }
 }
 @media (max-width: 759px) {

@@ -1,16 +1,18 @@
 import type { SessionView } from '@podium/client-core/session-values'
 import type { JSX } from 'react'
 import { useEffect, useRef, useState } from 'react'
+import { Spinner } from '@/components/ui/spinner'
 import { useClock } from '@/lib/clock-hooks'
+import { MOTION_STRUCTURE_MS } from '@/lib/motion/tokens'
 import { cn } from '@/lib/utils'
 
 /** Enough cells to overflow any pane width; the wire clips and masks its ends,
  *  so the count only has to be generous, never measured. */
 const WIRE_CELLS = 348
-/** The rail the carets travel on. */
+/** The rail the carets sit on. */
 const WIRE_BASE = '─'.repeat(WIRE_CELLS)
-/** 12-cell period, matching podium-wire's 12ch travel — sparse enough that the
- *  carets read as things moving down the rail, not as a dotted line. The gap is
+/** One caret every 12 cells: sparse enough to read as a direction, not as a
+ *  dotted line. The gap is
  *  no-break spaces: HTML collapses ordinary runs of spaces and the pattern would
  *  come out three cells wide. */
 const WIRE_FLOW = `▸${' '.repeat(11)}`.repeat(WIRE_CELLS / 12)
@@ -20,7 +22,7 @@ const WIRE_FLOW = `▸${' '.repeat(11)}`.repeat(WIRE_CELLS / 12)
  *  seconds, short enough that it never feels like a wait of its own. */
 export const HANDOVER_ARRIVED_HOLD_MS = 1600
 /** Length of the dissolve — matches `.handover-veil`'s transition in motion.css. */
-const HANDOVER_FADE_MS = 340
+const HANDOVER_FADE_MS = MOTION_STRUCTURE_MS
 
 /** m:ss — mono tabular digits, so the seconds column never shifts width. */
 export function formatHandoverElapsed(seconds: number): string {
@@ -95,9 +97,8 @@ export function useHandoverView(
  * read-only state on the way (parked transcript, cold terminal) and flicker the
  * operator through views they didn't ask for. This covers that whole window with
  * one statement: where the agent is going, that it is on its way, and that it
- * comes back by itself. Motion is the transit wire alone — character cells
- * marching source → target in the reserved working blue (motion.css), the same
- * "the machine is busy" voice as the braille spinner.
+ * comes back by itself. The wire points source → target and stands still
+ * (motion.css); a spinner beside the target says the move is under way.
  *
  * Rendered as an overlay so the terminal can already be reattaching behind the
  * arrival beat, which dissolves into it.
@@ -172,16 +173,17 @@ export function HandoverPane({
           )}
           title={view.to}
         >
-          {arrived && (
+          {arrived ? (
             <span className="morph-tick-in flex-none text-live" aria-hidden="true">
               ✓
             </span>
+          ) : (
+            <Spinner size={12} />
           )}
           <span className="truncate">{view.to}</span>
         </span>
       </div>
-      {/* The wire is the progress signal; this is the only honest number to put
-          beside it — how long the move has been on screen. */}
+      {/* The only honest number to put here: how long the move has been on screen. */}
       <span className="mt-[19px] flex items-baseline gap-[8px]">
         <span className="label-mono text-(--handover-label)">Elapsed</span>
         <span className="mono-timer text-[11px] text-(--handover-dim)">

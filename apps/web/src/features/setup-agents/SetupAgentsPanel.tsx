@@ -47,6 +47,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { IconButton } from '@/components/ui/icon-button'
+import { Spinner } from '@/components/ui/spinner'
 import { InlineError, LoadingState } from '@/components/ui/states'
 import { Switch } from '@/components/ui/switch'
 import { SetupOptionText } from '@/features/setup/SetupPage'
@@ -132,22 +133,24 @@ function Caption({ children, count }: { children: ReactNode; count?: number | st
 }
 
 function ProgressBar({ percent }: { percent?: number }) {
+  if (percent === undefined)
+    return (
+      <span role="progressbar" className="mt-2 inline-flex">
+        <Spinner size={12} />
+      </span>
+    )
   return (
     <div
       className="mt-2 h-1 max-w-[360px] overflow-hidden rounded-full bg-muted"
       role="progressbar"
       aria-valuemin={0}
       aria-valuemax={100}
-      {...(percent !== undefined ? { 'aria-valuenow': percent } : {})}
+      aria-valuenow={percent}
     >
-      {percent !== undefined ? (
-        <div
-          className="h-1 rounded-full bg-live transition-[width] duration-(--motion-state)"
-          style={{ width: `${percent}%` }}
-        />
-      ) : (
-        <div className="setup-agents-indeterminate h-1 w-1/3 rounded-full bg-live" />
-      )}
+      <div
+        className="h-1 rounded-full bg-live transition-[width] duration-(--motion-structure)"
+        style={{ width: `${percent}%` }}
+      />
     </div>
   )
 }

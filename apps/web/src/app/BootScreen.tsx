@@ -242,8 +242,6 @@ export function BootScreen({
  * cannot take.
  */
 const BOOT_SCREEN_CSS = `
-@keyframes boot-scan{0%{transform:translateX(-120%);opacity:0}18%{opacity:1}72%{opacity:1}100%{transform:translateX(430%);opacity:0}}
-@keyframes boot-fault{0%,100%{box-shadow:0 0 0 0 color-mix(in oklab,var(--destructive) 28%,transparent)}50%{box-shadow:0 0 0 7px transparent}}
 @keyframes boot-spin{to{transform:rotate(360deg)}}
 .boot-screen{position:fixed;inset:0;z-index:100;display:flex;min-height:100%;overflow:auto;box-sizing:border-box;padding:clamp(20px,5vw,72px);color:var(--foreground);font-family:var(--font-sans);background:
   radial-gradient(700px 440px at 18% 42%,color-mix(in oklab,var(--primary) 7%,transparent),transparent 70%),
@@ -265,9 +263,8 @@ const BOOT_SCREEN_CSS = `
 .boot-panel-body{padding:30px}
 .boot-trace{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px 12px;margin:0 0 26px}
 .boot-trace-line{position:relative;height:1px;overflow:hidden;background:var(--border-strong,var(--border))}
-.boot-trace-line:after{content:'';position:absolute;inset:-1px auto -1px 0;width:24%;background:linear-gradient(90deg,transparent,var(--primary),transparent);animation:boot-scan 2.6s ease-in-out infinite}
 .boot-trace-node{width:8px;height:8px;border-radius:50%;background:var(--success,var(--primary));box-shadow:0 0 12px color-mix(in oklab,var(--success,var(--primary)) 45%,transparent)}
-.boot-trace-node.fault{background:var(--destructive);box-shadow:none;animation:boot-fault 1.8s ease-in-out infinite}
+.boot-trace-node.fault{background:var(--destructive);box-shadow:none}
 .boot-trace-node.pending{background:var(--attention,var(--primary));box-shadow:0 0 12px color-mix(in oklab,var(--attention,var(--primary)) 45%,transparent)}
 .boot-trace-label{font:500 9px/1 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--text-faint,var(--muted-foreground));white-space:nowrap}
 .boot-trace-label-end{text-align:right}
@@ -279,7 +276,7 @@ const BOOT_SCREEN_CSS = `
 .boot-reassurance{display:flex;align-items:flex-start;gap:9px;margin:27px 0 0;color:var(--destructive);font:500 11px/1.5 var(--font-mono)}
 .boot-reassurance svg{flex:none;margin-top:2px}
 .boot-reassurance.is-pending{color:var(--attention,var(--primary))}
-.boot-spin{animation:boot-spin 1.6s linear infinite}
+.boot-spin{animation:boot-spin 1s linear infinite}
 .boot-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:22px}
 .boot-button{display:flex;flex:1 1 auto;min-width:180px;height:48px;align-items:center;justify-content:space-between;border:0;border-radius:10px;padding:0 15px;background:var(--primary);color:var(--primary-foreground);font:650 12px/1 var(--font-mono);letter-spacing:.02em;cursor:pointer}
 .boot-button:hover{background:color-mix(in oklab,var(--primary) 92%,var(--foreground))}

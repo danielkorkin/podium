@@ -27,6 +27,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { throughRestarts } from '@/lib/chunk-recovery'
 import { useAgeNow } from '@/lib/clock-hooks'
 import { lazy } from '@/lib/lazy-surface'
+import { MOTION_STRUCTURE_MS } from '@/lib/motion/tokens'
 import { cn } from '@/lib/utils'
 import { type ProcessPosition, processClass, type TurnPosition, turnClass } from './ChatBlockView'
 import { CommandExecutionGroup } from './CommandExecutionGroup'
@@ -64,7 +65,7 @@ const EMPTY_BLOCKS: ChatBlock[] = []
 const SHEET_LINE_CAP = 2500
 
 /** How long the settle morph runs. Matches the `work-line-settle` keyframe. */
-const SETTLE_MS = 300
+const SETTLE_MS = MOTION_STRUCTURE_MS
 
 /**
  * True for one beat after a live run resolves to done, and never on mount — a
@@ -88,7 +89,7 @@ function useSettleFlash(live: boolean): boolean {
 
 /** One beat of the deck taking a sheet. Shorter than the settle, because a
  *  batch can land six of these in a second and they must not queue. */
-const PUSH_MS = 300
+const PUSH_MS = MOTION_STRUCTURE_MS
 
 /**
  * True for one beat after the batch grows by a call, and never on mount.
@@ -101,7 +102,7 @@ const PUSH_MS = 300
  * actually happened.
  *
  * A fast run re-arms rather than queueing: the timer is replaced, so twelve
- * calls in a second are one continuous settle and not twelve stacked 300ms
+ * calls in a second are one continuous settle and not twelve stacked
  * animations fighting for the same three elements.
  */
 function usePushFlash(count: number): boolean {

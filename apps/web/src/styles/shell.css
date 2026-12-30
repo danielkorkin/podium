@@ -130,7 +130,7 @@
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color var(--motion-state) ease;
+  transition: background-color var(--motion-state) var(--motion-ease-out);
 }
 .topbar-needs:hover {
   background: var(--well-hover);
@@ -207,8 +207,8 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color 150ms ease,
-    color 150ms ease;
+    background-color var(--motion-state) var(--motion-ease-out),
+    color var(--motion-state) var(--motion-ease-out);
 }
 .topbar-mode:hover {
   background: var(--well-hover);
@@ -273,9 +273,9 @@
   font-size: 12px;
   white-space: nowrap;
   transition:
-    background-color 150ms ease,
-    border-color 150ms ease,
-    color 150ms ease;
+    background-color var(--motion-state) var(--motion-ease-out),
+    border-color var(--motion-state) var(--motion-ease-out),
+    color var(--motion-state) var(--motion-ease-out);
 }
 .topbar-tool-toggle:hover {
   background: var(--accent);
@@ -458,9 +458,9 @@ html[data-podium-platform="macos"] .desktop-shell-row {
   font-size: var(--shell-type-micro);
   white-space: nowrap;
   transition:
-    background-color 150ms ease,
-    border-color 150ms ease,
-    color 150ms ease;
+    background-color var(--motion-state) var(--motion-ease-out),
+    border-color var(--motion-state) var(--motion-ease-out),
+    color var(--motion-state) var(--motion-ease-out);
 }
 .header-machine-chip:hover,
 .header-quota-chip:hover,
@@ -495,7 +495,7 @@ html[data-podium-platform="macos"] .desktop-shell-row {
   font-family: var(--font-mono);
   font-size: var(--shell-type-micro);
   text-overflow: ellipsis;
-  transition: color 150ms ease;
+  transition: color var(--motion-state) var(--motion-ease-out);
 }
 .header-machine-chip:hover .header-machine-name,
 .header-machine-chip[data-popup-open] .header-machine-name {
@@ -516,47 +516,6 @@ html[data-podium-platform="macos"] .desktop-shell-row {
 .header-quota-pools {
   gap: 13px;
 }
-/* One-shot surge when a pool jumps (≥15pp or a reset): icon + meter grow,
-   fill travels via the existing width transition, then they settle. Layout
-   never moves — only transform. */
-.header-quota-surge .header-harness-icon {
-  animation: header-quota-icon-surge 1000ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.header-quota-surge .header-quota-meter {
-  animation: header-quota-meter-surge 1000ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-@keyframes header-quota-icon-surge {
-  0% {
-    transform: scale(1);
-    opacity: 0.82;
-  }
-  16% {
-    transform: scale(1.28);
-    opacity: 1;
-  }
-  72% {
-    transform: scale(1.16);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1);
-    opacity: 0.82;
-  }
-}
-@keyframes header-quota-meter-surge {
-  0% {
-    transform: scaleY(1) scaleX(1);
-  }
-  16% {
-    transform: scaleY(1.85) scaleX(1.08);
-  }
-  72% {
-    transform: scaleY(1.45) scaleX(1.04);
-  }
-  100% {
-    transform: scaleY(1) scaleX(1);
-  }
-}
 /* Harness silhouettes make adjacent quota pools identifiable before the mono
    abbreviations resolve. They deliberately inherit the neutral label ramp:
    quota state still belongs only to the meter and percentage. */
@@ -568,8 +527,8 @@ html[data-podium-platform="macos"] .desktop-shell-row {
   opacity: 0.82;
   transform-origin: center;
   transition:
-    color 150ms ease,
-    opacity 150ms ease;
+    color var(--motion-state) var(--motion-ease-out),
+    opacity var(--motion-state) var(--motion-ease-out);
 }
 .header-quota-chip:hover .header-harness-icon,
 .header-quota-chip[data-popup-open] .header-harness-icon {
@@ -584,7 +543,7 @@ html[data-podium-platform="macos"] .desktop-shell-row {
   line-height: var(--shell-leading-micro);
   font-weight: 600;
   letter-spacing: 0.06em;
-  transition: color 150ms ease;
+  transition: color var(--motion-state) var(--motion-ease-out);
 }
 /* The number the bar can't give you: 25px of meter is ~4% per pixel, and 75%
    (warn) from 60% is the whole decision. Dim at rest so the bars still lead;
@@ -597,7 +556,7 @@ html[data-podium-platform="macos"] .desktop-shell-row {
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   text-align: right;
-  transition: color 150ms ease;
+  transition: color var(--motion-state) var(--motion-ease-out);
 }
 /* Balanced is a glanceable status control: health, machine identity and meter
    shape remain, while engineering labels and exact percentages move into the
@@ -669,7 +628,7 @@ html[data-density="balanced"] .header-quota-pools {
   overflow: hidden;
   border-radius: 2px;
   background: var(--engraved);
-  transition: background-color 150ms ease;
+  transition: background-color var(--motion-state) var(--motion-ease-out);
 }
 /* Machine pressure is one vertical instrument: memory, load, then disk.
    Compact retains the existing marks/numbers; balanced shows the three tracks. */
@@ -716,12 +675,12 @@ html[data-density="balanced"] .header-machine-meters > .header-readout[data-lead
   background: color-mix(in srgb, var(--engraved) 50%, var(--border) 50%);
 }
 .header-meter > span {
-  transition: filter 150ms ease;
+  transition: filter var(--motion-state) var(--motion-ease-out);
 }
 .header-quota-meter > span {
   transition:
-    width 640ms cubic-bezier(0.16, 1, 0.3, 1),
-    filter 150ms ease;
+    width var(--motion-structure) var(--motion-ease-out),
+    filter var(--motion-state) var(--motion-ease-out);
 }
 .header-machine-chip:hover .header-meter > span,
 .header-quota-chip:hover .header-meter > span,
@@ -764,7 +723,7 @@ html[data-density="balanced"] .header-machine-meters > .header-readout[data-lead
    the meter's weight instead, and brought up only while the chip is hovered. */
 .header-quota-rail-seg > span {
   opacity: 0.6;
-  transition: opacity 150ms ease;
+  transition: opacity var(--motion-state) var(--motion-ease-out);
 }
 .header-quota-chip:hover .header-quota-rail-seg > span,
 .header-quota-chip[data-popup-open] .header-quota-rail-seg > span {
@@ -991,10 +950,6 @@ html .header-host-indicators .header-quota-chip .header-value:is([data-tone="cri
   .header-quota-rail-seg > span {
     transition: none;
   }
-  .header-quota-surge .header-harness-icon,
-  .header-quota-surge .header-quota-meter {
-    animation: none;
-  }
 }
 
 /* Health popovers (POD-173): the quota / machine-load chips' anchored panel.
@@ -1117,8 +1072,8 @@ html .header-host-indicators .header-quota-chip .header-value:is([data-tone="cri
   color: var(--text-dim);
   cursor: pointer;
   transition:
-    color 120ms ease,
-    background-color 120ms ease;
+    color var(--motion-press) var(--motion-ease-out),
+    background-color var(--motion-press) var(--motion-ease-out);
 }
 .hp-refresh:hover {
   background: color-mix(in srgb, var(--accent) 70%, transparent);
@@ -1425,7 +1380,7 @@ html .header-host-indicators .header-quota-chip .header-value:is([data-tone="cri
    shimmer here would spend the "needs you" signal on a local fetch — and held
    back 180ms so a warm cache or a fast daemon never blinks it on screen. */
 .hp-cold {
-  animation: hp-cold-in 140ms ease-out 180ms both;
+  animation: hp-cold-in var(--motion-state) var(--motion-ease-out) 180ms both;
 }
 @keyframes hp-cold-in {
   from {
@@ -1673,7 +1628,7 @@ html .header-host-indicators .header-quota-chip .header-value:is([data-tone="cri
   font: inherit;
   letter-spacing: inherit;
   cursor: pointer;
-  animation: sync-item-in 0.18s ease-out;
+  animation: sync-item-in var(--motion-state) var(--motion-ease-out);
 }
 button.sync-item:hover,
 button.sync-item[data-popup-open] {
@@ -1689,8 +1644,8 @@ button.sync-item:focus-visible,
   color: var(--text-dim);
   cursor: default;
   animation:
-    sync-item-in 0.18s ease-out,
-    sync-item-out 0.4s ease-in 1.2s forwards;
+    sync-item-in var(--motion-state) var(--motion-ease-out),
+    sync-item-out var(--motion-state) var(--motion-ease-out) var(--motion-hold) forwards;
 }
 .sync-check {
   color: var(--live);
@@ -1726,7 +1681,7 @@ button.sync-item:focus-visible,
   height: 100%;
   border-radius: 2px;
   background: var(--live);
-  transition: width 0.3s ease;
+  transition: width var(--motion-structure) var(--motion-ease-out);
 }
 .sync-pct {
   min-width: 4ch;
@@ -1748,14 +1703,6 @@ button.sync-item:focus-visible,
 .sync-bad,
 .sync-review {
   color: var(--destructive-ink);
-}
-.sync-pulse {
-  animation: sync-pulse 1.6s ease-in-out infinite;
-}
-@keyframes sync-pulse {
-  50% {
-    opacity: 0.45;
-  }
 }
 .sync-pill {
   display: inline-flex;
@@ -1974,7 +1921,7 @@ button.sync-item:focus-visible,
 [data-comment-id][data-revealed] {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
-  transition: outline-color 600ms;
+  transition: outline-color var(--motion-state) var(--motion-ease-out);
 }
 .sync-panel {
   width: min(360px, calc(100vw - 16px));
@@ -2073,19 +2020,7 @@ button.sync-item:focus-visible,
   display: block;
   height: 100%;
   background: var(--live);
-  transition: width 0.3s ease;
-}
-.sync-panel-bar[data-indeterminate] > span {
-  width: 30%;
-  animation: sync-indeterminate 1.4s ease-in-out infinite;
-}
-@keyframes sync-indeterminate {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(340%);
-  }
+  transition: width var(--motion-structure) var(--motion-ease-out);
 }
 .sync-panel-meta {
   color: var(--text-dim);
@@ -2119,9 +2054,7 @@ button.sync-item:focus-visible,
 }
 @media (prefers-reduced-motion: reduce) {
   .sync-item,
-  .sync-ring,
-  .sync-pulse,
-  .sync-panel-bar[data-indeterminate] > span {
+  .sync-ring {
     animation: none;
   }
   .sync-item[data-tone="done"] {
@@ -2215,8 +2148,8 @@ button.sync-item:focus-visible,
   letter-spacing: inherit;
   cursor: pointer;
   transition:
-    background-color 160ms ease,
-    color 160ms ease;
+    background-color var(--motion-state) var(--motion-ease-out),
+    color var(--motion-state) var(--motion-ease-out);
 }
 .status-strip-phone:hover,
 .status-strip-phone[data-popup-open] {
@@ -2241,7 +2174,7 @@ button.sync-item:focus-visible,
   white-space: normal;
   user-select: text;
   transform-origin: var(--transform-origin);
-  animation: mobile-handoff-sheet-in 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: mobile-handoff-sheet-in var(--motion-structure) var(--motion-ease-out);
 }
 @keyframes mobile-handoff-sheet-in {
   from {
@@ -2379,24 +2312,9 @@ button.sync-item:focus-visible,
 }
 .status-strip-update-dot-running {
   background: var(--live);
-  animation: status-strip-update-pulse 1.4s ease-in-out infinite;
 }
 .status-strip-update-dot-attention {
   background: var(--attention, var(--warning));
-}
-@keyframes status-strip-update-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.35;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .status-strip-update-dot-running {
-    animation: none;
-  }
 }
 /* CALM INSTRUMENTS (POD-2075, design 4a). The readings are muted ink; live blue
    is spent only where it signals work — the working count and the current
@@ -2504,8 +2422,8 @@ button.sync-item:focus-visible,
   pointer-events: none;
   transform: translate(var(--tip-shift, 0px), 2px);
   transition:
-    opacity 120ms ease,
-    transform 120ms ease;
+    opacity var(--motion-press) var(--motion-ease-out),
+    transform var(--motion-press) var(--motion-ease-out);
   visibility: hidden;
 }
 .status-strip-metric:hover .status-strip-history-tooltip,
@@ -2581,9 +2499,9 @@ button.sync-item:focus-visible,
   /* Present for the pointer and the keyboard, absent from the resting strip. */
   opacity: 0;
   transition:
-    color 120ms ease,
-    opacity 120ms ease,
-    background 120ms ease;
+    color var(--motion-press) var(--motion-ease-out),
+    opacity var(--motion-press) var(--motion-ease-out),
+    background var(--motion-press) var(--motion-ease-out);
 }
 .status-strip-metric:hover .status-strip-share {
   opacity: 0.56;
@@ -2671,10 +2589,10 @@ button.sync-item:focus-visible,
    place on an exponential ease-out, and everything after that is instant.
    Transform here is only the drop — the stage owns placement. */
 .cmdk-panel[data-open] .cmdk-surface {
-  animation: cmdk-drop 170ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: cmdk-drop var(--motion-state) var(--motion-ease-out);
 }
 .cmdk-panel[data-closed] .cmdk-surface {
-  animation: cmdk-lift 110ms ease-in;
+  animation: cmdk-lift var(--motion-press) var(--motion-ease-out);
 }
 @keyframes cmdk-drop {
   from {
@@ -3009,7 +2927,7 @@ button.sync-item:focus-visible,
   background: var(--card);
   box-shadow: var(--shadow-popover);
   outline: none;
-  animation: flight-deck-over-in var(--motion-structure) var(--ease-out);
+  animation: flight-deck-over-in var(--motion-structure) var(--motion-ease-out);
 }
 .flight-deck-over > * {
   flex: 1;
@@ -3080,17 +2998,7 @@ html[data-setup-only="true"] [data-testid="update-panel"] {
 }
 
 .desktop-topbar[data-revealing="true"] > *:not(.native-window-controls) {
-  animation: topbar-reveal 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-/* A left-to-right sweep rather than one block fade: the mark and the modes are
-   what you look at first, so they arrive first. */
-.desktop-topbar[data-revealing="true"] > *:nth-child(n + 2) {
-  animation-delay: 70ms;
-}
-
-.desktop-topbar[data-revealing="true"] > *:nth-child(n + 4) {
-  animation-delay: 140ms;
+  animation: topbar-reveal var(--motion-structure) var(--motion-ease-out) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3217,28 +3125,6 @@ html[data-setup-only="true"] [data-testid="update-panel"] {
   overflow: hidden;
   background: var(--background);
 }
-.app-loading-ascii {
-  margin: 0;
-  color: var(--foreground);
-  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
-  font-size: min(1.15vw, 12px);
-  line-height: 1;
-  letter-spacing: 0;
-  white-space: pre;
-  user-select: none;
-  /* Reserve the grid's box before the first frame lands so the label
-     doesn't jump: 120 columns × 28 rows of 1ch/1em cells. */
-  min-width: 120ch;
-  min-height: 28em;
-}
-.app-loading-label {
-  color: var(--foreground);
-  opacity: 0.55;
-  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
-  font-size: 12px;
-  letter-spacing: 0.4em;
-  text-transform: uppercase;
-}
 /* First-sync screen (SyncLoader, POD-1249): the detailed sync progress shown
    instead of the ASCII splash when this launch opened a COLD replica. Text and
    hairlines ride the theme tokens; the hero tile stays dark in both themes
@@ -3269,21 +3155,12 @@ html[data-setup-only="true"] [data-testid="update-panel"] {
   flex-direction: column;
   align-items: center;
   width: min(452px, calc(100vw - 48px));
-  animation: sync-rise 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: sync-rise var(--motion-structure) var(--motion-ease-out) both;
 }
 .sync-loader-defs {
   position: absolute;
   opacity: 0;
   pointer-events: none;
-}
-.sync-loader-tide-a {
-  animation: sync-tide 3.2s cubic-bezier(0.44, 0, 0.56, 1) infinite;
-}
-.sync-loader-tide-b {
-  animation: sync-tide-b 3.2s cubic-bezier(0.44, 0, 0.56, 1) infinite;
-}
-.sync-loader-charge-fill {
-  animation: sync-charge 2.4s cubic-bezier(0.32, 0.72, 0.3, 1) infinite;
 }
 .sync-loader-wordmark {
   margin-top: 24px;
@@ -3330,11 +3207,7 @@ html[data-setup-only="true"] [data-testid="update-panel"] {
   height: 100%;
   border-radius: 2px;
   background: var(--sync-acc);
-  transition: width 380ms cubic-bezier(0.3, 0.7, 0.3, 1);
-}
-.sync-loader-fill[data-indeterminate] {
-  width: 38%;
-  animation: sync-indeterminate 1.2s ease-in-out infinite;
+  transition: width var(--motion-structure) var(--motion-ease-out);
 }
 .sync-loader-ledger {
   display: flex;
@@ -3407,60 +3280,12 @@ html[data-setup-only="true"] [data-testid="update-panel"] {
     transform: none;
   }
 }
-@keyframes sync-tide {
-  0%,
-  100% {
-    transform: translateY(15px);
-  }
-  50% {
-    transform: translateY(-7px);
-  }
-}
-@keyframes sync-tide-b {
-  0%,
-  100% {
-    transform: translateY(7px);
-  }
-  50% {
-    transform: translateY(-15px);
-  }
-}
-@keyframes sync-charge {
-  0% {
-    transform: translateY(106px);
-    opacity: 0.9;
-  }
-  56% {
-    transform: translateY(0);
-    opacity: 1;
-  }
-  74% {
-    transform: translateY(0);
-    opacity: 1;
-  }
-  94%,
-  100% {
-    transform: translateY(0);
-    opacity: 0;
-  }
-}
-@keyframes sync-indeterminate {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(300%);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .sync-loader,
   .sync-loader-tide-a,
   .sync-loader-tide-b,
   .sync-loader-charge-fill,
-  .sync-loader-fill[data-indeterminate] {
-    animation: none;
   }
-}
 /* Key accessory bars (terminal keys / submit row): these belonged to the
    retired responsive mobile shell [POD-102]. AgentPanel still renders the DOM;
    these base rules keep it hidden until that markup is stripped too. */

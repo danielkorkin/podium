@@ -20,7 +20,7 @@ import { cn } from '@/lib/utils'
 import { BoardPoolRow } from './board-pool-row'
 import { CardAge } from './CardAge'
 import { IssueStatusPicker } from './IssueStatusPicker'
-import { cardAge, issueCardModel, issueIdTitle, STAGE_LABELS } from './issue-card'
+import { issueCardModel, issueIdTitle, STAGE_LABELS } from './issue-card'
 import { AssigneeAvatar, PriorityGlyph, StageGlyph } from './issue-glyphs'
 import { isEpic } from './issue-hierarchy'
 import type { IssuesDisplay } from './issues-display'
@@ -220,7 +220,7 @@ function VirtualStageRows({
                     data-issue-id={issue.id}
                     className={cn(
                       'flex w-full items-center gap-2.5 border-hairline-soft border-b px-4 py-2 text-left',
-                      'transition-colors duration-150',
+                      'transition-colors',
                       focusId === issue.id && 'ring-1 ring-[var(--neutral)]/60 ring-inset',
                       !isSelected && 'hover:surface-mix-6',
                       isSelected && 'surface-mix-20 hover:surface-mix-26',

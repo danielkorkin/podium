@@ -120,7 +120,7 @@
 .execution-chevron {
   flex: none;
   color: var(--quiet-mark);
-  transition: transform 120ms ease;
+  transition: transform var(--motion-press) var(--motion-ease-out);
 }
 .command-execution[data-open="true"] .execution-chevron {
   transform: rotate(90deg);

@@ -85,7 +85,7 @@
 
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { useCallback, useRef, useState } from 'react'
-import { cssEase, EASE_OUT, MOTION_S } from './worklist-motion-tokens'
+import { EASE_OUT_CSS, MOTION_S } from './worklist-motion-tokens'
 
 export interface RowDrop {
   /** Scope the row was picked up from. */
@@ -117,7 +117,7 @@ interface FrozenRow {
   key: string
 }
 
-const FLIP = `transform ${MOTION_S.slot * 1000}ms ${cssEase(EASE_OUT)}`
+const FLIP = `transform ${MOTION_S.slot * 1000}ms ${EASE_OUT_CSS}`
 /** Slop on a container's edges when deciding which scope the pointer is in. */
 const SCOPE_SLOP = 6
 /** How close to the scroll container's edge the pointer must be to auto-scroll. */

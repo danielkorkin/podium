@@ -13,16 +13,6 @@
   --motion-waiting: #d9b477; /* bisque: waiting on you */
   --motion-waiting-ink: #191308; /* text on a bisque pill */
   --motion-total: var(--text-dim); /* grey ∑ total on done rows */
-
-  /* Timing for the work sidebar (POD-2080). The Motion side reads the same
-     numbers from features/worklist/worklist-motion-tokens.ts; keep them equal. */
-  --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --motion-ease-in: cubic-bezier(0.4, 0, 1, 1);
-  --motion-ease-fold: cubic-bezier(0.2, 0, 0, 1);
-  --motion-enter: 180ms;
-  --motion-exit: 140ms;
-  --motion-move: 200ms;
-  --motion-fold: 200ms;
 }
 
 /* Podium light (Paper, POD-725). The values above are tuned to be legible on
@@ -44,73 +34,24 @@
 /* One-shot morphs. Every class below runs its animation exactly once when the
    element mounts with the class applied — none of them loop. Consumers gate
    application with usePhaseMorph so a freshly mounted list never replays them. */
-@keyframes podium-ignite {
-  0% {
-    transform: scale(0.5);
-  }
-  55% {
-    transform: scale(1.35);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
 @keyframes podium-pop-in {
-  0% {
-    transform: scale(0.3);
+  from {
+    transform: scale(0.7);
     opacity: 0;
-  }
-  60% {
-    transform: scale(1.18);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-/* Hold the amber attention flash for ~2s, then ease out (POD-323). */
-@keyframes podium-row-flash {
-  0%,
-  69% {
-    background-color: rgba(245, 158, 11, 0.32);
-  }
-  100% {
-    background-color: rgba(245, 158, 11, 0.1);
   }
 }
 @keyframes podium-tick-in {
-  0% {
+  from {
     transform: translateY(5px);
     opacity: 0;
   }
-  100% {
-    transform: none;
-    opacity: 1;
-  }
 }
 @keyframes podium-flip-ago {
-  0% {
-    transform: scale(1.35);
-    color: #6f9dff;
-    opacity: 0.4;
-  }
-  45% {
-    color: #d9b477;
-  }
-  100% {
-    transform: scale(1);
-    opacity: 1;
+  from {
+    transform: translateY(3px);
+    opacity: 0;
   }
 }
-@keyframes podium-icon-flash {
-  0% {
-    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.6);
-  }
-  100% {
-    box-shadow: 0 0 0 9px rgba(245, 158, 11, 0);
-  }
-}
-
 /* A fixed square box keeps neighbours still as the tetrahedron tumbles. */
 .pod-mark {
   position: relative;
@@ -122,20 +63,10 @@
   color: var(--mark-color, var(--motion-working));
 }
 
-/* Handover transit wire (POD-337): a session moving to another machine covers
-   its pane, and the only motion there is this stream of character cells crossing
-   from the source station to the target one in the reserved working blue — the
-   spinner's "the machine is busy" voice, laid out as a route. Two mono layers on
-   one cell grid (a dim rail, and carets travelling along it) translated in whole
-   `ch` steps, so they advance cell by cell like terminal output rather than
-   sliding continuously. The caret period is 12 cells, so a 12ch travel loops
-   seamlessly; both ends are masked so carets fade in leaving the source and out
-   as they reach the target. */
-@keyframes podium-wire {
-  to {
-    transform: translateX(12ch);
-  }
-}
+/* Handover transit wire (POD-337): a session moving to another machine covers its
+   pane with the route: a dim mono rail and carets in the reserved working blue,
+   pointing from the source station to the target. Nothing travels; both ends are
+   masked so the carets fade out into the stations. */
 .handover-wire {
   position: relative;
   /* Never collapses to nothing: a dragged-narrow pane keeps a stub of route
@@ -161,21 +92,17 @@
 }
 .handover-wire-flow {
   color: var(--motion-working);
-  animation: podium-wire 1.2s steps(12, end) infinite;
 }
-/* Arrival: the stream stops and the route settles into a brighter, quiet line. */
+/* Arrival: the carets go and the route settles into a brighter, quiet line. */
 .handover-wire-done .handover-wire-base {
   color: color-mix(in srgb, var(--motion-working) 38%, transparent);
 }
 .handover-wire-done .handover-wire-flow {
-  animation: none;
   opacity: 0;
 }
 /* The veil dissolves into the terminal reattaching behind it. */
 .handover-veil {
-  transition:
-    opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1),
-    filter 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity var(--motion-structure) var(--motion-ease-out);
 
   --handover-ink: color-mix(in srgb, var(--neutral) 10%, #f3f3f8);
   --handover-bright: color-mix(in srgb, var(--neutral) 25%, #d7d7e0);
@@ -185,46 +112,33 @@
 }
 .handover-veil-out {
   opacity: 0;
-  filter: blur(3px);
 }
 
-.morph-ignite {
-  animation: podium-ignite 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
 .morph-pop {
-  animation: podium-pop-in 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: podium-pop-in var(--motion-structure) var(--motion-ease-out);
 }
 .morph-pop-soft {
-  animation: podium-pop-in 0.4s ease;
-}
-.morph-row-flash {
-  /* 2s hold + ~0.9s fade (matches previous fade length). */
-  animation: podium-row-flash 2.9s ease-out;
+  animation: podium-pop-in var(--motion-structure) var(--motion-ease-out);
 }
 .morph-tick-in {
-  animation: podium-tick-in 0.35s ease;
+  animation: podium-tick-in var(--motion-structure) var(--motion-ease-out);
 }
 .morph-flip-ago {
-  animation: podium-flip-ago 0.5s ease;
-}
-.morph-icon-flash {
-  animation: podium-icon-flash 1s ease-out;
+  animation: podium-flip-ago var(--motion-structure) var(--motion-ease-out);
 }
 /* Lineage flash (POD-85): selecting a spin-off briefly outlines its ORIGIN row —
    provenance as a gesture, not persistent chrome. */
 @keyframes podium-lineage {
-  0% {
-    box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0);
-  }
-  25% {
-    box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.9);
+  0%,
+  90% {
+    box-shadow: inset 0 0 0 1px var(--proposal);
   }
   100% {
-    box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0);
+    box-shadow: inset 0 0 0 1px transparent;
   }
 }
 .morph-lineage {
-  animation: podium-lineage 1.6s ease-out;
+  animation: podium-lineage var(--motion-hold) var(--motion-ease-out);
 }
 
 /* Sidebar row flow (POD-167, POD-242, POD-254): Motion owns geometry and
@@ -232,7 +146,7 @@
    never used: this motion communicates structure, not a request.
 
    POD-2080: the wash is a pseudo-element fading its OPACITY, not the row's
-   background repainting every frame, and it lasts 600ms instead of 1.57s.
+   background repainting every frame.
    `isolation` keeps the z-index:-1 layer above whatever ground the row sits
    on and under its text; the row shell is its own positioned box, so making
    this wrapper `relative` re-homes nothing. Its animationend still settles the
@@ -240,9 +154,6 @@
 @keyframes podium-arrive-wash {
   from {
     opacity: 1;
-  }
-  to {
-    opacity: 0;
   }
 }
 .row-arrive > * {
@@ -257,7 +168,10 @@
   border-radius: 7px;
   background: var(--wash);
   pointer-events: none;
-  animation: podium-arrive-wash 0.6s 0.06s var(--motion-ease-fold) both;
+  /* It rests gone; only the arrival shows it. The other way round, a reader with
+     Reduce Motion kept every arrived row shaded (POD-214). */
+  opacity: 0;
+  animation: podium-arrive-wash var(--motion-structure) var(--motion-ease-out);
 }
 
 /* Worklist row progress sweep (POD-516 round 3). The RUNNING segment of a
@@ -286,48 +200,24 @@
 }
 
 /* Base transition every phase-coloured surface (row, ID square, rail icon)
-   carries, so background/border/opacity glide 0.4s on any phase change. */
+   carries, so a phase change glides instead of snapping. */
 .phase-surface {
   transition:
-    background-color 0.4s,
-    border-color 0.4s,
-    opacity 0.4s;
+    background-color var(--motion-state) var(--motion-ease-out),
+    border-color var(--motion-state) var(--motion-ease-out),
+    color var(--motion-state) var(--motion-ease-out),
+    opacity var(--motion-state) var(--motion-ease-out);
 }
 
+/* Everything timed by a token lands at once under Reduce Motion (index.css). */
 @media (prefers-reduced-motion: reduce) {
-  /* The transit wire stops travelling — the blue carets pointing at the target
-     still read as "on its way" — and the veil snaps instead of dissolving. */
-  .handover-wire-flow {
-    animation: none;
-  }
-  .handover-veil {
-    transition: none;
-  }
   /* The run segment stops sweeping; its reserved working blue still says which
      part of the mission is moving. */
   .row-progress-sweep {
     animation: none;
     opacity: 0;
   }
-  /* One-shot morphs are dropped entirely; the end state is the resting style,
-     so nothing is lost but the flourish. */
-  .morph-ignite,
-  .morph-pop,
-  .morph-pop-soft,
-  .morph-row-flash,
-  .morph-tick-in,
-  .morph-flip-ago,
-  .morph-icon-flash,
-  .morph-lineage,
-  .row-arrive > *::before {
-    animation: none;
-  }
-  /* The wash rests at full strength and only its fade hides it, so without the
-     fade it must rest hidden, or every arrived row stays shaded as if selected. */
-  .row-arrive > *::before {
-    opacity: 0;
-  }
-  .phase-surface {
-    transition: none;
+  .morph-lineage {
+    animation-timing-function: step-end;
   }
 }

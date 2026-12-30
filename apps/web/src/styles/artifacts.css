@@ -52,8 +52,8 @@
   color: var(--muted-foreground);
   background: color-mix(in srgb, var(--text-strong) 4.5%, transparent);
   transition:
-    background-color 120ms ease-out,
-    color 120ms ease-out;
+    background-color var(--motion-press) var(--motion-ease-out),
+    color var(--motion-press) var(--motion-ease-out);
 }
 .artifacts-chip:hover {
   color: var(--text-strong);
@@ -160,7 +160,7 @@
     color-mix(in srgb, var(--text-strong) 2.5%, var(--card)) 0 6px,
     color-mix(in srgb, var(--text-strong) 4.5%, var(--card)) 6px 12px
   );
-  transition: box-shadow 120ms ease-out;
+  transition: box-shadow var(--motion-press) var(--motion-ease-out);
 }
 .artifacts-thumb img,
 .artifacts-thumb video {

@@ -284,8 +284,6 @@ export function readStoredDensity(ui: Pick<UiState, 'get'>): ShellDensity {
  */
 /** sessionStorage-only PWA wire-version reload guard (not ui-state collection). */
 export const WIRE_RELOAD_COUNTER_KEY = 'podium.vreload'
-/** sessionStorage-only last-seen quota percentages for the one-shot surge animation. */
-export const QUOTA_SURGE_SEEN_KEY = 'podium.quota.lastSeen.v1'
 /** One pre-authentication interface repair per served build in this tab. */
 export const INTERFACE_REPAIR_TARGET_KEY = 'podium.interface-repair-target'
 /** Legacy pre-replica outbox blob key — replica migrates it once. */
@@ -297,11 +295,6 @@ export const KNOWN_NON_UI_ROUTES = {
     home: 'known-unrouted' as const,
     reason:
       'sessionStorage loop guard for wire-version hard-reload; must work before the store exists.',
-  },
-  /** sessionStorage-only last-seen quota percentages for the one-shot surge animation. */
-  [QUOTA_SURGE_SEEN_KEY]: {
-    home: 'known-unrouted' as const,
-    reason: 'sessionStorage-only transient quota baseline; never replicated or durable UI state.',
   },
   [INTERFACE_REPAIR_TARGET_KEY]: {
     home: 'known-unrouted' as const,

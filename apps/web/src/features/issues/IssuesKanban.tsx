@@ -512,7 +512,7 @@ const IssueColumn = memo(function IssueColumn({
       className={cn(
         // Narrow enough that Planning, In Progress and Review sit side by side
         // in an 1100px window, never so wide that a title becomes a long line.
-        'group/col flex min-w-[216px] max-w-[380px] flex-1 basis-0 flex-col border-border/55 border-r transition-colors duration-150',
+        'group/col flex min-w-[216px] max-w-[380px] flex-1 basis-0 flex-col border-border/55 border-r transition-colors',
         over && 'surface-mix-5',
       )}
     >
@@ -524,7 +524,7 @@ const IssueColumn = memo(function IssueColumn({
           // px-3 is not a spacing preference: it is the card gutter below. The
           // stage glyph and the `+` sit on the exact edges the cards do, so one
           // left edge and one right edge run the whole height of the column.
-          'flex h-(--section-bar-h) flex-none select-none items-center gap-2 border-hairline-bar border-b bg-bar px-3 transition-colors duration-150',
+          'flex h-(--section-bar-h) flex-none select-none items-center gap-2 border-hairline-bar border-b bg-bar px-3 transition-colors',
           over && 'surface-mix-9',
         )}
       >
@@ -654,7 +654,7 @@ const FoldedColumn = memo(function FoldedColumn({
       data-kanban-column={stage}
       data-testid="issue-column-folded"
       className={cn(
-        'flex w-10 flex-none flex-col border-border/55 border-r transition-colors duration-150',
+        'flex w-10 flex-none flex-col border-border/55 border-r transition-colors',
         over && 'surface-mix-9',
       )}
     >
@@ -665,7 +665,7 @@ const FoldedColumn = memo(function FoldedColumn({
         disabled={!onFold}
         aria-expanded={false}
         aria-label={`Open ${label}${typeof count === 'number' ? `, ${count} ${count === 1 ? 'task' : 'tasks'}` : ''}`}
-        className="flex min-h-0 flex-1 cursor-pointer select-none flex-col items-center text-muted-foreground transition-colors duration-150 enabled:hover:bg-wash enabled:hover:text-foreground disabled:cursor-default"
+        className="flex min-h-0 flex-1 cursor-pointer select-none flex-col items-center text-muted-foreground transition-colors enabled:hover:bg-wash enabled:hover:text-foreground disabled:cursor-default"
         onClick={() => onFold?.(stage, 'open')}
       >
         <span className="flex h-(--section-bar-h) w-full flex-none items-center justify-center border-hairline-bar border-b bg-bar">

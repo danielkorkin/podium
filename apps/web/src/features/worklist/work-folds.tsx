@@ -15,7 +15,7 @@ import { useReducedMotion } from '@/lib/use-reduced-motion'
 import { cn } from '@/lib/utils'
 import type { RowTone } from './pool-row-data'
 import { RowStatusMark, rowToneInk } from './WorkRowShell'
-import { EASE_FOLD, EASE_IN, EASE_OUT, MOTION_S } from './worklist-motion-tokens'
+import { EASE_OUT, MOTION_S } from './worklist-motion-tokens'
 
 /**
  * THE SECTION BAND (POD-1057, the 3a design).
@@ -91,20 +91,11 @@ export const SECTION_BAND_LABEL_CLASS =
  * (POD-1253 measured it spending 76% of the travel in the first 18% of the
  * time, a snap followed by a drift).
  */
-const FOLD_IN = {
-  height: { duration: MOTION_S.foldOpen, ease: EASE_FOLD },
-  opacity: { duration: MOTION_S.foldOpen - 0.06, delay: 0.04, ease: EASE_OUT },
-}
-/** A folder header's drag folds its rows away and back within ≈120ms, so the
- *  header is what moves and the gesture never waits on the fold (POD-2074). */
-const FOLD_QUICK = {
-  height: { duration: MOTION_S.foldQuick, ease: EASE_FOLD },
-  opacity: { duration: 0.08, ease: EASE_OUT },
-}
-const FOLD_OUT = {
-  height: { duration: MOTION_S.foldClose, ease: EASE_FOLD },
-  opacity: { duration: 0.08, ease: EASE_IN },
-}
+const FOLD_IN = { duration: MOTION_S.foldOpen, ease: EASE_OUT }
+/** A folder header's drag folds its rows away and back at once, so the header
+ *  is what moves and the gesture never waits on the fold (POD-2074). */
+const FOLD_QUICK = { duration: MOTION_S.foldQuick, ease: EASE_OUT }
+const FOLD_OUT = { duration: MOTION_S.foldClose, ease: EASE_OUT }
 
 // Twenty rows already span about a sidebar viewport. Larger height changes move
 // every neighbouring virtual window on each frame.

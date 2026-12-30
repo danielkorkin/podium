@@ -35,7 +35,7 @@ import { throughRestarts } from '@/lib/chunk-recovery'
 import { lazy } from '@/lib/lazy-surface'
 import { useReducedMotion } from '@/lib/use-reduced-motion'
 import { cn } from '@/lib/utils'
-import { cssEase, EASE_OUT, MOTION_S } from './worklist-motion-tokens'
+import { EASE_OUT_CSS, MOTION_S } from './worklist-motion-tokens'
 
 // The sidebar needs the project row at startup, but the branch editor and its
 // settings request belong to the menu opening.
@@ -159,7 +159,7 @@ export function ClosedLaneHeader({
     if (reduceMotion || typeof content.current?.animate !== 'function') return
     const animation = content.current.animate([{ opacity: 0 }, { opacity: 1 }], {
       duration: MOTION_S.lane * 1000,
-      easing: cssEase(EASE_OUT),
+      easing: EASE_OUT_CSS,
     })
     return () => animation.cancel()
   }, [hasUndo, reduceMotion])
@@ -263,7 +263,7 @@ export function ProjectFolderHeader({
   return (
     <div
       className={cn(
-        'group/folder relative mx-1 flex h-[30px] flex-none items-center rounded-[7px] transition-[background-color,box-shadow] duration-100',
+        'group/folder relative mx-1 flex h-[30px] flex-none items-center rounded-[7px] transition-[background-color,box-shadow] duration-(--motion-press)',
         dragging
           ? 'bg-chip shadow-[0_0_0_1px_var(--border-strong),0_4px_12px_-4px_rgb(29_28_25/0.18)]'
           : 'hover:bg-(--work-row-hover-bg)',
@@ -279,7 +279,7 @@ export function ProjectFolderHeader({
           onPointerDown={onGripDown}
           style={{ touchAction: 'none' }}
           className={cn(
-            'absolute top-[9px] -left-[3px] z-[1] flex size-3 cursor-grab items-center justify-center text-text-dim opacity-0 transition-opacity duration-100 group-hover/folder:opacity-100 group-focus-within/folder:opacity-100',
+            'absolute top-[9px] -left-[3px] z-[1] flex size-3 cursor-grab items-center justify-center text-text-dim opacity-0 transition-opacity duration-(--motion-press) group-hover/folder:opacity-100 group-focus-within/folder:opacity-100',
             dragging && 'cursor-grabbing opacity-100',
           )}
         >
@@ -305,7 +305,7 @@ export function ProjectFolderHeader({
             aria-hidden="true"
             className={cn(
               // Turns with the fold it opens: same length, same curve (POD-2080).
-              'flex-none text-text-faint transition-transform duration-(--motion-fold) ease-(--motion-ease-fold)',
+              'flex-none text-text-faint transition-transform duration-(--motion-structure)',
               !shut && 'rotate-90',
             )}
           />
@@ -393,7 +393,7 @@ function FolderOptions({
               title="Project options"
               aria-label={`${label} options`}
               data-testid="folder-options"
-              className="flex size-[22px] flex-none items-center justify-center rounded-[6px] text-text-dim opacity-0 transition-[opacity,color,background-color] duration-100 group-hover/folder:opacity-100 group-focus-within/folder:opacity-100 hover:bg-accent hover:text-text-strong focus-visible:opacity-100 focus-visible:outline focus-visible:outline-1 focus-visible:outline-border-strong data-[popup-open]:opacity-100"
+              className="flex size-[22px] flex-none items-center justify-center rounded-[6px] text-text-dim opacity-0 transition-[opacity,color,background-color] duration-(--motion-press) group-hover/folder:opacity-100 group-focus-within/folder:opacity-100 hover:bg-accent hover:text-text-strong focus-visible:opacity-100 focus-visible:outline focus-visible:outline-1 focus-visible:outline-border-strong data-[popup-open]:opacity-100"
             />
           }
         >

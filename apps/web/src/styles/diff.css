@@ -60,7 +60,7 @@
   border-radius: 6px;
   cursor: pointer;
   text-align: left;
-  transition: background-color 150ms ease;
+  transition: background-color var(--motion-state) var(--motion-ease-out);
 }
 .diff-file + .diff-file {
   margin-top: 1px;
@@ -418,8 +418,8 @@
   border-radius: var(--radius);
   color: var(--muted-foreground);
   transition:
-    background-color 150ms ease,
-    color 150ms ease;
+    background-color var(--motion-state) var(--motion-ease-out),
+    color var(--motion-state) var(--motion-ease-out);
 }
 .diff-sheet-tool:hover {
   background: var(--accent);

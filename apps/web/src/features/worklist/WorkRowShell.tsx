@@ -44,7 +44,7 @@ const tuckChipFace = (
     <ArrowDownToLine
       size={11}
       aria-hidden="true"
-      className="text-text-faint transition-[transform,color] duration-150 group-hover/tuck:translate-y-px group-hover/tuck:text-muted-foreground"
+      className="text-text-faint transition-[transform,color] group-hover/tuck:translate-y-px group-hover/tuck:text-muted-foreground"
     />
     <span>Tuck</span>
   </>
@@ -195,7 +195,7 @@ export function WorkRowShell({
         {onGripDown && (
           // Manual-sort grip (POD-168): the row's left inset, visible on hover.
           <span
-            className="shell-type-micro absolute inset-y-0 left-1 z-[1] flex w-2.5 cursor-grab select-none items-center justify-center text-transparent transition-colors duration-150 group-hover/row:text-text-dim"
+            className="shell-type-micro absolute inset-y-0 left-1 z-[1] flex w-2.5 cursor-grab select-none items-center justify-center text-transparent transition-colors group-hover/row:text-text-dim"
             style={{ touchAction: 'none' }}
             data-testid="row-grip"
             aria-hidden="true"

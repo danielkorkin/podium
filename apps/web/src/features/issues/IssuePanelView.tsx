@@ -390,7 +390,7 @@ const CommentsPart = observer(function CommentsPart({
           data-testid="dock-comment"
           className={cn(
             'resize-none rounded-[8px] border-border bg-card px-3 py-2 text-[12.5px] dark:bg-card',
-            'transition-[min-height] duration-150 ease-out',
+            'transition-[min-height]',
             active ? 'min-h-[64px]' : 'min-h-9',
           )}
           onFocus={() => setFocused(true)}

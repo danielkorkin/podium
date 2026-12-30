@@ -40,13 +40,14 @@ import { observer } from '@podium/client-graph/react'
 import type { SessionId } from '@podium/model/browser'
 import { type JSX, useEffect, useRef, useState } from 'react'
 import { MurmurBot } from '@/lib/motion/MurmurBot'
+import { MOTION_STRUCTURE_MS } from '@/lib/motion/tokens'
 import type { ChatSurface } from '../use-chat-layout'
 import './concertmaster-murmur.css'
 
 /** How long a phrase stands before another in the same tone may replace it. */
 export const DWELL_MS = 1400
 /** How long the outgoing phrase takes to leave. Matches the CSS. */
-const SWAP_MS = 280
+const SWAP_MS = MOTION_STRUCTURE_MS
 
 /** The call in flight at the end of the transcript, if one is. */
 function callInFlight(view: ChatSurface['view']): MurmurTool | undefined {

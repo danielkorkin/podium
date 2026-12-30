@@ -6,6 +6,7 @@ import {
 } from '@podium/client-graph/sync-status'
 import { CircleAlert } from 'lucide-react'
 import type { JSX } from 'react'
+import { Spinner } from '@/components/ui/spinner'
 import { MessageNoticeList } from '@/features/chat/MessageNotices'
 import { useConnectionHealth } from '@/features/machines/ConnectionIndicator'
 import { OutboxRecoveryList } from '@/features/machines/OutboxRecovery'
@@ -83,14 +84,16 @@ export function SyncPanel({
 
       {catchingUp && (
         <section className="sync-panel-sec" aria-label="Incoming">
-          <h3 className="sync-panel-lab">Incoming</h3>
+          <h3 className="sync-panel-lab">Incoming {percent === null && <Spinner size={12} />}</h3>
           <p>
             Applying what changed while this window was asleep or offline. You can keep working;
             lists update as it finishes.
           </p>
-          <div className="sync-panel-bar" data-indeterminate={percent === null || undefined}>
-            <span style={percent === null ? undefined : { width: `${percent}%` }} />
-          </div>
+          {percent !== null && (
+            <div className="sync-panel-bar">
+              <span style={{ width: `${percent}%` }} />
+            </div>
+          )}
           {percent !== null && <div className="sync-panel-meta">{percent}% applied</div>}
         </section>
       )}

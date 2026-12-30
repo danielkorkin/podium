@@ -58,12 +58,7 @@ import { UpdatesProvider } from '@/features/updates/updates-context'
 import { CancelledStarts } from '@/features/worklist/cancelled-start'
 import { useNewTaskOverlayOpen } from '@/features/worklist/new-task-overlay'
 import { SidebarUnified } from '@/features/worklist/SidebarUnified'
-import {
-  COLUMN_FOLD_EASE,
-  COLUMN_FOLD_MS,
-  ResizableAside,
-  ResizableColumn,
-} from '@/features/worklist/sidebar-common'
+import { ResizableAside, ResizableColumn } from '@/features/worklist/sidebar-common'
 import { expireSignedInRuntime, useAccount } from '@/lib/account-context'
 import { webAccounts } from '@/lib/accounts'
 import { throughRestarts } from '@/lib/chunk-recovery'
@@ -71,6 +66,7 @@ import { ConfirmProvider } from '@/lib/hooks/use-confirm'
 import { useSettingsShortcut } from '@/lib/hooks/use-settings-shortcut'
 import { lazy, lazySurfaces } from '@/lib/lazy-surface'
 import { MarkupHost } from '@/lib/markup/MarkupHost'
+import { EASE_OUT_CSS, MOTION_STRUCTURE_MS } from '@/lib/motion/tokens'
 import { nativeDesktopBridge } from '@/lib/nativeDesktop'
 import { prefetchAfterFirstPaint } from '@/lib/prefetch-after-first-paint'
 import { QuoteLayer } from '@/lib/quote/QuoteLayer'
@@ -820,11 +816,8 @@ function AppBodyView({ syncProgress }: { syncProgress: SyncProgressStore }): JSX
     }
     flightDeckAnimation.current?.cancel()
     const animation = shell.animate([{ width: `${from}px` }, { width: `${to}px` }], {
-      // The left column's curve, since POD-1672 gave the shell's folds one that
-      // is not the drawer's (`COLUMN_FOLD_EASE`). Two columns of one shell decelerating
-      // differently is how a window stops feeling like a single object.
-      duration: COLUMN_FOLD_MS,
-      easing: COLUMN_FOLD_EASE,
+      duration: MOTION_STRUCTURE_MS,
+      easing: EASE_OUT_CSS,
       fill: 'both',
     })
     flightDeckAnimation.current = animation

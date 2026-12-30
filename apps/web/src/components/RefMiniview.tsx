@@ -386,7 +386,7 @@ export function RefCard({
   return (
     <div
       ref={cardEl}
-      className="fixed z-40 w-[min(416px,calc(100vw-1.5rem))] origin-top-left overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-[0_24px_64px_-20px_rgb(0_0_0/0.55),0_0_0_1px_var(--border)] animate-in fade-in-0 zoom-in-95 slide-in-from-top-1 duration-150 ease-out motion-reduce:animate-none"
+      className="fixed z-40 w-[min(416px,calc(100vw-1.5rem))] origin-top-left overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-[0_24px_64px_-20px_rgb(0_0_0/0.55),0_0_0_1px_var(--border)] animate-in fade-in-0 zoom-in-95 slide-in-from-top-1 duration-(--motion-state) ease-out motion-reduce:animate-none"
       style={{ left: pos.x, top: pos.y }}
       role="dialog"
       aria-label={`Reference ${refToken}`}
@@ -617,13 +617,13 @@ function IssueActions({
             data-pressable
             type="button"
             disabled={disabled || promoting !== 'idle' || starting !== 'idle'}
-            className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border bg-background/40 px-3 text-[11.5px] font-semibold text-foreground/85 transition-all hover:-translate-y-px hover:bg-accent hover:text-foreground active:translate-y-0 disabled:pointer-events-none disabled:opacity-60 motion-reduce:transform-none"
+            className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border bg-background/40 px-3 text-[11.5px] font-semibold text-foreground/85 transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-60"
             onClick={promote}
           >
             {promoting === 'busy' ? (
               <Spinner />
             ) : promoting === 'done' ? (
-              <Check size={13} className="animate-in zoom-in-50 text-success" aria-hidden="true" />
+              <Check size={13} className="text-success" aria-hidden="true" />
             ) : (
               <ArchiveRestore size={13} aria-hidden="true" />
             )}
@@ -638,13 +638,13 @@ function IssueActions({
           data-pressable
           type="button"
           disabled={disabled || starting !== 'idle' || promoting === 'busy'}
-          className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-[11.5px] font-semibold text-primary-foreground shadow-sm transition-all hover:-translate-y-px hover:bg-primary/90 active:translate-y-0 disabled:pointer-events-none disabled:opacity-60 motion-reduce:transform-none"
+          className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-[11.5px] font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-60"
           onClick={start}
         >
           {starting === 'busy' ? (
             <Spinner />
           ) : starting === 'done' ? (
-            <Check size={13} className="animate-in zoom-in-50" aria-hidden="true" />
+            <Check size={13} aria-hidden="true" />
           ) : (
             <Play size={13} aria-hidden="true" />
           )}
