@@ -44,7 +44,7 @@ export const PROMPT_KIND_LABEL: Readonly<Record<InteractionKind, string>> = {
   question: 'Question',
   'plan-approval': 'Plan to approve',
   permission: 'Tool permission',
-  recovery: 'How to go on',
+  recovery: 'How to go on after a failure',
   elicitation: 'Form',
   login: 'Sign-in',
 }
