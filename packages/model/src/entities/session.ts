@@ -236,6 +236,9 @@ export const AgentNeed = z.object({
   /** Present only for `kind: 'question'`, and only from a harness whose channel
    *  carries the tool input. Optional: an older daemon emits kind + summary. */
   interview: AgentInterview.optional(),
+  /** The `question` is a finished plan waiting for a verdict, so a person approves it
+   *  ({@link needReason}). `kind` stays `question` for daemons and clients that predate this. */
+  plan: z.boolean().optional(),
 })
 export type AgentNeed = z.infer<typeof AgentNeed>
 

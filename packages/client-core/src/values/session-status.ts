@@ -208,7 +208,11 @@ export function agentBadge(
     }
     case 'needs_user':
       return {
-        label: s.need?.kind === 'question' ? 'needs answer' : 'needs permission',
+        label: s.need?.plan
+          ? 'plan ready'
+          : s.need?.kind === 'question'
+            ? 'needs answer'
+            : 'needs permission',
         tone: 'attention',
         showContinue: false,
       }

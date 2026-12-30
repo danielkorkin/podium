@@ -57,7 +57,7 @@ export function audibleCondition(s: NotificationSession): NotificationCue | null
   if (!state) return null
   if (state.phase === 'errored') return 'error'
   if (state.phase === 'needs_user') {
-    return state.need?.kind === 'permission' ? 'approval' : 'question'
+    return state.need?.kind === 'permission' || state.need?.plan ? 'approval' : 'question'
   }
   if (state.phase === 'idle') {
     switch (state.idle?.kind) {

@@ -126,7 +126,7 @@ import {
 } from '../../turns.js'
 import { type AskUserGate, askUserRefusal } from '../ask-user-gate.js'
 import type { EngineBindingRecords } from '../engine-supervision.js'
-import { PLAN_READY_SUMMARY, PlanGate, type PlanModePort, readsAsPlan } from '../plan-mode.js'
+import { PLAN_READY, PlanGate, type PlanModePort, readsAsPlan } from '../plan-mode.js'
 import type { SessionDriverSlots } from '../session-slots.js'
 import { driverLocalCursor, stampRuntimeEvent } from '../terminal/envelope.js'
 import { opencodeServerCapabilities } from './capabilities.js'
@@ -1026,12 +1026,9 @@ export function createOpencodeRuntime(
     session.interactions.set(interaction.id, interaction)
     emit(session, { t: 'interaction', ev: { ev: 'asked', interaction } }, at)
     const need = interaction.kind === 'permission' ? 'permission' : 'question'
-    const summary =
-      interaction.kind === 'permission'
-        ? interaction.payload.inputSummary
-        : interaction.kind === 'plan-approval'
-          ? PLAN_READY_SUMMARY
-          : undefined
+    const summary = interaction.kind === 'permission' ? interaction.payload.inputSummary : undefined
+    const about =
+      interaction.kind === 'plan-approval' ? PLAN_READY : summary ? { summary } : undefined
     emit(
       session,
       {
@@ -1039,7 +1036,7 @@ export function createOpencodeRuntime(
         change: {
           kind: 'needs_user',
           need,
-          ...(summary ? { summary } : {}),
+          ...about,
           at,
         },
       },
@@ -1070,7 +1067,7 @@ export function createOpencodeRuntime(
         // `summary` is the field the badge and the attention surfaces render —
         // the ONE field that says what the ask would do, which for a bash
         // permission is opencode's own `metadata.command`.
-        ...(summary ? { summary } : {}),
+        ...about,
       },
     }
   }

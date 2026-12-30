@@ -100,7 +100,7 @@ import {
 } from '../../turns.js'
 import { type AskUserGate, askUserRefusal } from '../ask-user-gate.js'
 import type { EngineBindingRecords } from '../engine-supervision.js'
-import { PLAN_READY_SUMMARY, PlanGate, type PlanModePort, readsAsPlan } from '../plan-mode.js'
+import { PLAN_READY, PlanGate, type PlanModePort, readsAsPlan } from '../plan-mode.js'
 import type { SessionDriverSlots } from '../session-slots.js'
 import { stampRuntimeEvent } from '../terminal/envelope.js'
 import { grokAcpCapabilities } from './capabilities.js'
@@ -1520,12 +1520,7 @@ export function createGrokAcpRuntime(
           const at = iso()
           session.interactions.set(interaction.id, { interaction })
           emit(session, { t: 'interaction', ev: { ev: 'asked', interaction } }, at)
-          foldState(
-            session,
-            { kind: 'needs_user', need: 'question', summary: PLAN_READY_SUMMARY },
-            at,
-            'live',
-          )
+          foldState(session, { kind: 'needs_user', need: 'question', ...PLAN_READY }, at, 'live')
         },
         settle: (id, by) => {
           session.answered.add(id)

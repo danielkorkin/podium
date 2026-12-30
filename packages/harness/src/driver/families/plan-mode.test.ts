@@ -262,7 +262,10 @@ describe.each([
           payload: { plan: expect.stringContaining(PLAN) },
         }),
       )
-      expect((await w.handle.state()).phase).toBe('needs_user')
+      expect(await w.handle.state()).toMatchObject({
+        phase: 'needs_user',
+        need: { kind: 'question', plan: true },
+      })
       expect(w.prompts()).toHaveLength(1)
 
       const ask = (await planAsk(w))!

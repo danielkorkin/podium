@@ -394,6 +394,11 @@ describe('agentBadge', () => {
     expect(
       agentBadge(sessionWithState(stateAt('needs_user', { need: { kind: 'question' } })))?.label,
     ).toBe('needs answer')
+    expect(
+      agentBadge(
+        sessionWithState(stateAt('needs_user', { need: { kind: 'question', plan: true } })),
+      )?.label,
+    ).toBe('plan ready')
   })
 
   it('errored names the failure in words; Continue only when retryable', () => {

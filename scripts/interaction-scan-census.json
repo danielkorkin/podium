@@ -30425,20 +30425,20 @@
       "file": "apps/web/src/test-support/mock-command-launch.ts",
       "holder": "useCommandFixture/fixture/useMemo:callback/update",
       "rule": "helper-consumer",
-      "tokens": "6436b1ccacc2dcc74355aad61ad7271153723d8c11ce2c51476a827d96b61a7f",
+      "tokens": "870468910af7ccd984a0a45cff9886be293639e9635206b2d2ae21780c15fde9",
       "gate": [
         "then:eff1e4bdcf1cd7260f17e8ca3557da804e743d40432de0b2244318508856ffcd"
       ],
       "origin": [
         "cf44a3aa9ea523c1d5954e1cced32d2e05662a456e8b13721e575aedad13bd10"
       ],
-      "fingerprint": "96aedfbed4d67804ab159ddcb2571ee1a79a87ac10f73599ed9c86ea864f375b",
+      "fingerprint": "fbaae23544b13fd2fe8aadb8a180a8a7a34c4805a062e05abf4690878136330c",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of useCommandFixture/fixture/useMemo:callback/update",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Predecessor: 56e8a15696d9374c8afdb409a1aa680a37b68e7a69919976f46832bf6de433dd. Predecessor: 27b914d9b63d7ca7da1838c11dec77522085325df216cdcdec00f26160de1c81 (POD-6246: repo name joined from the server record; no traversal added). Predecessor: a52773ab099394e682555790d7a0cd6aa167b2d4ee220a961457cb9b18782ac7. POD-8253 removes the internal headless session path; this retained scan keeps its collection demand and classification.",
+      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Predecessor: 56e8a15696d9374c8afdb409a1aa680a37b68e7a69919976f46832bf6de433dd. Predecessor: 27b914d9b63d7ca7da1838c11dec77522085325df216cdcdec00f26160de1c81 (POD-6246: repo name joined from the server record; no traversal added). Predecessor: a52773ab099394e682555790d7a0cd6aa167b2d4ee220a961457cb9b18782ac7. POD-8253 removes the internal headless session path; this retained scan keeps its collection demand and classification. Predecessor: 96aedfbed4d67804ab159ddcb2571ee1a79a87ac10f73599ed9c86ea864f375b. POD-212: a session change also compares whether the wait is a plan; no traversal added.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -30621,7 +30621,7 @@
       "file": "apps/web/src/test-support/pool-fixture.ts",
       "holder": "syncPoolFixture",
       "rule": "helper-consumer",
-      "tokens": "cdd3ea0a62217e559648f738ae028217f8851cbd0b0e9c6a36755ed4cf93f351",
+      "tokens": "1dfb8c00d875e97193b2550ddeaad9e221d3f4dfd91c6d41f35cebeb1aefc806",
       "gate": [
         "then:06220bc81cd248fb56e99efd8bf9eecb82cdddeb1827556cfab84507c375e49f"
       ],
@@ -30629,13 +30629,13 @@
         "1fc626feccb53ee2b2b821f5e6e8279424c0631fe987ccda5bf4a1814b63214e",
         "c77b0b5df1a56c21e04e74a107655690b236422a60b5f219909ed19cf4e82dcd"
       ],
-      "fingerprint": "2f10b8a27108650d9f52d7078ecfe289a76d83beacada04fe2c18456c6ecbf1a",
+      "fingerprint": "a194b8cf571b22058e28a0e8250c357f0a7f7e30f6c71273865e1b5dca11d380",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of syncPoolFixture",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Predecessor: 52347629b6f7fcc378d3caca28e679a6f35b71a5f67185ae787166c7fb71c630. Predecessor: d9c4e9b2c9cf27a3b2473c4d2276197079bcfb183c33bea26e4bd1dc23bd2698 (POD-6246: repo name joined from the server record; no traversal added). Predecessor: bab500396d01f09dd3cf891b8bfd065ffd9bfbbc2bec01ca898ef6958b4116c3. POD-8253 removes the internal headless session path; this retained scan keeps its collection demand and classification.",
+      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Predecessor: 52347629b6f7fcc378d3caca28e679a6f35b71a5f67185ae787166c7fb71c630. Predecessor: d9c4e9b2c9cf27a3b2473c4d2276197079bcfb183c33bea26e4bd1dc23bd2698 (POD-6246: repo name joined from the server record; no traversal added). Predecessor: bab500396d01f09dd3cf891b8bfd065ffd9bfbbc2bec01ca898ef6958b4116c3. POD-8253 removes the internal headless session path; this retained scan keeps its collection demand and classification. Predecessor: 2f10b8a27108650d9f52d7078ecfe289a76d83beacada04fe2c18456c6ecbf1a. POD-212: a session change also compares whether the wait is a plan; no traversal added.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {

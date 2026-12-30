@@ -139,6 +139,10 @@ describe('audibleCondition', () => {
     expect(
       audibleCondition(meta({ sessionId: asSessionId('s'), agentState: needsUser('permission') })),
     ).toBe('approval')
+    const plan = { ...needsUser('question'), need: { kind: 'question' as const, plan: true } }
+    expect(audibleCondition(meta({ sessionId: asSessionId('s'), agentState: plan }))).toBe(
+      'approval',
+    )
     expect(audibleCondition(meta({ sessionId: asSessionId('s'), agentState: errored() }))).toBe(
       'error',
     )

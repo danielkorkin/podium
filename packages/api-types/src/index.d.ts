@@ -4949,6 +4949,7 @@ type Output_issues_get = (null) | ({
                         }[];
                     };
                     kind: "permission" | "question";
+                    plan?: boolean | undefined;
                     summary?: string | undefined;
                 };
                 phase: "errored" | "idle" | "needs_user" | "working";
@@ -4986,6 +4987,7 @@ type Output_issues_get = (null) | ({
                     }[];
                 };
                 kind: "permission" | "question";
+                plan?: boolean | undefined;
                 summary?: string | undefined;
             };
             observationGap?: undefined | {

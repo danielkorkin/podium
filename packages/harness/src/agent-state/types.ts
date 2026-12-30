@@ -67,6 +67,8 @@ export type AgentStateEvent =
          *  `need: 'question'`; it is what the chat draws a live card from while
          *  the transcript still has nothing to show. */
         interview?: AgentInterview
+        /** The question is a finished plan to approve (`AgentNeed.plan`). */
+        plan?: true
         subjectless?: true
       }
     /** Turn ended cleanly. The verdict is the PROVIDER's — only an adapter that

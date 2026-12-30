@@ -154,7 +154,7 @@ import {
 } from '../../turns.js'
 import { type AskUserGate, askUserRefusal } from '../ask-user-gate.js'
 import type { EngineBindingRecords } from '../engine-supervision.js'
-import { PLAN_READY_SUMMARY, PlanGate, type PlanModePort } from '../plan-mode.js'
+import { PLAN_READY, PlanGate, type PlanModePort } from '../plan-mode.js'
 import type { SessionDriverSlots } from '../session-slots.js'
 import { driverLocalCursor, stampRuntimeEvent } from '../terminal/envelope.js'
 import { codexAppServerCapabilities } from './capabilities.js'
@@ -1319,18 +1319,15 @@ export function createCodexRuntime(
       ...(userInput ? { userInput } : {}),
     })
     const need = interaction.kind === 'permission' ? 'permission' : 'question'
-    const summary =
-      interaction.kind === 'permission'
-        ? interaction.payload.inputSummary
-        : interaction.kind === 'plan-approval'
-          ? PLAN_READY_SUMMARY
-          : undefined
+    const summary = interaction.kind === 'permission' ? interaction.payload.inputSummary : undefined
+    const about =
+      interaction.kind === 'plan-approval' ? PLAN_READY : summary ? { summary } : undefined
     emit(session, { t: 'interaction', ev: { ev: 'asked', interaction } }, at)
     emit(
       session,
       {
         t: 'state',
-        change: { kind: 'needs_user', need, ...(summary ? { summary } : {}), at },
+        change: { kind: 'needs_user', need, ...about, at },
       },
       at,
     )
@@ -1357,7 +1354,7 @@ export function createCodexRuntime(
       phase: 'needs_user',
       since: at,
       nativeSubagentCount: 0,
-      need: { kind: need, ...(summary ? { summary } : {}) },
+      need: { kind: need, ...about },
     }
   }
 

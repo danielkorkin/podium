@@ -106,6 +106,17 @@ describe('what needs you', () => {
     expect(read(pool, (needs) => [needs.count, needs.agentCount])).toEqual([4, 4])
   })
 
+  it('approves a plan, though the driver reports it as a question', () => {
+    const plan = { phase: 'needs_user', since: at(5), need: { kind: 'question', plan: true } }
+    const pool = pooled(
+      task('t1'),
+      task('t2'),
+      agent('asks', 't1', prompt('question', 9)),
+      agent('plans', 't2', { agentState: plan }),
+    )
+    expect(list(pool)).toEqual(['asks:answer', 'plans:approve'])
+  })
+
   it('puts a wait with no known start last, without a start', () => {
     const unknown = {
       agentState: { phase: 'needs_user', need: { kind: 'permission' } },

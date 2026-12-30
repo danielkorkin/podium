@@ -1183,6 +1183,7 @@ export class MobxPool {
             previous.agentState?.phase === current.agentState?.phase &&
             previous.agentState?.idle?.kind === current.agentState?.idle?.kind &&
             previous.agentState?.need?.kind === current.agentState?.need?.kind &&
+            previous.agentState?.need?.plan === current.agentState?.need?.plan &&
             previous.agentKind === current.agentKind &&
             previous.archived === current.archived
           )

@@ -677,6 +677,10 @@ describe('a session below a coordinator is denied the ask-the-user tools', () =>
       expect(asked).toMatchObject({
         ev: { interaction: { kind: 'plan-approval', payload: { plan: plan.plan } } },
       })
+      expect(await w.handle.state()).toMatchObject({
+        phase: 'needs_user',
+        need: { kind: 'question', plan: true },
+      })
       expect(
         await w.handle.answer('perm-1', { kind: 'plan-approval', decision: 'approve' }),
       ).toEqual({ ok: true })

@@ -63,7 +63,7 @@ import type { OnQueueAbandoned } from '../../queue-abandonment.js'
 import { ReadOnGate, type ReadOnOutcome, readOnOnce } from '../../read-on.js'
 import { type AskUserGate, askUserRefusal, isAskUserTool } from '../ask-user-gate.js'
 import {
-  PLAN_READY_SUMMARY,
+  PLAN_READY,
   type PlanModePort,
   planApproval,
   planChoiceAtStart,
@@ -1337,7 +1337,7 @@ export function createClaudeSdkRuntime(
       setPlanMode(core, 'off')
     })
     push(core, { t: 'interaction', ev: { ev: 'asked', interaction } })
-    foldState(core, { kind: 'needs_user', need: 'question', summary: PLAN_READY_SUMMARY })
+    foldState(core, { kind: 'needs_user', need: 'question', ...PLAN_READY })
   }
 
   function openTestInteraction(core: SessionCore, spec: InteractionAskSpec): string {

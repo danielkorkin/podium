@@ -283,6 +283,7 @@ function sameNeed(a: AgentNeed, b: AgentNeed): boolean {
   return (
     a.kind === b.kind &&
     a.summary === b.summary &&
+    a.plan === b.plan &&
     a.ask?.toolName === b.ask?.toolName &&
     a.ask?.detail === b.ask?.detail &&
     a.ask?.canAlwaysAllow === b.ask?.canAlwaysAllow
@@ -616,6 +617,7 @@ function reduceAgentPhase(
         ...(event.summary !== undefined ? { summary: event.summary } : {}),
         ...(event.ask !== undefined ? { ask: event.ask } : {}),
         ...(event.interview !== undefined ? { interview: event.interview } : {}),
+        ...(event.plan ? { plan: true } : {}),
       }
       // Same wait restated on a second channel — hold the original `since`.
       if (prev.phase === 'needs_user' && prev.need && sameNeed(prev.need, need)) {

@@ -36,10 +36,20 @@ export const STOPPED_BY_YOU_LABEL = 'Stopped by you'
 /** An open offer that a live coordinator above the agent answers: pending, but not on you. */
 export const WITH_COORDINATOR_LABEL = 'With coordinator'
 
+interface AgentNeedFacts {
+  readonly kind?: string | null
+  readonly plan?: boolean | null
+}
+
+/** What answers an agent that stopped for a person: a plan is approved, any other question answered. */
+export function needReason(need: AgentNeedFacts | null | undefined): 'answer' | 'approve' {
+  return need?.kind === 'question' && need.plan !== true ? 'answer' : 'approve'
+}
+
 export interface NeedsYouSessionFacts extends SeatSessionFacts {
   readonly agentState?:
     | (NonNullable<SeatSessionFacts['agentState']> & {
-        readonly need?: { readonly kind?: string | null } | null
+        readonly need?: AgentNeedFacts | null
       })
     | null
 }
@@ -59,7 +69,7 @@ export function seatNeedsYouReason(
   if (seat.error) return 'failed'
   const state = session.agentState
   if (session.status !== 'exited') {
-    if (state?.phase === 'needs_user') return state.need?.kind === 'question' ? 'answer' : 'approve'
+    if (state?.phase === 'needs_user') return needReason(state.need)
     if (state?.phase === 'idle' && state.idle?.kind === 'question') return 'answer'
     if (state?.phase === 'idle' && state.idle?.kind === 'approval') return 'approve'
   }

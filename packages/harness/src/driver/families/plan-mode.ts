@@ -85,8 +85,11 @@ export function planVerdict(answer: unknown): PlanVerdict | undefined {
     : { approved: false, feedback: parsed.data.feedback?.trim() || undefined }
 }
 
-/** The one line the badge and the attention surfaces show while a plan waits. */
-export const PLAN_READY_SUMMARY = 'The plan is ready for you'
+/**
+ * What the session's state says while a plan waits: one line for the badge and the attention
+ * surfaces, and that the wait is a plan to approve, not a question to answer.
+ */
+export const PLAN_READY = { summary: 'The plan is ready for you', plan: true } as const
 
 /**
  * A session's plan mode as its driver starts. The kept choice wins: a relaunch carries the
