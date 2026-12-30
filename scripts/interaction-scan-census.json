@@ -14452,12 +14452,12 @@
       "file": "packages/client-core/src/values/compose/machines/facts.ts",
       "holder": "residencyBreakdown",
       "rule": "loop:for-of",
-      "tokens": "41c4d6c0a5834c31096205ac00c24017616770807552a46ba78e6639f6a994ea",
+      "tokens": "9eb4afba305f496d648d34016e731941ee08c1370d6be3fa76db08b49db2ec8d",
       "gate": [],
       "origin": [
         "d515f427d7d91f906cb08824ab21ab77e34a872310fcad73ffd5198d908074a2"
       ],
-      "fingerprint": "28b32d1508b204d49ead93d776b757a9304eb9a1ae6e962f5b1244cf1ec15d8d",
+      "fingerprint": "d0161b8bec872143ec61425c5080821f64ac86c59ed13d7d3c4a0ba1ee1dbb1e",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
