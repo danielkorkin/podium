@@ -42,8 +42,14 @@ const showsSecret = (word: Word, { folder, at }: Place): boolean =>
 const openGlob = (text: string): boolean =>
   !/(?:^|\/)\.[^/]*[*?[]|^[~/]|\.\./.test(text) && /\.\w+$/.test(text)
 
+// `config/*.json` can be `config/credentials.json`. With the pattern in the folder's name only, the
+// file is the one that is said.
+const DATA_GLOB = /[*?[][^/]*\.(?:json|ya?ml|toml|ini|txt|cfg|conf|db|sqlite)$/i
+
 const reads = (word: Word, place: Place): boolean =>
-  !word.computed && (!word.glob || openGlob(word.text)) && !showsSecret(word, place)
+  !word.computed &&
+  (!word.glob || (openGlob(word.text) && !DATA_GLOB.test(word.text))) &&
+  !showsSecret(word, place)
 
 const writes = (word: Word, { folder, at }: Place): boolean =>
   !word.computed && at.every((from) => isOrdinaryWrite(word.text, folder, from))
@@ -59,14 +65,14 @@ const staysInside = (word: Word, place: Place): boolean =>
       .filter((path) => /^~|^\w:|\.\.|\//.test(path))
       .every((path) => writes({ ...word, text: path }, place) || isFolder(path, place)))
 
-/** In the session's own folder all the time: there git and the runners read what the project says. */
-const inProject = ({ folder, at }: Place): boolean => {
+/** Whether this path is in the session's folder. */
+const isInFolder = (path: string, { folder, at }: Place): boolean => {
   const root = resolvePath(folder, '/')
-  return at.every((from) => {
-    const path = resolvePath(from, '/')
-    return path === root || path.startsWith(`${root}/`)
-  })
+  return at.every((from) => `${resolvePath(path, from)}/`.startsWith(`${root}/`))
 }
+
+/** In the session's own folder all the time: there git and the runners read what the project says. */
+const inProject = (place: Place): boolean => isInFolder('.', place)
 
 // ---------------------------------------------------------------------------
 // Files
@@ -94,24 +100,41 @@ const lists =
   (args, place) =>
     args.every((word) => reads({ ...word, glob: false }, place) && !not?.test(word.text))
 
-/** Searches: the first argument is what to look for, unless an option gave it. */
+/** The patterns a search takes for file names are quoted: `-g '.e*'` finds `.env`. */
+const asksOpenFiles = (text: string): boolean =>
+  text.split('=').every((part) => !/[*?[]/.test(part) || part.startsWith('!') || openGlob(part))
+
+/** What a search looks for: its first argument, unless an option gave it. */
+const soughtIn = (args: readonly Word[]): Word | undefined =>
+  args.some((word) => /^(?:-\w*[ef]|--(?:regexp|file|files)\b)/.test(word.text))
+    ? undefined
+    : args.find(
+        (word, n) =>
+          !isOption(word) && !/^(?:-\w*g|--(?:i?glob|include))$/.test(args[n - 1]?.text ?? ''),
+      )
+
 const searches =
   (not?: RegExp): Rule =>
   (args, place) => {
-    const given = args.some((word) => /^(?:-\w*[ef]|--(?:regexp|file|files)\b)/.test(word.text))
-    const pattern = given ? undefined : args.find((word) => !isOption(word))
+    const pattern = soughtIn(args)
     return args.every((word) =>
       word === pattern ? !word.computed : reads(word, place) && !not?.test(word.text),
     )
   }
 
-/** A search through the whole folder goes through its `.env` as well. */
+/** A search through the whole folder goes through its `.env` as well, and one outside it through
+ *  those of other projects. */
 const grep: Rule = (args, place) => {
   if (!searches()(args, place)) return false
   const deep = args.some((word) => /^(?:-\w*[rR]|--(?:dereference-)?recursive)/.test(word.text))
-  if (!deep || args.some((word) => /^--include=.*\.\w+$/.test(word.text))) return true
-  const names = positional(args)
-  return names.length > 1 && names.every((word) => !isFolder(word.text, place))
+  if (!deep) return true
+  const pattern = soughtIn(args)
+  const places = positional(args).filter((word) => word !== pattern)
+  if (!inProject(place) || !places.every((word) => isInFolder(word.text, place))) return false
+  return (
+    args.some((word) => /^--include=.*\.\w+$/.test(word.text)) ||
+    (places.length > 0 && places.every((word) => !isFolder(word.text, place)))
+  )
 }
 
 const jq: Rule = (args, place) =>
@@ -126,6 +149,15 @@ const changes =
   (args, place) =>
     args.every((word) => (isOption(word) ? options.test(word.text) : writes(word, place)))
 
+/** Whether a copy or a move of this ends where it may. Into a folder it keeps its own last name, and
+ *  `x/.` or a pattern brings names that are not said here. */
+const landsWell = (from: Word, to: Word, place: Place): boolean => {
+  const [name = ''] = /[^/]*$/.exec(from.text) ?? []
+  if (from.glob || /^\.{0,2}$/.test(name))
+    return isInFolder(from.text, place) && !isFolder(to.text, place)
+  return writes({ ...to, text: `${to.text}/${name}` }, place)
+}
+
 /** `cp` and `mv`: the last name is where to. */
 const into =
   (options: RegExp, from: (word: Word, place: Place) => boolean): Rule =>
@@ -136,7 +168,7 @@ const into =
       to !== undefined &&
       names.length > 0 &&
       args.every((word) => !isOption(word) || options.test(word.text)) &&
-      names.every((word) => from(word, place)) &&
+      names.every((word) => from(word, place) && landsWell(word, to, place)) &&
       (writes(to, place) || (!to.computed && isFolder(to.text, place)))
     )
   }
@@ -181,6 +213,19 @@ const CURL_FLAGS =
   /^(?:-[sSfLIivgk]+|--(?:silent|show-error|fail|location|head|include|compressed))$/
 const ONE_ADDRESS = /^(?:https?:\/\/)?[\w.-]+(?::\d+)?(?:[/?][^@\s]*)?$/
 
+/** An address by its number, however that is written, and the hosts that hand a machine of a cloud
+ *  its keys. */
+const isKeyHost = (address: string): boolean => {
+  const host = address
+    .replace(/^https?:\/\//, '')
+    .replace(/[:/?][\s\S]*$/, '')
+    .toLowerCase()
+  return (
+    (host !== '127.0.0.1' && /^(?:0x[\da-f]*|\d+)(?:\.(?:0x[\da-f]*|\d+))*\.?$/.test(host)) ||
+    /169\D254|(?:^|\.)(?:metadata|instance-data)(?:\.|$)|\.internal\.?$/.test(host)
+  )
+}
+
 /** A plain GET of one address. */
 const curl: Rule = (args, place) => {
   const addresses: string[] = []
@@ -200,7 +245,8 @@ const curl: Rule = (args, place) => {
     } else if (!isOption(args[n])) addresses.push(text)
     else if (!CURL_FLAGS.test(text)) return false
   }
-  return addresses.length === 1 && ONE_ADDRESS.test(addresses[0] as string)
+  const [address = ''] = addresses
+  return addresses.length === 1 && ONE_ADDRESS.test(address) && !isKeyHost(address)
 }
 
 // ---------------------------------------------------------------------------
@@ -214,11 +260,12 @@ const REF = /^(?!-)[\w./@~^{}+-]+$/
 const isRef = (word: Word | undefined): boolean =>
   word !== undefined && REF.test(word.text) && !word.computed && !word.glob
 
+/** Not `--no-verify`: the project's own checks are part of a commit. */
 const commit: Rule = (args, place) => {
   for (let n = 0; n < args.length; n += 1) {
     const word = args[n] as Word
     // Its message is text, wherever it comes from.
-    if (/^(?:-[asqvn]*m|--message|--trailer)$/.test(word.text)) n += 1
+    if (/^(?:-[asqv]*m|--message|--trailer)$/.test(word.text)) n += 1
     else if (/^(?:-F|--file)$/.test(word.text)) {
       n += 1
       const file = args[n]
@@ -226,7 +273,7 @@ const commit: Rule = (args, place) => {
     } else if (!isOption(word)) {
       if (!reads(word, place)) return false
     } else if (
-      !/^(?:-[asqvn]+|--|--(?:message|author|date)=[\s\S]*|--(?:amend|no-edit|allow-empty|all|quiet|signoff|no-verify))$/.test(
+      !/^(?:-[asqv]+|--|--(?:message|author|date)=[\s\S]*|--(?:amend|no-edit|allow-empty|all|quiet|signoff))$/.test(
         word.text,
       )
     )
@@ -251,9 +298,14 @@ const GIT: Readonly<Record<string, Rule>> = {
   stash: (args, place) =>
     /^(?:list|show)$/.test(args[0]?.text ?? '') && shows(GIT_NOT)(args, place),
   worktree: (args) => /^list(?: --porcelain)?$/.test(texts(args).join(' ')),
+  // One key by its name: some hold a token, and a list shows them all.
   config: (args) =>
-    /^(?:--get|--get-all|get|--list|-l|list)$/.test(args[0]?.text ?? '') &&
-    only(/^(?!-(?:f|-file|-blob|-global|-system))/)(args.slice(1), NOWHERE),
+    args.length === 2 &&
+    /^(?:--get|--get-all|get)$/.test(args[0]?.text ?? '') &&
+    only(/^(?!-|url\.)(?![\s\S]*(?:token|password|secret|extraheader|credential))/i)(
+      args.slice(1),
+      NOWHERE,
+    ),
   add: (args, place) =>
     args.every((word) =>
       isOption(word)
@@ -419,8 +471,13 @@ const each = (names: string | readonly string[], rule: Rule): Record<string, Rul
     (typeof names === 'string' ? names.split(' ') : names).map((name) => [name, rule]),
   )
 
+/** `a[$(x)]` where a number is expected: the shell works it out, and runs x. */
+const noSums: Rule = (args) => args.every((word) => !/\[[\s\S]*[$`]/.test(word.text))
+const testRule: Rule = (args, place) => noSums(args, place) && lists()(args, place)
+
 const PROGRAMS: Readonly<Record<string, Rule>> = {
-  ...each('ls stat du df basename dirname realpath readlink test', lists()),
+  ...each('ls stat du df basename dirname realpath readlink', lists()),
+  test: testRule,
   ...each(
     'cat head tail wc diff cmp comm cut tr nl fold column tac rev paste join md5 md5sum shasum sha1sum sha256sum sha512sum cksum od hexdump strings',
     shows(),
@@ -499,7 +556,11 @@ function isOrdinaryPart(command: SimpleCommand, place: Place): boolean {
     if (target.text === '/dev/null' && !target.computed) continue
     if (target.glob || !(kind === 'read' ? reads : writes)(target, place)) return false
   }
-  const [program, ...args] = untimed(command.words)
+  const words = untimed(command.words)
+  // `[ x ]` is `test x`.
+  if (words[0]?.text === '[')
+    return words.at(-1)?.text === ']' && testRule(words.slice(1, -1), place)
+  const [program, ...args] = words
   if (!program || program.computed || program.glob) return false
   if (args.length === 1 && args[0]?.text === '--version' && /^[a-z][\w-]*$/.test(program.text))
     return true
