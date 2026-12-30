@@ -1,11 +1,14 @@
 /** POD-165: the overseer's place on the device fixture (real Replica, loader and pool). */
+import { noticeRowId } from '@podium/model'
 import { overseerRowId } from '@podium/model/browser'
 import { autorun } from 'mobx'
 import { afterEach, describe, expect, it } from 'vitest'
 import { session } from '../../sync/src/conformance/collection-server'
 import { nextTimeAt, OverseerScreen, overseerNeeds } from './overseer-screen'
 import { type Device, ISSUE, issueValue, openDevice } from './test-support/device.test.fixture'
+import { attachNotices, openEmptyDevice } from './test-support/empty-device.test.fixture'
 import { DEVICE_USER } from './test-support/screen-budgets.test.fixture'
+import { needsYou, noticesBesideNeeds } from './worklist/needs-you'
 
 const disposers: (() => void)[] = []
 afterEach(() => {
@@ -62,8 +65,11 @@ function world(run: object) {
   }
 }
 
-async function opened(run: object) {
-  const device = await openDevice({ world: world(run) })
+async function opened<D extends Device = Device>(
+  run: object,
+  open: (options: { world: ReturnType<typeof world> }) => Promise<D> = openDevice as never,
+) {
+  const device = await open({ world: world(run) })
   disposers.push(() => device.dispose())
   const submitted: unknown[] = []
   const preferences: Readonly<Record<string, unknown>>[] = []
@@ -96,6 +102,128 @@ async function opened(run: object) {
   await device.settle()
   return { device, screen, submitted, preferences, state, stop }
 }
+
+const askOf = (id: string, sessionId: string, more: object = {}) => ({
+  id,
+  sessionId,
+  kind: 'permission',
+  payload: { tool: 'Bash' },
+  answerable: 'keystroke-emulated',
+  status: 'asked',
+  askedAt: at(-10),
+  answeredAt: null,
+  answeredBy: null,
+  answer: null,
+  ...more,
+})
+
+/** What the server wrote since the last frame reaches the device. */
+const deliver = async (device: Device) => {
+  await device.replica.receive(device.server.frameSince(device.replica.cursor?.seq ?? 0))
+  await device.settle()
+}
+
+describe('what only the person can answer, said before leaving', () => {
+  it('lists none, one or several prompts of my own agents, and follows an answer', async () => {
+    const { screen, device } = await opened({ endedAt: at(-5) }, openEmptyDevice)
+    await attachNotices(device)
+    disposers.push(autorun(() => void screen.onlyInSession))
+    const ids = () => screen.onlyInSession.map((ask) => ask.id)
+    await device.untilIdle()
+    expect(ids()).toEqual([])
+
+    device.server.put('pendingInteraction', 'p1', askOf('p1', 's-mine'))
+    await deliver(device)
+    expect(ids()).toEqual(['p1'])
+    expect(screen.sessionOf(screen.onlyInSession[0]!).id).toBe('s-mine')
+
+    device.server.put('pendingInteraction', 'p0', askOf('p0', 's-loose', { askedAt: at(-20) }))
+    device.server.put(
+      'pendingInteraction',
+      'typed',
+      askOf('typed', 's-loose', { answerable: 'structured' }),
+    )
+    device.server.put('pendingInteraction', 'role', askOf('role', 'overseer'))
+    await deliver(device)
+    expect(ids()).toEqual(['p0', 'p1'])
+
+    device.server.put(
+      'pendingInteraction',
+      'p0',
+      askOf('p0', 's-loose', { status: 'answered', answeredAt: at(0) }),
+    )
+    await deliver(device)
+    expect(ids()).toEqual(['p1'])
+  })
+})
+
+describe('the overseer in the shared needs-you list', () => {
+  const listed = async (awayOn: boolean) => {
+    const device = await openEmptyDevice({
+      world: (server) => {
+        world({})(server)
+        server.put('userPreferences', DEVICE_USER, {
+          userId: DEVICE_USER,
+          'away.enabled': awayOn,
+        })
+        for (const [id, subjectAnchor] of [
+          ['blocked', { subjectAnchor: 'e2' }],
+          ['none-works', {}],
+        ] as const)
+          server.put('inboxNotice', noticeRowId(DEVICE_USER as never, id), {
+            noticeId: id,
+            recipientUserId: DEVICE_USER,
+            kind: 'overseer-blocked',
+            subjectKind: 'session',
+            subjectId: 'overseer',
+            title: id,
+            createdAt: at(-50),
+            ...subjectAnchor,
+          })
+      },
+    })
+    disposers.push(() => device.dispose())
+    await attachNotices(device)
+    const list = needsYou(device.pool)
+    disposers.push(autorun(() => void [list.entries, noticesBesideNeeds(device.pool)]))
+    await device.settle()
+    const overseers = () => list.entries.flatMap((entry) => entry.overseerEntryId ?? [])
+    const notices = () =>
+      noticesBesideNeeds(device.pool).map((id) => device.pool.model('inboxNotice', id) as never)
+    return { device, list, overseers, notices }
+  }
+
+  it('lists each blocked item while I am away, in place of the notice about them', async () => {
+    const { list, overseers, notices } = await listed(true)
+    expect(overseers()).toEqual(['e2'])
+    expect(notices().map((one: { title: string }) => one.title)).toEqual(['none-works'])
+    const item = list.entries.find((entry) => entry.overseerEntryId === 'e2')
+    expect(item).toMatchObject({ issueId: null, sessionId: null, reason: 'answer' })
+    expect(list.next({ overseerEntryId: 'e2' })).not.toBe(item)
+  })
+
+  it('does not list a prompt that its own agent already stands for', async () => {
+    const { device, overseers } = await listed(true)
+    device.server.put('pendingInteraction', 'p1', askOf('p1', 's-mine'))
+    device.server.put(
+      'session',
+      's-mine',
+      session('s-mine', {
+        issueId: 'mine',
+        agentState: { phase: 'needs_user', since: at(-10), need: { kind: 'permission' } },
+      }),
+    )
+    await deliver(device)
+    expect(needsYou(device.pool).entries.map((entry) => entry.sessionId)).toEqual(['s-mine'])
+    expect(overseers()).toEqual([])
+  })
+
+  it('has nothing of the overseer’s while I am here', async () => {
+    const { overseers, notices } = await listed(false)
+    expect(overseers()).toEqual([])
+    expect(notices()).toHaveLength(2)
+  })
+})
 
 describe('the overseer screen', () => {
   it('shows the newest run of the person: what waits, blocked first, and its log by kind', async () => {

@@ -112,8 +112,8 @@ waits for you.
 The Overseer page shows its log, the agents it watches and what waits for you. Away mode stays on while
 you use it.
 
-- **Blocked** means an agent cannot go on without you. The Overseer's row in the sidebar then says
-  **Needs you**.
+- **Blocked** means an agent cannot go on without you. It is in the list of what needs you, behind the
+  bell at the top, and opens the Overseer's page at that item.
 - **Held** means a prompt is kept for you. It waits quietly.
 
 Press an answer on the card, or write your own. An answer to a prompt goes to the agent that asked;

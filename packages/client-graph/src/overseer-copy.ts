@@ -1,6 +1,7 @@
 /** The Overseer's words and times: its page, its phone screen, the settings and leaving say the
  *  same (POD-165, POD-166). */
 import type { AwayChoice, AwayPromptKind, OverseerEntryKind } from '@podium/model/browser'
+import type { InteractionKind } from '@podium/protocol'
 import type { OverseerLogFilter } from './overseer-screen'
 
 export const AWAY_KIND_COPY: Readonly<
@@ -32,6 +33,21 @@ export const ACCEPT_HARD_TO_UNDO = 'Work can be merged or published with nobody 
 export const MORE_CAREFUL_WINS =
   'A permission to push or delete is both a tool permission and a hard-to-undo action. The more careful of your two choices is used, so accepting one kind never loosens a kind you hold.'
 export const ALWAYS_WAITS = 'Sign-ins and anything that spends money always wait for you.'
+
+/** Said before the person leaves: these stay held the whole time away. */
+export const onlyInSessionLine = (count: number): string =>
+  count === 1
+    ? '1 prompt can only be answered in its own session'
+    : `${count} prompts can only be answered in their own session`
+
+export const PROMPT_KIND_LABEL: Readonly<Record<InteractionKind, string>> = {
+  question: 'Question',
+  'plan-approval': 'Plan to approve',
+  permission: 'Tool permission',
+  recovery: 'How to go on after a failure',
+  elicitation: 'Form',
+  login: 'Sign-in',
+}
 
 export const OVERSEER_KIND_LABEL: Readonly<Record<OverseerEntryKind, string>> = {
   accepted: 'Accepted',

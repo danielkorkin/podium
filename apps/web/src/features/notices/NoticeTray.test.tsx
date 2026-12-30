@@ -7,7 +7,7 @@
  */
 
 import { MobxPool } from '@podium/client-graph/pool'
-import { asUserId, type NoticeWire, noticeRowId } from '@podium/model'
+import { asUserId, type NoticeWire, noticeRowId, overseerRowId } from '@podium/model'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -291,6 +291,44 @@ describe('NoticeTray', () => {
     fireEvent.click(screen.getByTestId('notice-row'))
     expect(h.actions.openOverseer).toHaveBeenCalledWith('e1')
     expect(h.actions.navigateToSession).not.toHaveBeenCalled()
+  })
+
+  it('while away lists what the overseer says is blocked once, and opens its page there', () => {
+    const at = '2026-11-13T00:00:00.000Z'
+    const entity = (kind: string, id: string, value: object) => ({ kind, id, value }) as never
+    pool.apply({
+      type: 'replace',
+      rows: [
+        entity('userPreferences', ME, { userId: ME, away: { enabled: true } }),
+        entity('overseerRun', overseerRowId(ME, 'r1'), {
+          runId: 'r1',
+          ownerUserId: ME,
+          startedAt: at,
+          starts: 1,
+        }),
+        entity('overseerEntry', overseerRowId(ME, 'e1'), {
+          entryId: 'e1',
+          runId: 'r1',
+          ownerUserId: ME,
+          kind: 'blocked',
+          state: 'open',
+          body: 'Which price?',
+          createdAt: at,
+        }),
+        row('blocked', {
+          kind: 'overseer-blocked',
+          subjectKind: 'session',
+          subjectId: 'overseer',
+          subjectAnchor: 'e1',
+        }),
+      ],
+    })
+    render(<NoticeTray />)
+    expect(count()).toBe('1')
+    fireEvent.click(screen.getByTestId('notice-tray'))
+    expect(screen.queryByTestId('notice-row')).toBeNull()
+    fireEvent.click(screen.getByText('Which price?'))
+    expect(h.actions.openOverseer).toHaveBeenCalledWith('e1')
   })
 
   it('"Mark all read" asks the server, and the count clears when the reads arrive', () => {

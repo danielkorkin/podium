@@ -204,8 +204,10 @@ New task, that opens a full page, and the same row at the top of Work on the pho
 while leaving apply to that run only; Settings holds the lasting ones. While the person is present, what
 they write is kept as a note for the next overseer. Fixed here: the overseer's sessions are left out of the task
 list, the board, search and session counts, and are never shown with a number. What is blocked on
-the person shows in the needs-you list; until that shared list has it, the row says "Needs you". Held
-items show only in the place. The place shows the state, what waits for you, the log, the monitors and
+the person shows in the one shared needs-you list (`needsYou(pool)`), behind the bell in the web and
+desktop app; an item whose prompt is there already is not listed twice. The phone has no such list yet,
+so its row says "Needs you". Held items show only in the place. The leaving window says which open
+prompts Podium cannot answer (`podiumCanAnswer`), with a way to open each; it never stops the person. The place shows the state, what waits for you, the log, the monitors and
 the agents, and lets you write to it. The transcript is one step deeper. Settings hold the policy,
 standing instructions and push.
 

@@ -2,6 +2,7 @@ import type { ClientRuntime } from '@podium/client-core/runtime-root'
 import { lazy } from '@podium/mobx-helpers'
 import type { MessageLedgerWire } from '@podium/model'
 import { type MessageRecordWire, messageRecordRowId, readDeliveryStatus } from '@podium/model'
+import { podiumCanAnswer } from '@podium/model/pending-interaction'
 import type { PendingInteractionWire } from '@podium/protocol'
 import { EntityModel, type ModelHost, registerModels } from './models'
 import type { MobxPool } from './pool'
@@ -29,6 +30,11 @@ export interface MessageModel extends Readonly<MessagePoolRow> {}
 class InteractionModel extends EntityModel {
   constructor(id: string, host: ModelHost) {
     super('pendingInteraction', id, host)
+  }
+  /** Open, and Podium has no way to answer it: only its session can. */
+  @lazy get onlyInSession(): boolean {
+    const row = this as unknown as PendingInteractionWire
+    return row.status === 'asked' && !podiumCanAnswer(row)
   }
 }
 export type PendingInteractionModel = InteractionModel & Readonly<PendingInteractionWire>

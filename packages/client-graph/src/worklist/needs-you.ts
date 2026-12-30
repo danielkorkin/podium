@@ -1,17 +1,21 @@
 import { lazy } from '@podium/mobx-helpers'
 import {
   type NeedsYouReason,
+  overseerRowId,
   type SeatRole,
   seatNeedsYouReason,
   sessionStoppedByYou,
 } from '@podium/model/browser'
 import { compareStructural } from 'mobx'
-import type { SessionModel } from '../models'
+import { here } from '../lookup'
+import { inboxNoticeIds } from '../notice-inbox'
+import { openPromptIds, overseerNeeds } from '../overseer-screen'
+import { myPreferences } from '../per-user-records'
 import type { MobxPool } from '../pool'
 import { worklistGroups } from './groups'
 import type { WorklistIssue } from './issue'
 import { LOADING, liveCoordinatorOf } from './rollup'
-import { rosterFacts, worklistView } from './view-model'
+import { someoneElses, worklistView } from './view-model'
 
 /**
  * WHAT NEEDS YOU — the one list every screen reads: the bell, the board, the
@@ -34,13 +38,18 @@ import { rosterFacts, worklistView } from './view-model'
  *  - A task in review counts with or without an offer (`taskReviewAsks`), unless
  *    its agent still works or its offer is snoozed.
  *  - A snoozed agent, a closed task and another member's agent do not count.
+ *  - While I am away, what the overseer says is blocked on me is an entry too
+ *    (`overseerNeeds`), unless its prompt or offer is an agent's entry already.
  */
 export interface NeedsYouEntry {
-  /** Stable while the need stands: the agent's id, else the task's. */
+  /** Stable while the need stands: the agent's id, else the task's, else the overseer item's row id. */
   readonly key: string
-  readonly issueId: string
+  /** The task, or null for an item of the overseer's: that opens in the Overseer's place. */
+  readonly issueId: string | null
   /** The agent to open, or null when the task itself is what waits. */
   readonly sessionId: string | null
+  /** The overseer's item to open its place at (`pool.model('overseerEntry', key)`). */
+  readonly overseerEntryId?: string
   readonly reason: NeedsYouReason
   /** When it began to wait (epoch ms); 0 when unknown, which sorts last and shows no age. */
   readonly sinceMs: number
@@ -67,13 +76,12 @@ function merged(parts: readonly (readonly NeedsYouEntry[])[]): readonly NeedsYou
   return [...byKey.values()].sort(longestFirst)
 }
 
-/** Another member's agent, on an instance with several members. */
-function someoneElses(pool: MobxPool, session: SessionModel): boolean {
-  const roster = rosterFacts(pool)
-  if (!roster.shared || roster.currentMemberId === undefined) return false
-  const owner = (session.storedField('createdBy') as { onBehalfOf?: string | null } | undefined)
-    ?.onBehalfOf
-  return Boolean(owner) && owner !== roster.currentMemberId
+/** Snoozed right now: until its time, or until the next message (null). */
+function snoozed(pool: MobxPool, until: string | null | undefined): boolean {
+  if (until === undefined) return false
+  if (until === null) return true
+  const at = Date.parse(until)
+  return Number.isFinite(at) && !pool.inputs.reached(at)
 }
 
 function ownEntries(row: WorklistIssue, delegated: boolean): readonly NeedsYouEntry[] {
@@ -197,7 +205,27 @@ export class NeedsYou {
     }
     for (const id of groups.pinnedRootIds) add(id)
     for (const key of groups.rootOpen.keys()) for (const id of groups.rootOpen.lane(key)) add(id)
-    return merged(parts)
+    const agents = merged(parts)
+    return merged([agents, this.overseers(agents)])
+  }
+
+  /** What the overseer says is blocked on me. Read only while I am away: nobody present loads its runs. */
+  private overseers(listed: readonly NeedsYouEntry[]): readonly NeedsYouEntry[] {
+    const mine = myPreferences(this.pool)
+    if (mine?.away.enabled !== true) return NO_NEEDS
+    const prompts = new Set(
+      listed.flatMap(({ sessionId }) =>
+        sessionId === null ? [] : openPromptIds(this.pool, sessionId),
+      ),
+    )
+    return overseerNeeds(this.pool, mine.id, prompts).map((entry) => ({
+      key: entry.id,
+      issueId: null,
+      sessionId: null,
+      overseerEntryId: entry.entryId,
+      reason: 'answer',
+      sinceMs: knownMs(Date.parse(entry.createdAt)),
+    }))
   }
 
   /** The headline number: entries, agents and tasks together. */
@@ -233,15 +261,20 @@ export class NeedsYou {
    * Undefined when nothing else needs you.
    */
   next(
-    current: { sessionId?: string | null; issueId?: string | null } = {},
+    current: {
+      sessionId?: string | null
+      issueId?: string | null
+      overseerEntryId?: string | null
+    } = {},
   ): NeedsYouEntry | undefined {
     const { entries } = this
-    let at = entries.findIndex(
-      (entry) => entry.sessionId !== null && entry.sessionId === current.sessionId,
-    )
+    const { overseerEntryId, sessionId, issueId } = current
+    let at = overseerEntryId
+      ? entries.findIndex((entry) => entry.overseerEntryId === overseerEntryId)
+      : entries.findIndex((entry) => entry.sessionId !== null && entry.sessionId === sessionId)
     if (at < 0)
       at = entries.findIndex(
-        (entry) => entry.sessionId === null && entry.issueId === current.issueId,
+        (entry) => entry.sessionId === null && entry.issueId !== null && entry.issueId === issueId,
       )
     const next = entries[(at + 1) % (entries.length || 1)]
     return at >= 0 && entries.length === 1 ? undefined : next
@@ -251,6 +284,23 @@ export class NeedsYou {
 /** The pool's one list of what needs you. */
 export function needsYou(pool: MobxPool): NeedsYou {
   return pool.sources.view('worklist.needsYou', () => new NeedsYou(pool))
+}
+
+/**
+ * My open notices without the one that tells of the overseer's blocked items, for a screen that
+ * lists what needs me above them: those items are in that list. It stays while they are not loaded.
+ */
+export function noticesBesideNeeds(pool: MobxPool): readonly string[] {
+  const ids = inboxNoticeIds(pool)
+  const mine = ids.length === 0 ? undefined : myPreferences(pool)
+  if (mine?.away.enabled !== true) return ids
+  return ids.filter((id) => {
+    const notice = here(pool.model('inboxNotice', id))
+    if (notice?.kind !== 'overseer-blocked' || notice.subjectAnchor === undefined) return true
+    return (
+      here(pool.model('overseerEntry', overseerRowId(mine.id, notice.subjectAnchor))) === undefined
+    )
+  })
 }
 
 /** Why one task needs you (its longest wait), or null; what a card or a row says. */

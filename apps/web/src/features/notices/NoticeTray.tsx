@@ -13,14 +13,16 @@ import type { SessionView } from '@podium/client-core/session-values'
 import { here } from '@podium/client-graph/lookup'
 import type { InboxNoticeModel } from '@podium/client-graph/models'
 import {
-  inboxNoticeIds,
   markAllNoticesRead,
   markNoticeRead,
   noticeDestination,
-  unreadNoticeCount,
 } from '@podium/client-graph/notice-inbox'
 import { observer } from '@podium/client-graph/react'
-import { type NeedsYouEntry, needsYou } from '@podium/client-graph/worklist/needs-you'
+import {
+  type NeedsYouEntry,
+  needsYou,
+  noticesBesideNeeds,
+} from '@podium/client-graph/worklist/needs-you'
 import { sidebarView } from '@podium/client-graph/worklist/sidebar'
 import { createLogger } from '@podium/logger'
 import { asIssueId, needsYouLabel } from '@podium/model/browser'
@@ -81,24 +83,23 @@ export function openNotice(notice: InboxNoticeModel, actions: Actions): void {
   }
 }
 
+const unreadBesideNeeds = (pool: Pool): number =>
+  noticesBesideNeeds(pool).filter((id) => here(pool.model('inboxNotice', id))?.unread).length
+
 const countLabel = (count: number): string => (count > 99 ? '99+' : String(count))
 
 export const NoticeTray = observer(function NoticeTray(): JSX.Element {
   const pool = useWorklistPool()
   const actions = useShellActions()
   const [open, setOpen] = useState(false)
-  const unread = pool ? unreadNoticeCount(pool) : 0
-  const label = unread > 0 ? `Notices, ${unread} unread` : 'Notices'
-  // The update card is drawn above everything in its corner; while this list is
-  // open it waits (updates.css).
-  useEffect(() => {
-    if (!open) return
-    const root = document.documentElement
-    root.dataset.noticesOpen = 'true'
-    return () => {
-      delete root.dataset.noticesOpen
-    }
-  }, [open])
+  const unread = pool ? unreadBesideNeeds(pool) : 0
+  const needs = pool ? needsYou(pool).count : 0
+  const count = unread + needs
+  const label = [
+    'Notices',
+    ...(needs > 0 ? [needsYouCountLabel(needs)] : []),
+    ...(unread > 0 ? [`${unread} unread`] : []),
+  ].join(', ')
 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
@@ -147,7 +148,7 @@ const NoticeList = observer(function NoticeList({
   actions: Actions
   onOpened: () => void
 }): JSX.Element {
-  const ids = inboxNoticeIds(pool)
+  const ids = noticesBesideNeeds(pool)
   const needs = needsYou(pool).entries
   const unread = unreadNoticeCount(pool)
   if (ids.length === 0 && needs.length === 0) {
@@ -191,77 +192,7 @@ const NoticeList = observer(function NoticeList({
   )
 })
 
-/** Before "N more". */
-const NEEDS_SHOWN = 5
-
-/**
- * What needs me. A row whose need is met leaves at once, but while the pointer
- * is on the list its space stays, so the next row does not slide under a click.
- */
-function NeedList({
-  pool,
-  needs,
-  actions,
-  onOpened,
-}: {
-  pool: Pool
-  needs: readonly NeedsYouEntry[]
-  actions: Actions
-  onOpened: () => void
-}): JSX.Element | null {
-  const [all, setAll] = useState(false)
-  const [pointed, setPointed] = useState(false)
-  const held = useRef(needs)
-  if (!pointed) held.current = needs
-  else {
-    const known = new Set(held.current.map((need) => need.key))
-    const added = needs.filter((need) => !known.has(need.key))
-    if (added.length > 0) held.current = [...held.current, ...added]
-  }
-  if (held.current.length === 0) return null
-  const live = new Set(needs.map((need) => need.key))
-  const shown = all ? held.current : held.current.slice(0, NEEDS_SHOWN)
-  const more = held.current.length - shown.length
-  return (
-    <>
-      <div className="notice-panel-head">
-        <h2>Needs you</h2>
-      </div>
-      {/* Only the pointer is watched; the rows are the controls. */}
-      <ul
-        className="notice-list"
-        onPointerEnter={() => setPointed(true)}
-        onPointerLeave={() => setPointed(false)}
-      >
-        {shown.map((need) => (
-          <NeedRow
-            key={need.key}
-            pool={pool}
-            need={need}
-            gone={!live.has(need.key)}
-            actions={actions}
-            onOpened={onOpened}
-          />
-        ))}
-        {more > 0 && (
-          <li>
-            <button
-              type="button"
-              data-pressable
-              className="notice-more"
-              data-testid="needs-more"
-              onClick={() => setAll(true)}
-            >
-              {more} more
-            </button>
-          </li>
-        )}
-      </ul>
-    </>
-  )
-}
-
-/** An agent or a task that needs me, from the list every screen reads. */
+/** An agent, a task or an item of the overseer's that needs me, from the list every screen reads. */
 const NeedRow = observer(function NeedRow({
   pool,
   need,
@@ -276,11 +207,12 @@ const NeedRow = observer(function NeedRow({
   actions: Actions
   onOpened: () => void
 }): JSX.Element {
-  const issue = pool.issueObject(need.issueId)
-  const agent =
-    need.sessionId === null
-      ? null
-      : sessionDisplayName(pool.sessionObject(need.sessionId) as unknown as SessionView)
+  const about = [
+    need.sessionId !== null &&
+      sessionDisplayName(pool.sessionObject(need.sessionId) as unknown as SessionView),
+    need.issueId !== null && pool.issueObject(need.issueId).title,
+    need.overseerEntryId !== undefined && here(pool.model('overseerEntry', need.key))?.body,
+  ].filter(Boolean)
   return (
     <li>
       <button
@@ -298,9 +230,7 @@ const NeedRow = observer(function NeedRow({
         <NeedsYouIcon reason={need.reason} size={14} className="notice-row-icon" />
         <span className="notice-row-text">
           <span className="notice-row-title">{needsYouLabel(need.reason)}</span>
-          <span className="notice-row-body">
-            {agent === null ? issue.title : `${agent} · ${issue.title}`}
-          </span>
+          <span className="notice-row-body">{about.join(' · ')}</span>
         </span>
         {need.sinceMs > 0 && (
           <span className="notice-row-age">

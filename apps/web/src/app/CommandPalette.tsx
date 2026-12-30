@@ -1,7 +1,5 @@
 import type { SpawnTarget } from '@podium/client-core'
-import { useCommands } from '@podium/client-core/react'
-import { useServerCapabilities } from '@podium/client-core/react/server-capabilities'
-import type { SessionView } from '@podium/client-core/session-values'
+import { useCommands, useUi } from '@podium/client-core/react'
 import type { IssueNavigationModel } from '@podium/client-core/values'
 import {
   issueReferenceModel,
@@ -373,6 +371,7 @@ const PaletteDialogBody = observer(function PaletteDialogBody({
   // The user's persisted default agent — same source the sidebar button reads.
   const agentSetting = useMyCodingHarness()
 
+  const ui = useUi()
   const pool = useWorklistPool()
   const goToNextNeed = useNextNeed()
   const { checkNow } = useUpdates()
@@ -725,10 +724,26 @@ const PaletteDialogBody = observer(function PaletteDialogBody({
       group: 'action',
       label: 'Next one who needs me',
       keywords: ['needs you', 'waiting', 'attention', 'jump', 'answer', 'review', 'failed'],
-      icon: SkipForward,
-      shortcut: nextNeedShortcut(),
-      // Reads the list when it runs: it may have moved since the palette opened.
-      run: goToNextNeed,
+      icon: Bell,
+      run: () => {
+        // Read when it runs: the list may have moved since the palette opened.
+        const next =
+          pool &&
+          runInAction(() =>
+            needsYou(pool).next({
+              overseerEntryId: ui.view === 'overseer' ? ui.overseerEntryId : null,
+              sessionId: paneA,
+              issueId: openIssueId ?? selectedIssueId,
+            }),
+          )
+        if (next)
+          openNeed(next, {
+            navigateToSession,
+            setOpenIssueId,
+            openOverseer: ui.openOverseer,
+          })
+        else toast('Nothing else needs you')
+      },
     })
 
     // ── Actions: create ───────────────────────────────────────────────────

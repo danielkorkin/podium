@@ -18,10 +18,11 @@ import type {
   OverseerEntryWire,
   OverseerRunWire,
 } from '@podium/model/browser'
-import { AWAY_PROMPT_KINDS } from '@podium/model/browser'
+import { AWAY_PROMPT_KINDS, offerPromptId } from '@podium/model/browser'
 import { type SyncSubmitTransport, submitNow } from '@podium/protocol'
 import { action, compareShallow, observable, observableRef, runInAction } from 'mobx'
 import { here } from './lookup'
+import type { PendingInteractionModel } from './message-models'
 import type { IssueModel, OverseerEntryModel, OverseerRunModel, SessionModel } from './models'
 import { awayLabel } from './overseer-copy'
 import { myPreferences } from './per-user-records'
@@ -29,6 +30,7 @@ import type { MobxPool } from './pool'
 import type { LoaderInstance } from './shared/source'
 import type { SubscriptionModel } from './workflow-models'
 import { mySubscriptions } from './workflow-views'
+import { someoneElses } from './worklist/view-model'
 
 const MINUTE_MS = 60_000
 /** How long after the return the screen still opens on "welcome back". */
@@ -103,6 +105,36 @@ export function overseerNeeds(
   )
 }
 
+/** The open prompts of one session, and its offer: the ids an entry's `promptId` names. */
+export function openPromptIds(pool: MobxPool, sessionId: string): readonly string[] {
+  const ids = askedIn(pool, sessionId).map((ask) => ask.id)
+  const offer = pool.sessionObject(sessionId).offer
+  return offer ? [...ids, offerPromptId(sessionId, offer.createdAt)] : ids
+}
+
+function askedIn(pool: MobxPool, sessionId: string): PendingInteractionModel[] {
+  const index = here(pool.row('noticeSession', sessionId))
+  return (index?.interactions ?? []).flatMap((id) => {
+    const ask = here(pool.model('pendingInteraction', id))
+    return ask?.status === 'asked' ? [ask] : []
+  })
+}
+
+/**
+ * The open prompts of my agents that Podium cannot answer, the oldest first: nobody but me can,
+ * and only in the session, so they stay held for a whole time away.
+ */
+export function promptsOnlyInSession(pool: MobxPool): readonly PendingInteractionModel[] {
+  return pool
+    .sessionsWithOpenInteractions()
+    .filter((id) => {
+      const session = pool.sessionObject(id)
+      return session.exists && !session.archived && !session.role && !someoneElses(pool, session)
+    })
+    .flatMap((id) => askedIn(pool, id).filter((ask) => ask.onlyInSession))
+    .sort((a, b) => a.askedAt.localeCompare(b.askedAt) || a.id.localeCompare(b.id))
+}
+
 /** What the person chooses while leaving, for this time only. */
 export class LeavingDraft {
   @observable accessor instructions = ''
@@ -158,9 +190,9 @@ const NONE_LISTED: ReadonlySet<string> = new Set()
 /**
  * Something is blocked on the person. Read only while away: nobody present loads the runs for a row.
  *
- * GOING AWAY: it stands in for the one shared list. Once needsYou(pool) (worklist/needs-you.ts)
- * lists the overseer's blocked items, remove it from both rows, web and phone, or the person sees
- * the same item twice.
+ * FOR THE PHONE'S ROW ONLY: no phone screen shows the shared list (`needsYou(pool)`,
+ * worklist/needs-you.ts), which has these items and is what the web app shows. Remove this with
+ * the row's words once one does, or the person sees the same item twice.
  */
 export function overseerBlocked(pool: MobxPool): boolean {
   const mine = myPreferences(pool)
@@ -272,6 +304,14 @@ export class OverseerScreen {
   @lazy get focusedSettled(): OverseerEntryModel | undefined {
     const entry = this.entries.find((one) => one.entryId === this.focusedId)
     return entry?.waits === false ? entry : undefined
+  }
+  /** Said before the person leaves: what they alone can answer, each in its own session. */
+  @lazy({ equals: compareShallow }) get onlyInSession(): readonly PendingInteractionModel[] {
+    return promptsOnlyInSession(this.deps.pool as MobxPool)
+  }
+  /** The session a prompt is in. */
+  sessionOf(ask: PendingInteractionModel): SessionModel {
+    return this.deps.pool.sessionObject(ask.sessionId)
   }
   /** The overseer's last words about how things stand. */
   @lazy get latest(): OverseerEntryModel | undefined {

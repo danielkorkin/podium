@@ -7,16 +7,19 @@ import { toast } from 'sonner'
 import { isApplePlatform } from '@/lib/mod-chord'
 import { useWorklistPool } from './store-worklist-pool'
 
-/** Go to what needs me: the agent that waits, or the task when no agent does. */
+/** Go to what needs me: the agent that waits, the Overseer's place at its item, or the task when
+ *  no agent does. */
 export function openNeed(
   need: NeedsYouEntry,
   actions: {
     navigateToSession: (sessionId: string) => void
     setOpenIssueId: (id: ReturnType<typeof asIssueId>) => void
+    openOverseer: (entryId: string | null) => void
   },
 ): void {
   if (need.sessionId !== null) actions.navigateToSession(need.sessionId)
-  else actions.setOpenIssueId(asIssueId(need.issueId))
+  else if (need.overseerEntryId !== undefined) actions.openOverseer(need.overseerEntryId)
+  else if (need.issueId !== null) actions.setOpenIssueId(asIssueId(need.issueId))
 }
 
 /**

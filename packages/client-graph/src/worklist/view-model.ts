@@ -80,6 +80,15 @@ export function rosterFacts(pool: MobxPool): RosterFacts {
   return pool.sources.view('members.rosterFacts', () => new RosterFacts(pool))
 }
 
+/** Another member's agent, on an instance with several members. */
+export function someoneElses(pool: MobxPool, session: SessionModel): boolean {
+  const roster = rosterFacts(pool)
+  if (!roster.shared || roster.currentMemberId === undefined) return false
+  const owner = (session.storedField('createdBy') as { onBehalfOf?: string | null } | undefined)
+    ?.onBehalfOf
+  return Boolean(owner) && owner !== roster.currentMemberId
+}
+
 /** One view of the worklist, drawn by the desktop sidebar and phone Work tab. */
 export class Worklist {
   readonly row: (issue: IssueModel) => WorklistIssue = companion(

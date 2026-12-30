@@ -32,11 +32,14 @@
  * expect(device.requestedKeys()).toContain('issueDescription.ofIssue{"issueId":"i1"}')
  * ```
  */
+
 import { DESIGN_COLLECTIONS, RECORDS, withoutIssueBodies } from '@podium/model'
 import { autorun } from 'mobx'
 import type { CollectionServer } from '../../../sync/src/conformance/collection-server'
 import type { RecordedLoad } from '../../../sync/src/conformance/load-recorder'
 import type { CachePolicy, InstanceRequest } from '../../../sync/src/replica/types'
+import { NOTICE_ENTITIES } from '../notice-schema'
+import { NOTICE_SOURCE_KEY, NoticeSource } from '../notice-source'
 import { type DeviceOptions, ISSUE, issueValue, openDevice } from './device.test.fixture'
 
 /**
@@ -246,6 +249,19 @@ export async function openEmptyDevice(options: DeviceOptions = {}) {
       return { model, close }
     },
   })
+}
+
+/** The app attaches open prompts at its start; a device fixture does not. */
+export async function attachNotices(device: EmptyDevice): Promise<void> {
+  await device.pool.sources.ensure(
+    NOTICE_SOURCE_KEY,
+    NOTICE_ENTITIES,
+    () =>
+      new NoticeSource({
+        replica: device.facade,
+        outbox: { subscribe: () => () => {}, list: () => [], deadLetters: () => [] },
+      } as never),
+  )
 }
 
 /** What `refuseCollections` matches: an instance's collection and arguments. */
