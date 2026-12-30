@@ -2960,7 +2960,7 @@
       "file": "apps/web/src/features/issues/IssueCompactControls.tsx",
       "holder": "IssueDecisionBand/IssueDecisionBand",
       "rule": "helper-consumer",
-      "tokens": "a950e3b1b400c027e8205497f2441d366cf4f642f0a2cfb15963438f2d432a02",
+      "tokens": "f569d374b57d132e9e2b44ddaefdd73c03153318b87e22107317fe905821d33e",
       "gate": [
         "exit:then:a6acbf188537102679b9b74fae47394c51e7457791a8f09cac0b734e9754c737",
         "exit:then:dae7f5efa9a5ea03d6dcef84cd9fffd40dda04f8dfa5f1856874a136d90ca8d8"
@@ -2968,7 +2968,7 @@
       "origin": [
         "979b537a8dd83840e84403789bd2176d451abbbdfd7c4206aaa8a64c1a3b5b92"
       ],
-      "fingerprint": "549697882e1332fd49a44a8d8c4f58a3c1a831c26419c2133cd41df9d2b6ea21",
+      "fingerprint": "ae88ffc5858ebeed626f0c8c9e68c316a07f692de513424b4d957d91357d85d9",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
@@ -45741,27 +45741,6 @@
       "bound": "One fixed object with at most one optional field.",
       "reason": "Copies a single optional priority into the start request; no collection is read.",
       "guard": "spawn-agent.test.ts covers a start with and without a priority."
-    },
-    {
-      "file": "apps/web/src/features/issues/IssueCompactControls.tsx",
-      "holder": "IssueDecisionBand/IssueDecisionBand",
-      "rule": "helper-consumer",
-      "tokens": "f569d374b57d132e9e2b44ddaefdd73c03153318b87e22107317fe905821d33e",
-      "gate": [
-        "exit:then:c28cfff606ad1622db0a083c3e379e460930f4df3fb974d877e2cb6d44a28282",
-        "exit:then:dae7f5efa9a5ea03d6dcef84cd9fffd40dda04f8dfa5f1856874a136d90ca8d8"
-      ],
-      "origin": [
-        "979b537a8dd83840e84403789bd2176d451abbbdfd7c4206aaa8a64c1a3b5b92"
-      ],
-      "fingerprint": "3649ce65bca6e6397fe7ff5c94ae05ed56cb95010c1bfd2523d28c927ea7a59d",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of IssueDecisionBand",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-7088: the surrounding readers moved onto collections and stubs (or the file was renamed from use-inbox-data.ts), which changes this fingerprint; the collection bound and classification are unchanged. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     }
   ]
 }
