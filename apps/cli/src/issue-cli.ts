@@ -14,6 +14,7 @@ import { readArtifactSource } from './artifact-source'
 import { operatorIssueClient, workspaceExitCode } from './operator-client'
 import { cliPlanLimitMessage } from './plan-limits'
 import { inferRepoPath } from './repo-inference'
+import { targetsSessionInstance } from './session-boundary'
 
 /**
  * Flags valid on EVERY registry command, handled by the dispatcher itself and
@@ -322,11 +323,11 @@ export async function issueCliMain(argv: string[]): Promise<void> {
   const outsideScope = argv.includes('--outside-scope')
   // The session-injected relay wins over PODIUM_STATE_DIR/PODIUM_PORT targeting.
   // Say so instead of silently routing to the session's server (footgun when
-  // driving an isolated instance from inside an agent session). Set PODIUM_NO_RELAY=1 to
-  // bypass the inherited relay and target this instance directly.
-  if (relay && process.env.PODIUM_STATE_DIR)
+  // driving an isolated instance from inside an agent session). Only when the selection
+  // names a separate instance: PODIUM_NO_RELAY=1 is refused for the session's own.
+  if (relay && process.env.PODIUM_STATE_DIR && !targetsSessionInstance())
     console.error(
-      'podium issue: routing via this session’s agent relay (PODIUM_STATE_DIR/PODIUM_PORT ignored; set PODIUM_NO_RELAY=1 to target another instance explicitly)',
+      'podium issue: routing via this session’s agent relay (PODIUM_STATE_DIR/PODIUM_PORT ignored; set PODIUM_NO_RELAY=1 to reach the separate instance they select)',
     )
   const client = relay ? makeRelayIssueClient(relay, { outsideScope }) : operatorIssueClient()
   try {

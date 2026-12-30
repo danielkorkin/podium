@@ -595,7 +595,7 @@ export function resolvePlan(
         sessionInstance +
         "', not '" +
         instanceId +
-        "'; set PODIUM_NO_RELAY=1 to target another instance explicitly",
+        "'. PODIUM_NO_RELAY=1 reaches a separate instance; it is refused for this session's own",
     }
   }
 
@@ -1704,6 +1704,16 @@ export async function main(
   }
   if (informational?.kind === 'help') {
     console.log(helpText())
+    return
+  }
+
+  // An agent does not act as the person on the Podium that runs it. Before the state claim,
+  // so a refused command changes nothing, and here, so it covers every subcommand.
+  const { noRelayRefusal } = await import('./session-boundary')
+  const refusal = noRelayRefusal(process.env)
+  if (refusal) {
+    console.error(refusal)
+    process.exitCode = 2
     return
   }
 

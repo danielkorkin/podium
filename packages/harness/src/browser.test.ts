@@ -132,6 +132,16 @@ describe('@podium/harness/browser — the descriptor mark (POD-4737)', () => {
     expect(parseServedDescriptors([frame])[0]).not.toHaveProperty('mark')
   })
 
+  it('keeps every capability a machine states, plan mode included', () => {
+    // The reader spells its fields out, so a new one is lost until it is added there.
+    for (const bundled of resolveDescriptors([]))
+      expect(parseServedDescriptors([bundled])[0]?.capabilities, bundled.kind).toEqual(
+        bundled.capabilities,
+      )
+    const claude = resolveDescriptors([]).find((d) => d.kind === 'claude-code')
+    expect(claude?.capabilities.planMode).toBe('launch')
+  })
+
   it('merges served per field: stated fields win, absent ones inherit bundled', () => {
     // An older daemon's row (no mark) keeps this build's mark but takes the
     // served availability; a stated mark wins over bundled.
@@ -193,9 +203,9 @@ describe('@podium/harness/browser — the descriptor mark (POD-4737)', () => {
     expect(resolved).not.toHaveProperty('provider')
     expect(providerOf(resolved)).toBe('claude-code')
     // A stated provider still wins over bundled.
-    const stated = resolveDescriptors([
-      { ...older, provider: 'served-provider-x' },
-    ]).find((d) => d.kind === 'claude-code')!
+    const stated = resolveDescriptors([{ ...older, provider: 'served-provider-x' }]).find(
+      (d) => d.kind === 'claude-code',
+    )!
     expect(stated.provider).toBe('served-provider-x')
   })
 })
