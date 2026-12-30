@@ -3,6 +3,7 @@
  * itself: its rights, its handover and its log.
  */
 import { asUserId, OVERSEER_ANSWER_IN_SESSION } from '@podium/model'
+import { sql } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AWAY_UNTIL_PREFERENCE } from './modules/away/actor'
 import { HANDOVER_TAKES_MS } from './modules/away/away-mode'
@@ -22,6 +23,7 @@ import {
 import { awayFixture, disposeAwayFixtures, permission, state } from './test-support/away-fixture'
 import { reportToServer } from './test-support/machine-reports'
 import { addMember } from './test-support/member-machine-fixture'
+import { storeSql } from './test-support/store-sql'
 
 const OTHER = asUserId('mem_other')
 afterEach(async () => {
@@ -70,6 +72,31 @@ describe('what the overseer sees', () => {
     const later = Date.now() + 21 * 60_000
     const silent = await overseerAgents(f.ports, f.me, { state: 'stuck' }, later)
     expect(silent.find((one) => one.sessionId === working)?.why).toMatch(/silent for 2\d min/)
+  })
+
+  it('lists an agent on a closed task only while it works (POD-274)', async () => {
+    const f = await overseen()
+    const issueId = (await f.store.sessions.getSession(f.mine))!.issueId!
+    const listed = async () =>
+      (await f.read<OverseenAgent[]>('agents')).map((one) => [one.sessionId, one.state])
+    expect(await listed()).toEqual([[f.mine, 'stuck']])
+    // Closing stops the sessions; this one was started again since.
+    await f.commit(
+      async () =>
+        await storeSql(f.store).run(sql`UPDATE issues SET stage = 'done' WHERE id = ${issueId}`),
+    )
+    expect((await f.store.sessions.getSession(f.mine))!.status).toBe('live')
+    expect(await listed()).toEqual([])
+    expect((await f.read<OverseerStatus>('status')).agents).toEqual({
+      stuck: 0,
+      idle: 0,
+      working: 0,
+    })
+    await reportToServer(f.reg, f.machineId, 'sessionAgentState', {
+      sessionId: f.mine,
+      state: state('working', new Date().toISOString()),
+    })
+    expect(await listed()).toEqual([[f.mine, 'working']])
   })
 
   it('shows what it decides as it was told of it, and what is held', async () => {

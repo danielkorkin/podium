@@ -14,6 +14,7 @@ import {
   type AwayPromptKind,
   agentActivityAt,
   isAgentComputing,
+  isIssueClosed,
   type OverseerEntryWire,
   type SessionId,
   type UserId,
@@ -163,19 +164,35 @@ export interface OverseenAgent {
 
 export const OverseerAgentsInput = z.object({ state: z.enum(AGENT_STATES).optional() }).strict()
 
+/** A turn runs, or its subagents do. */
+const turnRuns = (row: SessionRow): boolean => {
+  const agentState = row.agentState ?? undefined
+  return (
+    agentState !== undefined &&
+    (isAgentComputing({ status: row.status, archived: row.archived, agentState }) ||
+      Boolean(agentState.awaitingSubagents))
+  )
+}
+
 /** Silent this long in its turn, a working agent is stuck: what its starting monitor uses too. */
 const QUIET_AFTER_MS = 20 * 60_000
 
+/** The person's running agents. On a closed task only those that work: an idle one there has
+ *  nothing left to look after. */
 export async function overseerAgents(
   { store, services }: OverseerReadPorts,
   person: UserId,
   input: z.infer<typeof OverseerAgentsInput> = {},
   now = Date.now(),
 ): Promise<OverseenAgent[]> {
-  const rows = (await runningOf(store, person)).filter(
+  const running = (await runningOf(store, person)).filter(
     (row) => !row.role && row.agentKind !== 'shell',
   )
-  const issues = await store.issues.getIssues(rows.flatMap((row) => row.issueId ?? []))
+  const issues = await store.issues.getIssues(running.flatMap((row) => row.issueId ?? []))
+  const rows = running.filter((row) => {
+    const issue = row.issueId ? issues.get(row.issueId) : undefined
+    return !issue || !isIssueClosed(issue) || row.status === 'starting' || turnRuns(row)
+  })
   const activity = await store.savedReadings.sessionActivities(rows.map((row) => row.id))
   const connected = await services.machines.connectedSet()
   const prefixOf = await store.repos.prefixResolver()
@@ -187,10 +204,7 @@ export async function overseerAgents(
     if (!connected.has(row.machineId))
       return { state: 'stuck', why: 'its machine is not connected', since: row.lastActiveAt }
     const facts = { status: row.status, archived: row.archived, lastActiveAt: row.lastActiveAt }
-    if (
-      agentState &&
-      (isAgentComputing({ ...facts, agentState }) || agentState.awaitingSubagents)
-    ) {
+    if (agentState && turnRuns(row)) {
       const at = agentActivityAt({ ...facts, agentState }, activity.get(row.id)?.value.activityAt)
       const quiet = at === undefined ? 0 : now - at
       const since = at === undefined ? {} : { since: iso(at) }

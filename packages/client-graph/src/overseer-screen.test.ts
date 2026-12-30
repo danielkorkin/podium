@@ -293,6 +293,24 @@ describe('the overseer screen', () => {
     expect(screen.agents.map((agent) => agent.id)).toEqual(['s-loose', 's-mine'])
   })
 
+  it('watches an agent on a closed task only while it works (POD-274)', async () => {
+    const { screen, device } = await opened({})
+    disposers.push(autorun(() => void screen.agents))
+    const listed = async (stage: string, agentState: object) => {
+      device.server.put(ISSUE, 'mine', issueValue('mine', { stage }))
+      device.server.put('session', 's-mine', session('s-mine', { issueId: 'mine', agentState }))
+      await deliver(device)
+      return screen.agents.some((agent) => agent.id === 's-mine')
+    }
+    const idle = { phase: 'idle', since: at(-10) }
+    expect(await listed('in_progress', idle)).toBe(true)
+    expect(await listed('done', idle)).toBe(false)
+    expect(await listed('done', { phase: 'needs_user', since: at(-10) })).toBe(false)
+    expect(await listed('done', { phase: 'working', since: at(-10) })).toBe(true)
+    expect(await listed('done', { ...idle, awaitingSubagents: true })).toBe(true)
+    expect(await listed('review', idle)).toBe(true)
+  })
+
   it('is over the welcome when the return was long ago', async () => {
     const { screen } = await opened({ endedAt: at(-13 * 60) })
     expect(screen.state).toBe('present')

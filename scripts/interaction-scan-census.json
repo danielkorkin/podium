@@ -45118,12 +45118,12 @@
       "file": "packages/client-graph/src/overseer-screen.ts",
       "holder": "OverseerScreen/agents",
       "rule": "loop:for-of",
-      "tokens": "7d35d3116cc02577f2a20d056e75002f464a65b448cf121e7bcf45c691a26dcc",
+      "tokens": "245dcf9271fa4a9c053c54ddf7812ff4cfbc155f9ff7628929bbed36be82e11a",
       "gate": [],
       "origin": [
         "d4cee644e0f5c9dc30eca7d86ac7c5b2df2f41fc6f5b0fd8707bc498204f0f98"
       ],
-      "fingerprint": "4f5c44afedc5b7a137df5bbcbdb5a927bf8b35a7c5d413ebe636c5d6eac67d4c",
+      "fingerprint": "880bbd3e1cbb50caf2ec78ac136118b451d7af89b216261d23d54eecf29acdd0",
       "count": 1,
       "classification": "visible output",
       "owner": "POD-165",

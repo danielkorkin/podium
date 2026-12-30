@@ -19,7 +19,12 @@ import type {
   OverseerEntryWire,
   OverseerRunWire,
 } from '@podium/model/browser'
-import { AWAY_PROMPT_KINDS, offerPromptId } from '@podium/model/browser'
+import {
+  AWAY_PROMPT_KINDS,
+  offerPromptId,
+  type SeatSessionFacts,
+  sessionWorkingFact,
+} from '@podium/model/browser'
 import { type SyncSubmitTransport, submitNow } from '@podium/protocol'
 import { action, compareShallow, observable, observableRef, runInAction } from 'mobx'
 import { here } from './lookup'
@@ -136,6 +141,11 @@ export function promptsOnlyInSession(pool: MobxPool): readonly PendingInteractio
     .flatMap((id) => askedIn(pool, id).filter((ask) => ask.onlyInSession))
     .sort((a, b) => a.askedAt.localeCompare(b.askedAt) || a.id.localeCompare(b.id))
 }
+
+/** A turn runs, or its subagents do. Its machine being away does not make an idle session work. */
+const turnRuns = (session: SessionModel): boolean =>
+  sessionWorkingFact(session as unknown as SeatSessionFacts, false) ||
+  session.agentState?.awaitingSubagents === true
 
 /** What the person chooses while leaving, for this time only. */
 export class LeavingDraft {
@@ -335,6 +345,7 @@ export class OverseerScreen {
   /**
    * My running agents, idle ones too: on my tasks or on none. The device always holds every running
    * session (`session.live`); a parked one only while some view reads it, so none is listed.
+   * On a closed task only one that works: an idle one there has nothing left to look after.
    *
    * A session on this device carries no owner, so another member's agent on no task is listed too.
    * The server knows (`overseer.agents`), but as a one-off answer: this list is live and works
@@ -346,7 +357,11 @@ export class OverseerScreen {
     for (const id of pool.queries.ids({ kind: 'headerSessions' })) {
       const session = pool.sessionObject(id)
       if (!session.onRoster || !session.open) continue
-      if (session.issueId && !this.taskOf(session)?.inPersonalSet) continue
+      if (session.issueId) {
+        const task = this.taskOf(session)
+        if (!task?.inPersonalSet) continue
+        if (task.finished && !turnRuns(session)) continue
+      }
       out.push(session)
     }
     return out.sort((a, b) => Number(b.attention) - Number(a.attention) || a.id.localeCompare(b.id))
