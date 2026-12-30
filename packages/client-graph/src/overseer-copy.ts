@@ -4,6 +4,10 @@ import type { AwayChoice, AwayPromptKind, OverseerEntryKind } from '@podium/mode
 import type { InteractionKind } from '@podium/protocol'
 import type { OverseerLogFilter } from './overseer-screen'
 
+/** Whose tool permissions Podium can answer in a terminal; said wherever the choice is made. */
+export const PERMISSIONS_ANSWERED =
+  'Answered for Claude Code; other agents in a terminal, such as Codex, wait for you.'
+
 export const AWAY_KIND_COPY: Readonly<
   Record<AwayPromptKind, { readonly label: string; readonly description: string }>
 > = {
@@ -14,7 +18,7 @@ export const AWAY_KIND_COPY: Readonly<
   plans: { label: 'Plans', description: 'An agent asks you to approve its plan.' },
   permissions: {
     label: 'Tool permissions',
-    description: 'Allowed once, never for good.',
+    description: `Allowed once, never for good. Accept covers commands known to be harmless; the rest goes by your choice for hard-to-undo actions. ${PERMISSIONS_ANSWERED}`,
   },
   offers: { label: 'Other offers', description: 'Next steps an agent offers when it is done.' },
   hardToUndo: {
