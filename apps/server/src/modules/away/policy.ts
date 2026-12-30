@@ -3,9 +3,11 @@
  * Podium accepts it, the overseer decides, or it waits for the person. Pure; the look
  * (`away-mode.ts`) acts on it and the overseer's commands (`prompts.ts`) are checked with it.
  *
- * A WORD MATCH, so it is sometimes wrong. What it cannot read (a cut command, a tool it does not
- * know, an offer that says only "Go ahead") counts as hard to undo: the cost of that error is one
- * more look by the overseer.
+ * SHELL COMMANDS are ordinary only when Podium can read all of one and knows every part to be
+ * harmless (`shell.ts`), and none of the words below is in it. Offers and questions go by the words
+ * alone, so they are sometimes wrong. What cannot be read (a cut command, a tool it does not know,
+ * an offer that says only "Go ahead") counts as hard to undo: the cost of that error is one more
+ * look by the overseer.
  *
  * - The more careful choice counts when a prompt is of two kinds (`settings/away.ts`).
  * - PAYMENTS and SIGN-INS wait for the person, whatever the policy.
@@ -14,6 +16,8 @@
  * - A FILE CHANGED OUTSIDE the session's folder is hard to undo: no git and no checkpoint has it.
  *   Harnesses put the path in the summary, as the summary itself or in its JSON; a change whose
  *   summary shows none counts as inside.
+ * - A CHANGE THAT GIVES LASTING RIGHTS is hard to undo wherever the file is: an agent's settings,
+ *   hooks and MCP files, git's, a shell's start files (`paths.ts`).
  * - With nothing to accept (a question without options, a form, a turn that failed) it goes to the
  *   overseer, unless the policy holds questions.
  */
@@ -22,12 +26,13 @@ import {
   type AwayChoice,
   AwayPolicy,
   type AwayPromptKind,
-  isMachinePathWithinRoot,
   type PodiumReach,
   podiumReach,
 } from '@podium/model'
 import type { InteractionAnswer, InteractionAskSpec } from '@podium/protocol'
+import { givesRights, isOrdinaryWrite, isSecretPath } from './paths'
 import { recommendedAnswer } from './recommended'
+import { isOrdinaryCommand } from './shell'
 
 export interface AwayDecision {
   readonly by: AwayChoice
@@ -245,6 +250,8 @@ const ORDINARY: ReadonlySet<string> = new Set(
     ' ',
   ),
 )
+/** Of those, the ones whose argument is a file they show. */
+const READS_FILES: ReadonlySet<string> = new Set(['read', 'notebookread'])
 const READS = /^(?:get|list|read|search|find|view|show|describe|fetch|query|lookup|check|count)\b/
 
 /** A shell's command out of a summary: harnesses give the bare command or the call's input as JSON. */
@@ -267,10 +274,9 @@ const pathOf = (summary: string): string | undefined =>
     ? summary.trim()
     : /"(?:file_?path|filePath|path|target_file|notebook_path)"\s*:\s*"([^"]+)"/.exec(summary)?.[1]
 
-/** A path that leaves the folder, or may: `~`, `..`, or absolute and not under it. */
-const leaves = (path: string, folder: string): boolean =>
-  /^~|(?:^|[\\/])\.\.(?:[\\/]|$)/.test(path) ||
-  (/^(?:[\\/]|[A-Za-z]:[\\/])/.test(path) && !isMachinePathWithinRoot(folder, path))
+/** The files a patch or a list of changes names, when no one path is given. */
+const namesRights = (summary: string): boolean =>
+  summary.split(/[\s"'`,:=()]+/).some((part) => givesRights(part))
 
 /** Where a command starts: at the front, after an operator, or behind a word that runs it. */
 const PODIUM_CALLS =
@@ -288,25 +294,41 @@ const isCut = (text: string): boolean => /(?:…|\.\.\.)\s*$/.test(text)
 
 type Permission = Extract<InteractionAskSpec, { kind: 'permission' }>['payload']
 
+/** What the call would do: all of it where the harness gave that. */
+const inputOf = (ask: Permission): string | undefined => ask.input ?? ask.inputSummary
+
+/** There is more of it than anyone here can see. */
+const isUnseen = (ask: Permission): boolean =>
+  ask.inputCut === true || (ask.input === undefined && isCut(ask.inputSummary ?? ''))
+
 function decidePermission(ask: Permission, policy: AwayPolicy, folder: string): AwayDecision {
   const hard = byPolicy(policy, 'permissions', 'hardToUndo')
-  const ordinary = byPolicy(policy, 'permissions')
+  // More than its text says: what follows may still find that only the person can decide it.
+  const ordinary = ask.cautions?.length || ask.inputCut ? hard : byPolicy(policy, 'permissions')
+  const input = inputOf(ask)
   const tool = (ask.toolName.split('__').at(-1) ?? '').replace(/[^A-Za-z]/g, '').toLowerCase()
   if (!SHELLS.has(tool)) {
     if (!ask.toolName.includes('__') && WRITES.has(tool)) {
-      const path = pathOf(ask.inputSummary ?? '')
-      return path !== undefined && leaves(path, folder) ? hard : ordinary
+      const path = pathOf(input ?? '') ?? (/^[^\n{]+$/.test(input ?? '') ? input : undefined)
+      return path === undefined
+        ? namesRights(input ?? '')
+          ? hard
+          : ordinary
+        : isOrdinaryWrite(path, folder)
+          ? ordinary
+          : hard
     }
-    if (!ask.toolName.includes('__') && ORDINARY.has(tool)) return ordinary
+    if (!ask.toolName.includes('__') && ORDINARY.has(tool))
+      return READS_FILES.has(tool) && isSecretPath(pathOf(input ?? '') ?? input ?? '', folder)
+        ? hard
+        : ordinary
     const words = wordsOf(ask.toolName.split('__').at(-1) ?? '')
     const reads = READS.test(words)
     if (SIGN_IN_TOOL.test(words)) return SIGN_IN
     if (!reads && PAYMENT_TOOL.test(words)) return PAYMENT
-    return reads && !HARD_WORDS.test(wordsOf(`${words} ${ask.inputSummary ?? ''}`))
-      ? ordinary
-      : hard
+    return reads && !HARD_WORDS.test(wordsOf(`${words} ${input ?? ''}`)) ? ordinary : hard
   }
-  const command = commandOf(ask.inputSummary ?? '{}')
+  const command = commandOf(input ?? '{}')
   if (command === undefined) return hard
   if (matches(PAYMENT_COMMANDS, command)) return PAYMENT
   if (matches(SIGN_IN_COMMANDS, command)) return SIGN_IN
@@ -317,15 +339,18 @@ function decidePermission(ask: Permission, policy: AwayPolicy, folder: string): 
   const text = command
     .replace(/\s--rm\b/g, '')
     .replace(/(\bgit\s+commit\b[^;&|\n"'`$]*?\s-[a-z]*m\s+)(?:'[^']*'|"[^"$`]*")/g, '$1')
-  return isCut(text) || HARD_WORDS.test(wordsOf(text)) || matches(HARD_COMMANDS, text)
+  return isUnseen(ask) ||
+    HARD_WORDS.test(wordsOf(text)) ||
+    matches(HARD_COMMANDS, text) ||
+    !isOrdinaryCommand(command, folder)
     ? hard
     : ordinary
 }
 
 /** One `podium` command whose rights the server checks, and nothing beside it. */
 function isPodiumWork(ask: Permission): boolean {
-  const command = commandOf(ask.inputSummary ?? '{}')
-  if (command === undefined || isCut(command)) return false
+  const command = commandOf(inputOf(ask) ?? '{}')
+  if (command === undefined || isUnseen(ask) || ask.cautions?.length) return false
   const bare = command.replace(/'[^']*'/g, 'x').replace(/"(?:[^"\\$`]|\\[^\n])*"/g, 'x')
   return (
     /^\s*podium\s[^;&|`$<>\n"']*$/.test(bare) &&
@@ -398,15 +423,26 @@ export function decideOwnPrompt(
   spec: InteractionAskSpec,
   policy: AwayPolicy,
   folder: string,
-): 'accept' | 'refuse' {
-  if (spec.kind === 'recovery') return recommendedAnswer(spec) ? 'accept' : 'refuse'
-  if (spec.kind !== 'permission') return 'refuse'
-  if (isPodiumWork(spec.payload)) return 'accept'
-  // Permissions left to the overseer: these are its own to take.
-  const permissions = policy.permissions === 'overseer' ? 'accept' : policy.permissions
-  const { by } = decidePermission(spec.payload, { ...policy, permissions }, folder)
-  return by === 'accept' ? 'accept' : 'refuse'
+): AwayDecision | { readonly by: 'refuse'; readonly why?: undefined } {
+  if (spec.kind === 'permission') {
+    if (isPodiumWork(spec.payload)) return { by: 'accept' }
+    // Permissions left to the overseer: these are its own to take.
+    const permissions = policy.permissions === 'overseer' ? 'accept' : policy.permissions
+    // What is hard to undo it never does itself, also where Podium accepts that from others.
+    const hardToUndo = policy.hardToUndo === 'accept' ? 'overseer' : policy.hardToUndo
+    const { by } = decidePermission(spec.payload, { ...policy, permissions, hardToUndo }, folder)
+    return { by: by === 'accept' ? 'accept' : 'refuse' }
+  }
+  const decision = decidePrompt(spec, policy, folder)
+  return decision.by === 'overseer'
+    ? { by: 'hold', why: 'The overseer asks you this itself.' }
+    : decision
 }
+
+/** Whether there is more to this call than the overseer can see: it may refuse or hold it, and not
+ *  allow what nobody read. */
+export const isCutShort = (spec: InteractionAskSpec): boolean =>
+  spec.kind === 'permission' && isUnseen(spec.payload)
 
 /** Whether the overseer may give THIS answer to a prompt it decides: the option it takes can be a
  *  payment though the recommended one is not. */

@@ -2557,6 +2557,11 @@ export const PORT_CAPABILITIES: Readonly<Record<string, PortRule>> = {
     kind: 'contained',
     why: 'Reads the injected registry clock to timestamp the audit row in its transaction; no value is published outside the database.',
   },
+  'apps/server/src/modules/interactions/service.ts#InteractionServiceDeps.permissionAnsweredInTerminal':
+    {
+      kind: 'contained',
+      why: 'Settles the held entry and appends one line to the overseer log in the transaction that closes the ask; the rows publish after commit.',
+    },
   'apps/server/src/modules/interactions/service.ts#InteractionServiceDeps.now': {
     kind: 'contained',
     why: 'Reads the injected clock when saving an interaction in its session write; it publishes nothing outside the database.',

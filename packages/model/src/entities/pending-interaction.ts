@@ -165,6 +165,13 @@ export const PermissionAsk = z.object({
    *  carried no input the harness could identify (Claude's Notification channel
    *  carries a rendered message and no tool call). */
   inputSummary: z.string().optional(),
+  /** The same field as the harness will use it, line breaks included, where somebody is to decide
+   *  on it (POD-248): up to 8 KB, and `inputCut` when there is more. Absent when the summary
+   *  already is all of it, and from a source that has only a summary. */
+  input: z.string().optional(),
+  inputCut: z.literal(true).optional(),
+  /** What lets the call do more than its text says, in words. */
+  cautions: z.array(z.string()).optional(),
   /** Did the harness offer an always-allow alongside this ask? */
   canAlwaysAllow: z.boolean(),
   /**

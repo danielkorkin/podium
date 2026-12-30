@@ -10,13 +10,48 @@
  */
 import type { TerminalPermissionHook } from '../../manifest.js'
 import { hookEventName } from '../shared/hook-fields.js'
-import { permissionAskOf } from './instrumentation.js'
+import { permissionAskOf, permissionSubject } from './instrumentation.js'
+
+/** What somebody decides on is all of it, up to here. */
+const INPUT_MAX = 8 * 1024
+
+const SHELL_TOOLS = new Set(['Bash', 'PowerShell'])
+/** The inputs of a shell call that change how it is run or shown, and not what it may do. */
+const SHELL_INPUTS = new Set(['command', 'description', 'timeout', 'run_in_background'])
+
+/** What the command alone does not say. The payload never says WHY the program asks; but in auto
+ *  mode it asks only when its own check or a rule wants a person. */
+function cautionsOf(payload: Record<string, unknown>, toolName: string): string[] {
+  const input = payload.tool_input
+  const set =
+    SHELL_TOOLS.has(toolName) && typeof input === 'object' && input !== null
+      ? Object.entries(input).filter(([key, value]) => value && !SHELL_INPUTS.has(key))
+      : []
+  return [
+    ...set.map(([key]) =>
+      key === 'dangerouslyDisableSandbox'
+        ? 'It asks to run outside Claude Code’s sandbox.'
+        : `It also sets “${key.slice(0, 60)}”.`,
+    ),
+    ...(payload.permission_mode === 'auto' ? ['Claude Code’s auto mode wants a person here.'] : []),
+  ]
+}
 
 export const claudePermissionHook: TerminalPermissionHook = {
   request(payload) {
     if (hookEventName(payload) !== 'PermissionRequest') return undefined
-    const ask = permissionAskOf(payload as Record<string, unknown>)
-    return ask && { toolName: ask.toolName, ...(ask.detail ? { inputSummary: ask.detail } : {}) }
+    const post = payload as Record<string, unknown>
+    const ask = permissionAskOf(post)
+    if (!ask) return undefined
+    const subject = permissionSubject(post.tool_input)
+    const cautions = cautionsOf(post, ask.toolName)
+    return {
+      toolName: ask.toolName,
+      ...(ask.detail ? { inputSummary: ask.detail } : {}),
+      ...(subject && subject !== ask.detail ? { input: subject.slice(0, INPUT_MAX) } : {}),
+      ...(subject && subject.length > INPUT_MAX ? { inputCut: true as const } : {}),
+      ...(cautions.length > 0 ? { cautions } : {}),
+    }
   },
   response: (decision) =>
     JSON.stringify({

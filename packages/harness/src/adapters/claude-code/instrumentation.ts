@@ -167,12 +167,13 @@ function oneLine(value: string): string {
   return flat.length > PERMISSION_DETAIL_MAX ? `${flat.slice(0, PERMISSION_DETAIL_MAX - 1)}…` : flat
 }
 
-function permissionDetail(toolInput: unknown): string | undefined {
+/** That field as it is. */
+export function permissionSubject(toolInput: unknown): string | undefined {
   if (typeof toolInput !== 'object' || toolInput === null) return undefined
   const input = toolInput as Record<string, unknown>
   for (const key of PERMISSION_DETAIL_KEYS) {
     const value = str(input[key])
-    if (value) return oneLine(value)
+    if (value) return value
   }
   return undefined
 }
@@ -193,7 +194,8 @@ function offersAlwaysAllow(suggestions: unknown): boolean {
 export function permissionAskOf(p: Record<string, unknown>): AgentPermissionAsk | undefined {
   const toolName = str(p.tool_name)
   if (toolName === undefined) return undefined
-  const detail = permissionDetail(p.tool_input)
+  const subject = permissionSubject(p.tool_input)
+  const detail = subject && oneLine(subject)
   return {
     toolName,
     ...(detail ? { detail } : {}),

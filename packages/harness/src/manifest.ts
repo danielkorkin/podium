@@ -16,6 +16,7 @@ import type {
   AgentObservationAck,
   BuiltinHarnessKind,
   ObservationProvider,
+  PermissionAsk,
   PortableCredentialKind,
   ProviderCursor,
   ProviderRebindAck,
@@ -2096,9 +2097,13 @@ export type TranscriptTimestampFidelity = { resolutionMs: number } | 'absent'
 
 /** A permission hook that decides the call it was posted for (POD-248), *run* on the program. */
 export interface TerminalPermissionHook {
-  /** The permission this hook post asks for, or undefined when it asks for none. The same words
-   *  as the ask its observation raises. */
-  request(payload: unknown): { toolName: string; inputSummary?: string } | undefined
+  /** The permission this hook post asks for, or undefined when it asks for none. Its tool and
+   *  summary are those of the ask its observation raises. */
+  request(
+    payload: unknown,
+  ):
+    | Pick<PermissionAsk, 'toolName' | 'inputSummary' | 'input' | 'inputCut' | 'cautions'>
+    | undefined
   /** The hook's response body: this one call allowed or refused, and nothing that lasts. */
   response(decision: { behavior: 'allow' } | { behavior: 'deny'; message: string }): string
 }

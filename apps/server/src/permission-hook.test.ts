@@ -7,8 +7,8 @@
 import { claudeHookSettings } from '@podium/harness/adapters/claude-code/instrumentation'
 import { startHookIngest } from '@podium/harness/driver/host'
 import type { SessionId } from '@podium/model'
-import { mintDeviceId } from '@podium/model'
-import { isPermissionHookAsk } from '@podium/protocol'
+import { AwayPolicy, mintDeviceId } from '@podium/model'
+import { type InteractionAskSpec, isPermissionHookAsk } from '@podium/protocol'
 import {
   type DaemonMessage,
   type MachineCommandMessage,
@@ -22,6 +22,7 @@ import { driverSlotsOver } from '../../daemon/src/session/driver-slots.js'
 import { SessionRegistry as DaemonSessionRegistry } from '../../daemon/src/session/registry.js'
 import { userCommandPrincipal } from './command-principal'
 import { HOLD_AFTER_MS } from './modules/away/away-mode'
+import { decidePrompt } from './modules/away/policy'
 import { answerThroughEffect, settledResult } from './modules/interactions/answer-submit'
 import { podiumCanAnswer } from './modules/interactions/service'
 import { jobKinds } from './modules/jobs/kinds'
@@ -138,7 +139,7 @@ async function setUp() {
     return sessionId
   }
   /** Claude Code asks whether it may run a command. */
-  const asks = (sessionId: SessionId, command: string) => {
+  const asks = (sessionId: SessionId, command: string, more: object = {}) => {
     const abort = new AbortController()
     const decision = fetch(permissionUrl(daemon.ingest.sessionEndpointFor(sessionId)), {
       method: 'POST',
@@ -146,7 +147,7 @@ async function setUp() {
       body: JSON.stringify({
         hook_event_name: 'PermissionRequest',
         tool_name: 'Bash',
-        tool_input: { command },
+        tool_input: { command, ...more },
       }),
     }).then(async (response) => {
       const body = (await response.json()) as {
@@ -256,6 +257,56 @@ describe('a tool permission of a terminal session', () => {
     expect(reply).toMatchObject({ ok: true, result: { outcome: 'applied' } })
     expect(await hook.decision).toMatchObject({ behavior: 'deny' })
     await f.rowIs(f.sessionId, row.id, { status: 'answered', answeredBy: 'agent' })
+  })
+
+  it('is judged as the shell gets it: every line, all of it, and what else the call sets', async () => {
+    const f = await away()
+    const judged = async (command: string, more?: object) => {
+      const hook = f.asks(f.sessionId, command, more)
+      const row = await f.held(f.sessionId)
+      const { by } = decidePrompt(
+        { kind: 'permission', payload: row.payload } as InteractionAskSpec,
+        AwayPolicy.parse({}),
+        '/w/proj',
+      )
+      hook.personAnswers()
+      await f.rowIs(f.sessionId, row.id, { status: 'superseded' })
+      return { by, payload: row.payload as Record<string, unknown> }
+    }
+    for (const [command, by] of [
+      ['echo ok\nls', 'accept'],
+      ['echo ok\npodium auth mint-session', 'hold'],
+      ['echo ok\npodium auth login', 'hold'],
+      ['echo ok\npodium stop', 'overseer'],
+      ['echo ok\nstripe charges create --amount 5', 'hold'],
+      ['echo ok\ntouch ~/x', 'overseer'],
+      [`echo ${'a'.repeat(5000)}`, 'accept'],
+    ] as const)
+      expect([command, (await judged(command)).by]).toEqual([command, by])
+
+    const long = `echo ${'a'.repeat(9000)}`
+    const cut = await judged(long)
+    expect(cut).toMatchObject({ by: 'overseer', payload: { inputCut: true } })
+    expect(cut.payload.input).toBe(long.slice(0, 8192))
+
+    expect(
+      await judged('ls', { dangerouslyDisableSandbox: true, description: 'List' }),
+    ).toMatchObject({
+      by: 'overseer',
+      payload: { cautions: ['It asks to run outside Claude Code’s sandbox.'] },
+    })
+  })
+
+  it('that the overseer sees only in part is not its to allow', async () => {
+    const f = await away()
+    const hook = f.asks(f.sessionId, `touch ~/x ${'a'.repeat(9000)}`)
+    const row = await f.held(f.sessionId)
+    await f.look()
+    const answers = async (option: number) =>
+      await f.submit(f.overseer, 'overseer.answer', { id: row.id, options: [option] })
+    expect(await answers(1)).toMatchObject({ ok: false })
+    expect(await answers(2)).toMatchObject({ ok: true })
+    expect(await hook.decision).toMatchObject({ behavior: 'deny' })
   })
 
   it('is held for the person where it pays or signs in, and then taken from them', async () => {

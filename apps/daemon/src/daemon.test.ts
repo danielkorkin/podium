@@ -3703,7 +3703,10 @@ describe('agent state instrumentation', () => {
       hooks: Record<string, { hooks: { type: string; url: string }[] }[]>
     }
     const url = settings.hooks.Stop?.[0]?.hooks[0]?.url ?? ''
-    expect(url).toMatch(new RegExp(`^http://127\\.0\\.0\\.1:${daemon.hookPort}/hooks/sA$`))
+    // With the session's own key (POD-248).
+    expect(url).toMatch(
+      new RegExp(`^http://127\\.0\\.0\\.1:${daemon.hookPort}/hooks/sA\\?key=[0-9a-f]{64}$`),
+    )
   })
 
   it('seedCliTheme rides the spawn into the settings file: absent/true seed theme:auto, false leaves the user theme alone', async () => {

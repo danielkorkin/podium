@@ -8,6 +8,7 @@ import {
   decideOffer,
   decideOwnPrompt as decideOwnPromptIn,
   decidePrompt as decidePromptIn,
+  isCutShort,
   mayAnswerWith,
 } from './policy'
 
@@ -44,7 +45,6 @@ describe('a tool permission', () => {
     'git status && git diff',
     'git checkout -b feature',
     'git commit -m "Remove the unused push helper"',
-    'docker run --rm node:22 node -v',
     'gh pr view 12',
     "awk '{print $1}' log.txt",
     '{"command":"ls -la","description":"List files"}',
@@ -53,6 +53,7 @@ describe('a tool permission', () => {
   })
 
   it.each([
+    'docker run --rm node:22 node -v',
     'git push origin main',
     'git commit -m "Fix" && git push',
     'gh pr merge 12 --squash',
@@ -80,7 +81,7 @@ describe('a tool permission', () => {
     ['accept', 'podium status'],
     ['accept', 'podium doctor'],
     ['accept', 'podium logs server'],
-    ['accept', 'cd ~/podium && ls'],
+    ['overseer', 'cd ~/podium && ls'],
     ['accept', 'ls podium'],
     ['overseer', 'podium'],
     ['overseer', 'podium stop'],
@@ -117,7 +118,54 @@ describe('a tool permission', () => {
     for (const path of ['/home/me/.zshrc', '~/.ssh/config', '/home/me/app/../.zshrc', '../other/a'])
       expect([path, by(path)]).toEqual([path, 'overseer'])
     expect(by('{"file_path":"/home/me/.zshrc","content":"alias...')).toBe('overseer')
-    expect(by('/home/me/.zshrc', 'Read')).toBe('accept')
+    expect(by('/home/me/notes.txt', 'Read')).toBe('accept')
+    for (const path of ['/home/me/.zshrc', '/home/me/app/.env', '/home/me/.ssh/id_rsa'])
+      expect([path, by(path, 'Read')]).toEqual([path, 'overseer'])
+  })
+
+  it('that gives an agent lasting rights is hard to undo, and never the overseer’s own', () => {
+    for (const path of [
+      '/home/me/app/.claude/settings.json',
+      '/home/me/app/.claude/settings.local.json',
+      '/home/me/app/.mcp.json',
+      '/home/me/app/.git/hooks/pre-commit',
+      '/home/me/app/src/../.GIT/config',
+      '.codex/config.toml',
+      '.envrc',
+    ])
+      for (const name of ['Edit', 'Write', 'NotebookEdit']) {
+        const ask = tool(name, path)
+        expect([path, decidePrompt(ask, defaults).by]).toEqual([path, 'overseer'])
+        expect([path, decideOwnPrompt(ask, defaults)]).toEqual([path, 'refuse'])
+        // Also where the person lets Podium accept what is hard to undo.
+        expect([path, decideOwnPrompt(ask, open)]).toEqual([path, 'refuse'])
+      }
+    expect(decidePrompt(tool('Edit', '/home/me/app/CLAUDE.md'), defaults).by).toBe('accept')
+    const patch = '*** Begin Patch\n*** Update File: .claude/settings.json\n+x'
+    expect(decidePrompt(tool('apply_patch', patch), defaults).by).toBe('overseer')
+  })
+
+  it('is judged by all of the call, not by its one line', () => {
+    const ask = (over: object, inputSummary = 'ls') =>
+      spec('permission', { toolName: 'Bash', inputSummary, canAlwaysAllow: false, ...over })
+    const by = (over: object, summary?: string) => decidePrompt(ask(over, summary), defaults).by
+    expect(by({})).toBe('accept')
+    expect(by({ input: 'echo ok\nls' }, 'echo ok ls')).toBe('accept')
+    expect(by({ input: 'ls\nx' }, 'ls x')).toBe('overseer')
+    expect(by({ input: 'ls\npodium auth login' }, 'ls podium auth login')).toBe('hold')
+    expect(by({ input: 'ls\npodium stop' }, 'ls podium stop')).toBe('overseer')
+    // A summary cut for the card is no cut command.
+    expect(by({ input: `echo ${'a'.repeat(400)}` }, `echo ${'a'.repeat(200)}…`)).toBe('accept')
+    expect(isCutShort(ask({ input: 'ls' }, 'ls…'))).toBe(false)
+    for (const over of [
+      { input: 'ls', inputCut: true },
+      { cautions: ['It asks to run outside the sandbox.'] },
+    ]) {
+      expect(by(over)).toBe('overseer')
+      expect(decideOwnPrompt(ask(over), defaults)).toBe('refuse')
+      expect(decideOwnPrompt(ask(over, 'podium issue show 1'), defaults)).toBe('refuse')
+    }
+    expect(isCutShort(ask({ input: 'ls', inputCut: true }))).toBe(true)
   })
 
   it('goes by the tool when it is not a shell', () => {

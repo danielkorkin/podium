@@ -31,7 +31,7 @@ import {
   type SyncWriteContext,
   type SyncWriteRegistry,
 } from '../sync-write/registry'
-import { decideAction, mayAnswerWith } from './policy'
+import { decideAction, isCutShort, mayAnswerWith } from './policy'
 import {
   type AwayPrompt,
   answeredText,
@@ -164,6 +164,8 @@ export function registerOverseerPrompts(
     if (!read.ok) return invalid(read.message)
     if (!mayAnswerWith(spec, read.answer))
       return refuse('unauthorized', 'that option is a payment or a sign-in: only the person can')
+    if (isCutShort(spec) && read.answer.kind === 'permission' && read.answer.decision !== 'deny')
+      return refuse('unauthorized', 'you see only a part of it: refuse it, or hold it')
     const sent = await answersSent(store, 'overseer-answer', prompt.id)
     if (sent.pending) return refuse('conflict', 'your answer to it is on its way')
     if (sent.next === undefined)
