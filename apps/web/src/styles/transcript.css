@@ -802,10 +802,11 @@ html[data-density="compact"] .brief-shelf {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
+  margin-right: -2px;
   border-radius: 4px;
-  color: color-mix(in oklab, var(--muted-foreground) 62%, transparent);
+  color: var(--text-dim);
   cursor: pointer;
   transition:
     color var(--motion-press) var(--motion-ease-out),
@@ -1239,7 +1240,7 @@ button.pane-branch:hover {
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 11px;
   line-height: 16px;
-  color: var(--quiet-mark);
+  color: var(--text-dim);
 }
 .mail-item-arrow {
   padding: 0 6px;
@@ -1255,7 +1256,7 @@ button.pane-branch:hover {
   margin-top: 7px;
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 11px;
-  color: var(--quiet-mark);
+  color: var(--text-dim);
 }
 .mail-item-retry {
   margin-top: 7px;
@@ -1714,7 +1715,7 @@ button.pane-branch:hover {
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
-  color: var(--quiet-mark);
+  color: var(--text-dim);
   opacity: 0;
   transition: opacity var(--motion-state) var(--motion-ease-out);
 }
@@ -1763,7 +1764,7 @@ button.pane-branch:hover {
   line-height: 18px;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: var(--quiet-mark);
+  color: var(--text-dim);
   text-align: center;
 }
 /* Why older messages are missing (POD-9195): the same line, read rather than glanced at, so it
@@ -1795,7 +1796,7 @@ button.pane-branch:hover {
 .thought-body-kind {
   font-size: 11.5px;
   line-height: 18px;
-  color: var(--quiet-mark);
+  color: var(--text-dim);
 }
 /* The copy action rides the text's first line instead of a row of its own. */
 .thought-copy {
@@ -1885,7 +1886,7 @@ button.pane-branch:hover {
   margin-left: auto;
   font: 11.5px / 30px var(--font-mono);
   font-variant-numeric: tabular-nums;
-  color: var(--quiet-mark);
+  color: var(--text-dim);
   opacity: 0;
   transition: opacity var(--motion-state) var(--motion-ease-out);
 }
@@ -2062,7 +2063,7 @@ button.pane-branch:hover {
   font-size: 11px;
   line-height: 30px;
   font-variant-numeric: tabular-nums;
-  color: var(--quiet-mark);
+  color: var(--text-dim);
 }
 @container feed (min-width: 784px) {
   .work-line-list--timed .quiet-time {
@@ -2476,7 +2477,7 @@ button.pane-branch:hover {
   width: 18px;
   margin-left: -18px;
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 0.85em;
+  font-size: max(11px, 0.85em);
   font-weight: 500;
   color: var(--attention);
 }
@@ -4446,7 +4447,7 @@ html[data-density="compact"] .chat-md {
    bold prose and blue links on both grounds. */
 .chat-md code {
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 0.87em;
+  font-size: max(11px, 0.87em);
   color: var(--code-inline);
 }
 .chat-md pre code {
@@ -4910,7 +4911,7 @@ a.ref-link--session::before {
 
 .markdown-preview code {
   font-family: var(--font-mono, monospace);
-  font-size: 0.86em;
+  font-size: max(11px, 0.86em);
 }
 .markdown-preview :not(pre) > code {
   background: color-mix(in oklab, var(--muted) 70%, transparent);

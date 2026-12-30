@@ -935,7 +935,7 @@ html .header-host-indicators .header-quota-chip .header-value:is([data-tone="cri
   flex: 1 1 auto;
   min-width: 0;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--shell-type-micro);
   color: var(--foreground);
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1004,7 +1004,7 @@ html .header-host-indicators .header-quota-chip .header-value:is([data-tone="cri
 }
 .health-popover-quota .hp-verdict {
   gap: 10px;
-  font-size: 9px;
+  font-size: var(--shell-type-micro);
   line-height: 1;
   letter-spacing: 0.08em;
 }
@@ -1137,7 +1137,7 @@ html .header-host-indicators .header-quota-chip .header-value:is([data-tone="cri
   color: var(--destructive-ink);
 }
 .hp-meter-note {
-  font-size: 10.5px;
+  font-size: var(--shell-type-micro);
   color: var(--text-dim);
 }
 .hp-verdict {
@@ -1220,7 +1220,7 @@ html .header-host-indicators .header-quota-chip .header-value:is([data-tone="cri
   border-radius: 4px;
   background: var(--secondary);
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: var(--shell-type-micro);
   line-height: 1;
   font-weight: 500;
   letter-spacing: 0.08em;
@@ -1230,7 +1230,7 @@ html .header-host-indicators .header-quota-chip .header-value:is([data-tone="cri
 .hp-acct-sub {
   margin-left: auto;
   overflow: hidden;
-  font-size: 9.5px;
+  font-size: var(--shell-type-micro);
   line-height: 1;
   color: var(--text-dim);
   text-overflow: ellipsis;
@@ -1238,7 +1238,7 @@ html .header-host-indicators .header-quota-chip .header-value:is([data-tone="cri
 }
 .hp-winrow {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) 30px 44px;
+  grid-template-columns: 24px minmax(0, 1fr) 30px 48px;
   align-items: center;
   column-gap: 10px;
   padding: 0;
@@ -1248,7 +1248,7 @@ html .header-host-indicators .header-quota-chip .header-value:is([data-tone="cri
 }
 .hp-winlabel {
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: var(--shell-type-micro);
   line-height: 1;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1283,7 +1283,7 @@ html .header-host-indicators .header-quota-chip .header-value:is([data-tone="cri
 }
 .hp-num {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--shell-type-micro);
   line-height: 1;
   color: var(--foreground);
   text-align: right;
@@ -1294,7 +1294,7 @@ html .header-host-indicators .header-quota-chip .header-value:is([data-tone="cri
   overflow: hidden;
   color: var(--text-dim);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--shell-type-micro);
   line-height: 1;
   font-variant-numeric: tabular-nums;
   text-align: right;
@@ -1314,7 +1314,7 @@ html .header-host-indicators .header-quota-chip .header-value:is([data-tone="cri
   padding: 2px 5px;
   border-radius: 4px;
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: var(--shell-type-micro);
   line-height: 1;
   font-weight: 500;
   letter-spacing: 0.08em;
@@ -1334,7 +1334,7 @@ html .header-host-indicators .header-quota-chip .header-value:is([data-tone="cri
   background: color-mix(in srgb, var(--warning) 12%, transparent);
 }
 .hp-dim-line {
-  font-size: 10.5px;
+  font-size: var(--shell-type-micro);
   color: var(--text-dim);
 }
 .hp-seg {
@@ -1433,7 +1433,7 @@ html .header-host-indicators .header-quota-chip .header-value:is([data-tone="cri
    thinner track and the softened fill — never a label or a rule. */
 .hp-model-row {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) 30px 44px;
+  grid-template-columns: 24px minmax(0, 1fr) 30px 48px;
   align-items: center;
   column-gap: 10px;
   margin-top: 6px;
@@ -1443,7 +1443,7 @@ html .header-host-indicators .header-quota-chip .header-value:is([data-tone="cri
 .hp-model-branch {
   padding-right: 1px;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: var(--shell-type-micro);
   line-height: 1;
   color: color-mix(in srgb, var(--text-faint) 65%, transparent);
   text-align: right;
@@ -1472,7 +1472,7 @@ html .header-host-indicators .header-quota-chip .header-value:is([data-tone="cri
   flex: none;
   color: var(--text-dim);
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: var(--shell-type-micro);
   line-height: 1;
 }
 /* The sub-row's own percentage steps back from the gating figures above it. */
@@ -1484,7 +1484,7 @@ html .header-host-indicators .header-quota-chip .header-value:is([data-tone="cri
   align-items: baseline;
   gap: 8px;
   padding: 1.5px 0;
-  font-size: 10.5px;
+  font-size: var(--shell-type-micro);
   color: var(--foreground);
 }
 .hp-prow-muted {
@@ -1517,7 +1517,7 @@ html .header-host-indicators .header-quota-chip .header-value:is([data-tone="cri
 .hp-hibernation {
   padding: 9px 12px 10px;
   border-top: 1px solid var(--border);
-  font-size: 10.5px;
+  font-size: var(--shell-type-micro);
   line-height: 1.45;
   color: var(--muted-foreground);
 }

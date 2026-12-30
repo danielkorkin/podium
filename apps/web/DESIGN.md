@@ -215,7 +215,7 @@ Weights are 400, 500 and 600. Hierarchy between neighbouring sizes needs a secon
 - **Section labels** (`label-mono`): micro, mono, uppercase, 0.12em tracking, in label ink.
 - **Timers and counters** (`mono-timer`): mono with `tabular-nums`, so digits never shift width as they tick.
 
-**Exceptions below 11px**, each named in `src/app/type-floor.test.ts`: the quota popover (`.hp-*`, `.health-popover*`), the timing waterfall (`.waterfall-*`) and the dock count. They are waiting for the task that owns them; do not add more.
+**Exceptions below 11px**, each named in `src/app/type-floor.test.ts`: the timing waterfall (`.waterfall-*`) and the dock count. They are waiting for the task that owns them; do not add more.
 
 ### Named Rules
 **The Machine Voice Rule.** Anything the system says about itself (labels, timers, counts, IDs, terminal) is Geist Mono. Anything addressed to the human is Geist Sans. Do not mix voices within one element.

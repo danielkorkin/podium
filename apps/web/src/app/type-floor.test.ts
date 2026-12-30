@@ -132,10 +132,6 @@ describe('shell type floor', () => {
       why: 'the Concertmaster dock count badge inside a 16px pill',
     },
     {
-      prefix: /^\.(hp-|health-popover)/,
-      why: 'the quota / performance popover — a dense readout with its own 8.5–10px scale',
-    },
-    {
       prefix: /^\.waterfall-/,
       why:
         'the Flight Deck mission waterfall — a Gantt-style timeline whose labels ' +
@@ -170,7 +166,7 @@ describe('shell type floor', () => {
   })
 
   /**
-   * The sanctioned surfaces have to still EXIST. A renamed `.hp-` block would
+   * The sanctioned surfaces have to still EXIST. A renamed `.waterfall-` block would
    * otherwise leave a prefix here matching nothing, and the exception would read
    * as still load-bearing while guarding an empty set.
    */

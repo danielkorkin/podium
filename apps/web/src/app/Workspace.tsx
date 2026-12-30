@@ -1806,7 +1806,7 @@ function SortableTab({
         data-pressable
         type="button"
         className={cn(
-          'mr-[6px] h-5 w-5 flex-none cursor-pointer items-center justify-center rounded text-text-dim hover:bg-secondary hover:text-foreground',
+          'mr-1 size-6 flex-none cursor-pointer items-center justify-center rounded text-text-dim hover:bg-secondary hover:text-foreground',
           active
             ? 'inline-flex'
             : 'hidden group-hover:inline-flex group-has-[:focus-visible]:inline-flex',
