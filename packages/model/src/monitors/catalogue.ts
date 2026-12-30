@@ -444,6 +444,24 @@ export function monitorEventOf(
   return entry?.variant && value ? { entry, filter: { [entry.variant]: value } } : undefined
 }
 
+/** The event in one plain sentence: its help may go on about options after that. */
+export const monitorSentence = (entry: MonitorEvent): string =>
+  entry.title.split(/\.(?:\s|$)/)[0] ?? entry.title
+
+/** What must be given with an event, for it to mean anything. */
+export const monitorNeeds = (
+  entry: MonitorEvent,
+): readonly (readonly [key: string, filter: MonitorFilter])[] =>
+  Object.entries(entry.filters).filter(([, filter]) => filter.required)
+
+/**
+ * The events a person can set a trigger on by themselves. A command is not among them: it runs only
+ * after an agent wrote it and the person approved it. A task's mail comes as mail, never as a notice.
+ */
+export const TRIGGER_EVENTS: readonly MonitorEvent[] = MONITOR_EVENTS.filter(
+  (entry) => entry.family !== 'command' && entry.event !== 'issue.mail',
+)
+
 export type MonitorFilterValues = Readonly<Record<string, string>>
 
 const valuesOf = (value: string): string[] =>

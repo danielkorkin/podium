@@ -6,8 +6,11 @@ import {
   monitorEventOf,
   monitorLine,
   monitorMatches,
+  monitorNeeds,
   monitorProblem,
+  monitorSentence,
   monitorSetting,
+  TRIGGER_EVENTS,
 } from './catalogue'
 
 const problem = (event: string, sourceKind: string, filter?: Record<string, string>) =>
@@ -21,6 +24,18 @@ describe('the monitor catalogue', () => {
       expect(e.text({ name: 'POD-1' }), e.event).toContain('POD-1')
       if (e.variant) expect(e.filters, e.event).toHaveProperty(e.variant)
     }
+  })
+
+  it('offers a person every event as one sentence, without commands and mail', () => {
+    const offered = TRIGGER_EVENTS.map(({ event }) => event)
+    expect(offered).toEqual(expect.arrayContaining(['prompt.opened', 'timer.at', 'plan.reached']))
+    expect(offered.filter((event) => event.startsWith('command.'))).toEqual([])
+    expect(offered).not.toContain('issue.mail')
+    const sentences = TRIGGER_EVENTS.map(monitorSentence)
+    expect(new Set(sentences).size).toBe(sentences.length)
+    for (const sentence of sentences) expect(sentence).not.toMatch(/\.$|--|`/)
+    const needs = TRIGGER_EVENTS.filter((entry) => monitorNeeds(entry).length > 0)
+    expect(needs.map(({ event }) => event)).toEqual(['timer.at', 'timer.every', 'lock.freed'])
   })
 
   it('refuses what it does not know, in words', () => {

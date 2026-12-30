@@ -2,7 +2,7 @@
 import { asClientPrincipal } from '@podium/client-core/principal'
 import { StoreProvider } from '@podium/client-core/react'
 import { asUserId, type SubscriptionWire, subscriptionRowId } from '@podium/model/browser'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { attachWorklistPool } from '@/app/store-worklist-pool'
@@ -115,5 +115,39 @@ describe('TriggersSection', () => {
     )
     screen.getByText(/^When this happens: A time span passes, again and again \(30m\), tell “/)
     expect(fatal).not.toHaveBeenCalled()
+  })
+
+  it('offers the catalogue’s events, on what each can be watched on, with what it needs', async () => {
+    const { Wrapper } = setup([])
+    const add = vi.fn(async (_input: unknown) => ({}))
+    render(
+      <Wrapper>
+        <TriggersSection trpc={{ issues: { subscriptionAdd: { mutate: add } } } as never} />
+      </Wrapper>,
+    )
+    const choose = async (button: string | RegExp, search: string, option: RegExp) => {
+      fireEvent.click(await screen.findByRole('combobox', { name: button }))
+      fireEvent.change(await screen.findByLabelText(search), { target: { value: '' } })
+      fireEvent.click((await screen.findAllByRole('option', { name: option }))[0] as HTMLElement)
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'New trigger' }))
+    await choose('When this happens', 'Search events', /Your plan is used up/)
+    // A task runs on no plan of its own, so only the person's plans are left.
+    expect(screen.getByLabelText('On').textContent).toContain('All my plans')
+
+    await choose('When this happens', 'Search events', /A time span passes/)
+    expect(screen.queryByLabelText('On')).toBeNull()
+    await choose('Choose a task', 'Search tasks', /1/)
+    const create = screen.getByRole('button', { name: 'Create trigger' }) as HTMLButtonElement
+    expect(create.disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('How often'), { target: { value: '30m' } })
+    fireEvent.click(create)
+    await waitFor(() => expect(add).toHaveBeenCalledTimes(1))
+    expect(add.mock.calls[0]?.[0]).toMatchObject({
+      event: 'timer.every',
+      source: { kind: 'none', ref: '' },
+      subscriber: { kind: 'issue' },
+      filter: { every: '30m' },
+    })
   })
 })
