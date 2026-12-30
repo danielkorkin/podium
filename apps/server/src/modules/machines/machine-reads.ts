@@ -528,19 +528,18 @@ export abstract class MachineReads {
   /** Pick an online machine reporting the repo, or refuse through defaultMachine. */
   async pickMachineForRepo(_originUrl: string | undefined, cwd: string): Promise<MachineId> {
     const presence = await this.presenceNow()
-    const sandboxes = new Set(
-      (await this.machineRecords()).filter((m) => m.sandbox === true).map((m) => m.id),
-    )
-    const online = presence.linkedIds().filter((id) => !sandboxes.has(id))
     // A removed repo would make a retained positive unsafe. Resolve per pick;
     // absent repos and machines that disconnected during the read do not match.
     const reposByMachine = await this.reposByMachine()
-    const byRepo = online.find(
-      (id) =>
-        presence.daemon(id) &&
-        reposByMachine.get(id)?.some((repo) => isMachinePathWithinRoot(repo.path, cwd)) === true,
-    )
-    return byRepo ?? (await this.defaultMachine())
+    for (const id of presence.linkedIds()) {
+      const holdsRepo = reposByMachine
+        .get(id)
+        ?.some((repo) => isMachinePathWithinRoot(repo.path, cwd))
+      if (!holdsRepo || !presence.daemon(id)) continue
+      // A sandbox is never an implicit pick (POD-9344).
+      if ((await this.deps.store.cloudMachines.purposeOf(id)) !== 'sandbox') return id
+    }
+    return await this.defaultMachine()
   }
 
   /**

@@ -154,4 +154,8 @@ describe('the owner per state report: pinned at 5 and 200 sessions', () => {
 // POD-7301 (30dc2fa3d9): the first phase events also schedule housekeeping.steward-poll (+1).
 // A needs_user report runs the owner notification and attention reactions, reading the
 // owner's settings once: the integrated report costs 42 statements at both sizes.
-const AGENT_STATE = 42
+// POD-251: the `notify.after-turn` job (one insert), and the alert rule's read of the session with
+// its offer and its owner's snooze (POD-268: one statement, it was four), which decides whether the
+// person is told: +2. POD-9406: whether the assistant that started the task wants alerts, one keyed
+// join: +1. 42 -> 45.
+const AGENT_STATE = 45

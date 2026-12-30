@@ -5,7 +5,7 @@
 
 Root: `apps/server/src/live/relay.ts`
 
-Runtime modules: 996. Runtime edges: 3175. Cycles: 0.
+Runtime modules: 996. Runtime edges: 3178. Cycles: 0.
 
 ## Verified topological order
 
@@ -491,25 +491,25 @@ Runtime modules: 996. Runtime edges: 3175. Cycles: 0.
 480. `apps/server/src/store/maintenance.ts`
 481. `apps/server/src/store/member-window-presence.ts`
 482. `apps/server/src/store/native-logins.ts`
-483. `apps/server/src/store/needs-you.ts`
-484. `apps/server/src/store/notices.ts`
-485. `apps/server/src/store/observation-checkpoints.ts`
-486. `apps/server/src/store/parking-facts.ts`
-487. `apps/server/src/store/pending-uploads.ts`
-488. `apps/server/src/store/person-memory.ts`
-489. `apps/server/src/store/project-commands.ts`
-490. `apps/server/src/store/queued-input.ts`
-491. `apps/server/src/modules/quota-history/prune-job-refs.ts`
-492. `apps/server/src/store/quota-history.ts`
-493. `apps/server/src/store/read-watermarks.ts`
-494. `apps/server/src/store/rule-corrections.ts`
-495. `apps/server/src/store/runtime-health-reads.ts`
-496. `apps/server/src/store/sandbox-saves.ts`
-497. `apps/server/src/store/saved-prompts.ts`
-498. `apps/server/src/store/saved-readings.ts`
-499. `apps/server/src/store/server-secrets.ts`
-500. `apps/server/src/store/session-tool-tokens.ts`
-501. `apps/server/src/store/sessions.ts`
+483. `apps/server/src/store/saved-readings.ts`
+484. `apps/server/src/store/sessions.ts`
+485. `apps/server/src/store/needs-you.ts`
+486. `apps/server/src/store/notices.ts`
+487. `apps/server/src/store/observation-checkpoints.ts`
+488. `apps/server/src/store/parking-facts.ts`
+489. `apps/server/src/store/pending-uploads.ts`
+490. `apps/server/src/store/person-memory.ts`
+491. `apps/server/src/store/project-commands.ts`
+492. `apps/server/src/store/queued-input.ts`
+493. `apps/server/src/modules/quota-history/prune-job-refs.ts`
+494. `apps/server/src/store/quota-history.ts`
+495. `apps/server/src/store/read-watermarks.ts`
+496. `apps/server/src/store/rule-corrections.ts`
+497. `apps/server/src/store/runtime-health-reads.ts`
+498. `apps/server/src/store/sandbox-saves.ts`
+499. `apps/server/src/store/saved-prompts.ts`
+500. `apps/server/src/store/server-secrets.ts`
+501. `apps/server/src/store/session-tool-tokens.ts`
 502. `apps/server/src/store/executor/index.ts`
 503. `apps/server/src/store/user-preferences.ts`
 504. `packages/sync/src/adapters/pg/schema.ts`
@@ -1854,7 +1854,7 @@ Runtime modules: 996. Runtime edges: 3175. Cycles: 0.
 | `apps/server/src/store/checkout-record.ts` | — |
 | `apps/server/src/store/checkouts.ts` | `apps/server/src/store/executor/sync-drizzle.ts`<br>`apps/server/src/sync/capture-pg.ts` |
 | `apps/server/src/store/cloud-machine-row.ts` | — |
-| `apps/server/src/store/cloud-machines.ts` | `apps/server/src/store/change-log-commit.ts`<br>`apps/server/src/store/executor/sync-drizzle.ts`<br>`apps/server/src/sync/capture-pg.ts` |
+| `apps/server/src/store/cloud-machines.ts` | `apps/server/src/store/change-log-commit.ts`<br>`apps/server/src/store/executor/executor.ts`<br>`apps/server/src/store/executor/operation-loader.ts`<br>`apps/server/src/store/executor/sync-drizzle.ts`<br>`apps/server/src/sync/capture-pg.ts` |
 | `apps/server/src/store/commit-open.ts` | — |
 | `apps/server/src/store/committed-rows.ts` | `apps/server/src/store/executor/executor.ts` |
 | `apps/server/src/store/concertmaster.ts` | `apps/server/src/store/change-log-commit.ts`<br>`apps/server/src/store/executor/sync-drizzle.ts`<br>`apps/server/src/sync/capture-pg.ts` |
@@ -1934,7 +1934,7 @@ Runtime modules: 996. Runtime edges: 3175. Cycles: 0.
 | `apps/server/src/store/messages.ts` | `apps/server/src/message-ids.ts`<br>`apps/server/src/store/change-log-commit.ts`<br>`apps/server/src/store/committed-rows.ts`<br>`apps/server/src/store/executor/dialect-prepared.ts`<br>`apps/server/src/store/executor/sync-drizzle.ts`<br>`apps/server/src/store/guarded-move.ts`<br>`apps/server/src/store/index-hints.ts`<br>`apps/server/src/store/job-clock.ts`<br>`apps/server/src/store/job-deadline.ts`<br>`apps/server/src/sync/capture-pg.ts` |
 | `apps/server/src/store/native-login-transfer-sweep.ts` | — |
 | `apps/server/src/store/native-logins.ts` | `apps/server/src/store/executor/sync-drizzle.ts` |
-| `apps/server/src/store/needs-you.ts` | `apps/server/src/store/executor/dialect-prepared.ts`<br>`apps/server/src/store/executor/sync-drizzle.ts` |
+| `apps/server/src/store/needs-you.ts` | `apps/server/src/store/executor/dialect-prepared.ts`<br>`apps/server/src/store/executor/sync-drizzle.ts`<br>`apps/server/src/store/sessions.ts` |
 | `apps/server/src/store/notices.ts` | `apps/server/src/store/change-log-commit.ts`<br>`apps/server/src/store/executor/sync-drizzle.ts`<br>`apps/server/src/sync/capture-pg.ts` |
 | `apps/server/src/store/notification-facts.ts` | `apps/server/src/store/executor/sync-drizzle.ts`<br>`apps/server/src/store/prefix-range.ts` |
 | `apps/server/src/store/observation-checkpoints.ts` | `apps/server/src/store/change-log-commit.ts`<br>`apps/server/src/store/executor/sync-drizzle.ts`<br>`apps/server/src/sync/capture-pg.ts` |

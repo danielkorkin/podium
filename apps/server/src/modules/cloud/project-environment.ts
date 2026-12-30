@@ -3,8 +3,8 @@ import type { SessionStore } from '../../store'
 
 /** Use registered roots on the linked machine. A daemon's requested cwd never selects secrets. */
 export async function sandboxProject(store: SessionStore, machineId: MachineId, cwd: string) {
-  const box = await store.cloudMachines.get(machineId)
-  if (box?.purpose !== 'sandbox' || box.powerDesired === 'deleted') return
+  if ((await store.cloudMachines.purposeOf(machineId)) !== 'sandbox') return
+  if ((await store.cloudMachines.get(machineId))?.powerDesired === 'deleted') return
   const [repo] = (await store.repos.listRepos(machineId))
     .filter((entry) => entry.repoId && isMachinePathWithinRoot(entry.path, cwd))
     .sort((a, b) => b.path.length - a.path.length)

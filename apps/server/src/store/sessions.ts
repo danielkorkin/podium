@@ -3426,7 +3426,9 @@ function storedDraftDoc(r: typeof sessionDrafts.$inferSelect): StoredDraftDoc {
 
 /** One stored offer; none when input followed it (`input_seen_at`, POD-8050), or for a row
  *  with corrupt JSON actions, which is dropped rather than failing the read. */
-function offerOfRow(r: typeof offersTable.$inferSelect): OfferMap[string] | undefined {
+export function offerOfRow(
+  r: Omit<typeof offersTable.$inferSelect, 'sessionId' | 'workspaceId'>,
+): OfferMap[string] | undefined {
   if (r.inputSeenAt !== null) return undefined
   try {
     const actions = JSON.parse(r.actions)
@@ -3737,7 +3739,7 @@ function parseLaunchPosture(value: string | null): SessionRow['launchPosture'] {
 }
 
 /** A corrupt legacy report is absent, as a corrupt runtime checkpoint is. */
-function parseAgentState(value: string | null): SessionRow['agentState'] {
+export function parseAgentState(value: string | null): SessionRow['agentState'] {
   if (value === null) return null
   try {
     const parsed = AgentRuntimeState.safeParse(JSON.parse(value))

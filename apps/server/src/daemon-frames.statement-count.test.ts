@@ -970,7 +970,9 @@ describe('daemon frames that read an observation checkpoint: pinned at 5 and 200
       // The integration branch's row/query merges: 37 -> 34.
       // POD-9031 checks custody on entry to idle. With no held sends, askCustody
       // reads this session's queue once at both sizes (34 -> 35).
-      35,
+      // POD-251: a state that is not working schedules the `notify.after-turn` job, which looks
+      // for an offer or a review to tell the person of: one job insert (35 -> 36).
+      36,
     )
     // The accepted state changes the existing row once, never a second write.
     for (const tally of [counts.small, counts.large])

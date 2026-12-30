@@ -273,7 +273,7 @@ export async function loginWaitsOn(
 }
 
 /**
- * THE SANDBOX REPORTED ITS LOGINS, in the report's transaction: a start that waited for the
+ * A CLOUD MACHINE REPORTED ITS LOGINS, in the report's transaction: a start that waited for the
  * person's sign-in goes on once the harness says it is signed in.
  */
 export async function sandboxSignInReported(
@@ -281,7 +281,6 @@ export async function sandboxSignInReported(
   machineId: MachineId,
   inventory: Inventory,
 ): Promise<void> {
-  if (!(await store.cloudMachines.get(machineId))) return
   const rows = await loginWaitsOn(store, machineId, 'sign-in')
   if (rows.length === 0) return
   const signedIn = new Set(

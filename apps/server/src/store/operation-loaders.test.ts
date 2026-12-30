@@ -111,6 +111,69 @@ describe('GrantsRepository.loadForResource', () => {
   })
 })
 
+describe('CloudMachinesRepository.purposeOf (POD-268)', () => {
+  const MACHINE = asMachineId('machine-cloud')
+  const purpose = (store: SessionStore) => () => store.cloudMachines.purposeOf(MACHINE)
+  const create = async (store: SessionStore) => {
+    await store.machines.enrollMachine({
+      id: MACHINE,
+      name: 'cloud',
+      hostname: '',
+      tokenHash: '',
+      credentialKind: 'pending',
+      ownerUserId: owner,
+      podiumManaged: true,
+      assignment: { server: false, agentExecution: true },
+      assignmentEvidence: { version: 1, source: 'cloud-create', requestId: MACHINE },
+    })
+    await store.cloudMachines.insert({
+      machineId: MACHINE,
+      madeForIssueId: null,
+      purpose: 'sandbox',
+      provider: null,
+      size: 'small',
+      createdByUserId: owner,
+      createdAt: '2026-10-15T00:00:00.000Z',
+    })
+  }
+
+  it('asks once per operation, across its write spans, that a machine is no cloud machine', async () => {
+    await withStore(async (store) => {
+      const ask = purpose(store)
+      await withOperation(async () => {
+        const counted = await countStatements(store, async () => {
+          expect(await ask()).toBeUndefined()
+          await store.transact(async () => expect(await ask()).toBeUndefined())
+          expect(await ask()).toBeUndefined()
+        })
+        expect([...counted.byQuery.values()].reduce((n, count) => n + count, 0)).toBe(1)
+      })
+      await withOperation(async () =>
+        expect((await countStatements(store, ask)).statements).toBe(1),
+      )
+    })
+  })
+
+  it('sees a cloud machine made in the same operation, and forgets one rolled back', async () => {
+    await withStore(async (store) => {
+      const ask = purpose(store)
+      await withOperation(async () => {
+        expect(await ask()).toBeUndefined()
+        await expect(
+          store.transact(async () => {
+            await create(store)
+            expect(await ask()).toBe('sandbox')
+            throw new Error('undo')
+          }),
+        ).rejects.toThrow('undo')
+        expect(await ask()).toBeUndefined()
+        await store.transact(async () => await create(store))
+        expect(await ask()).toBe('sandbox')
+      })
+    })
+  })
+})
+
 // POD-6189: inside a write span the loader used to read live on every check.
 // It now memoises there too; these pin the read-your-writes and lifetime rules.
 describe('GrantsRepository.loadForResource inside a write span', () => {

@@ -32,8 +32,9 @@ export async function returnWaitOf(
   store: Pick<SessionStore, 'cloudMachines'>,
   machineId: MachineId,
 ): Promise<string | undefined> {
+  if ((await store.cloudMachines.purposeOf(machineId)) !== 'sandbox') return undefined
   const row = await store.cloudMachines.get(machineId)
-  if (row?.purpose !== 'sandbox') return undefined
+  if (!row) return undefined
   const gone = row.powerDesired === 'deleted' || row.powerObserved === 'deleted'
   return gone || row.returnJson !== null ? returnWaitId(machineId) : undefined
 }

@@ -72,10 +72,9 @@ export async function sandboxSetupForRun(
   machine: MachineId,
   owner: UserId,
 ): Promise<{ sandboxSetupVersion?: number }> {
-  const cloud = await store.cloudMachines.get(machine)
+  if ((await store.cloudMachines.purposeOf(machine)) !== 'sandbox') return {}
   if (
-    cloud?.purpose !== 'sandbox' ||
-    cloud.createdByUserId !== owner ||
+    (await store.cloudMachines.get(machine))?.createdByUserId !== owner ||
     !(await setupEnabled(store, owner))
   )
     return {}

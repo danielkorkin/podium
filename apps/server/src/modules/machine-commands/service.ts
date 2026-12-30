@@ -419,7 +419,11 @@ export class MachineCommandService {
           heads.received,
           MACHINE_COMMAND_SEND_WINDOW,
         )
-        const cloud = rows.length > 0 ? await this.store.cloudMachines.get(machineId) : undefined
+        // Its state is read here, under the lease; most machines are no cloud machine at all.
+        const cloud =
+          rows.length > 0 && (await this.store.cloudMachines.purposeOf(machineId))
+            ? await this.store.cloudMachines.get(machineId)
+            : undefined
         // The stop before a delete goes behind what was sent before it, and nothing behind it.
         const last =
           cloud?.operationKind === 'preparing-end' && cloud.operationRef

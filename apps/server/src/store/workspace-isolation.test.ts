@@ -584,6 +584,7 @@ const peopleGroup: Group = {
     cloudMachines: {
       read: async ({ store, tag }) => ({
         one: await store.cloudMachines.get(people.machine(3)),
+        purpose: await store.cloudMachines.purposeOf(people.machine(3)),
         runtime: await store.cloudMachines.byRuntimeRef(`${tag}-${people.machine(3)}-runtime`),
         all: await store.cloudMachines.ofMachines([people.machine(3)]),
       }),
@@ -715,6 +716,7 @@ const peopleGroup: Group = {
     needsYou: {
       read: async ({ store }) => ({
         asking: await store.needsYou.asking(),
+        agent: await store.needsYou.agentOf(sessions.sid(1)),
         coordinators: await store.needsYou.coordinatorsOf([sessions.sid(1), sessions.sid(2)]),
         tasks: await store.needsYou.tasksOf([sessions.iss(1), sessions.iss(2)]),
         moved: await store.needsYou.latestStageChange(sessions.iss(1)),

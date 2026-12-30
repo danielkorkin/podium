@@ -720,7 +720,10 @@ const setInventoryOf = prepared((db, t) =>
 /** A live machine's stored inventory text (POD-8005). */
 const inventoryJsonOf = prepared((db, t) =>
   db
-    .select({ inventoryJson: t.machines.inventoryJson })
+    .select({
+      inventoryJson: t.machines.inventoryJson,
+      cloudPurpose: MACHINE_COLUMNS(t).cloudPurpose,
+    })
     .from(t.machines)
     .where(liveMachineById(t))
     .prepare(),
@@ -1391,8 +1394,15 @@ export class MachinesRepository {
    * live machine, `null` before its first report.
    */
   async inventoryJson(id: MachineId): Promise<string | null | undefined> {
-    const rows = await inventoryJsonOf(this.db).all({ id })
-    return rows[0] === undefined ? undefined : (rows[0].inventoryJson ?? null)
+    return (await this.savedInventory(id))?.json
+  }
+
+  /** {@link inventoryJson}, with whether the machine is a cloud machine, in the same read. */
+  async savedInventory(
+    id: MachineId,
+  ): Promise<{ readonly json: string | null; readonly cloud: boolean } | undefined> {
+    const row = (await inventoryJsonOf(this.db).all({ id }))[0]
+    return row && { json: row.inventoryJson ?? null, cloud: row.cloudPurpose !== null }
   }
 
   /**

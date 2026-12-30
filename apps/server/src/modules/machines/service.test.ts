@@ -108,7 +108,7 @@ async function applyInventory(
 ): Promise<boolean> {
   let changed = false
   await store.transact(async () => {
-    changed = await svc.applyInventoryReport(machineId, inventory)
+    changed = (await svc.applyInventoryReport(machineId, inventory)).changed
     if (descriptors) await svc.applyHarnessDescriptorsReport(machineId, descriptors)
   })
   if (changed) await svc.inventoryChangeCommitted(machineId)

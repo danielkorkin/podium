@@ -208,6 +208,7 @@ export const FAMILY_SHAPES: ReadonlyMap<string, readonly (string | number)[]> = 
   ['apps/server/src/store/events.ts:subscriptionsOfIds', SIZES],
   ['apps/server/src/store/checkouts.ts:checkoutsOfMachines', SIZES],
   ['apps/server/src/store/cloud-machines.ts:byMachines', SIZES],
+  ['apps/server/src/store/cloud-machines.ts:purposesOf', SIZES],
   // The counters of this process's connected machines (POD-7688).
   ['apps/server/src/store/machine-nudges.ts:ofMachines', SIZES],
   ['apps/server/src/store/machine-pairing-codes.ts:deleteKeys', [1, 2, 4, 8, 16, 32, 64, 128]],

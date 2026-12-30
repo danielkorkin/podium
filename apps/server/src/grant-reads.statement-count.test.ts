@@ -254,4 +254,5 @@ const ISSUE_UPDATE = 53
 // holds, when it was given any: one read of the session's queue. It cannot use the counts the
 // projection passes read: they do not say who holds a row, and they are read before the commit
 // while this runs after it, unawaited: 39 -> 40.
-const AGENT_STATE = 40
+// POD-251: the turn's end schedules the `notify.after-turn` job, one insert: 40 -> 41.
+const AGENT_STATE = 41

@@ -800,61 +800,68 @@ Field assignment order (65); an eager read of any of these above its own line fa
 
 Deck assembly orders visibility, topology, crew and rollups before its wire result.
 
-Verified constructor declarations: 51. Forward dependencies: 0. Deferred service closures: 0. Non-null late bindings: 0.
+Verified constructor declarations: 58. Forward dependencies: 0. Deferred service closures: 0. Non-null late bindings: 0.
 
 | Order | Declaration | Earlier dependencies read at wiring time | Source line |
 |---:|---|---|---:|
-| 1 | `issues` | — | 88 |
-| 2 | `rows` | — | 93 |
-| 3 | `formal` | — | 94 |
-| 4 | `deckRows` | — | 95 |
-| 5 | `walked` | — | 105 |
-| 6 | `readSubtrees` | `deckRows`, `formal`, `issues`, `rows`, `walked` | 106 |
-| 7 | `admitted` | — | 123 |
-| 8 | `children` | — | 124 |
-| 9 | `addTree` | `admitted`, `children`, `formal` | 125 |
-| 10 | `below` | `formal` | 133 |
-| 11 | `roots` | `below` | 135 |
-| 12 | `rootIds` | `roots` | 136 |
-| 13 | `facts` | — | 145 |
-| 14 | `resumeTwins` | — | 146 |
-| 15 | `learn` | `facts`, `resumeTwins` | 147 |
-| 16 | `factsOfIssues` | — | 158 |
-| 17 | `factsOfIds` | — | 159 |
-| 18 | `factsOfResumes` | — | 160 |
-| 19 | `projected` | — | 161 |
-| 20 | `requested` | — | 162 |
-| 21 | `senders` | `projected` | 164 |
-| 22 | `started` | — | 170 |
-| 23 | `departed` | — | 171 |
-| 24 | `startedAsked` | — | 172 |
-| 25 | `leftMission` | `departed` | 173 |
-| 26 | `grew` | — | 175 |
-| 27 | `inOrder` | `children` | 269 |
-| 28 | `proposalsOf` | `inOrder`, `roots`, `rows` | 272 |
-| 29 | `proposalIds` | `proposalsOf` | 278 |
-| 30 | `workChildren` | `children`, `proposalIds` | 279 |
-| 31 | `refs` | — | 281 |
-| 32 | `refOf` | `refs` | 282 |
-| 33 | `blockers` | — | 290 |
-| 34 | `deps` | `admitted`, `issues` | 293 |
-| 35 | `targets` | `admitted`, `deps` | 294 |
-| 36 | `pending` | `projected` | 314 |
-| 37 | `sessionRefs` | `facts`, `projected` | 318 |
-| 38 | `kept` | `senders` | 322 |
-| 39 | `seats` | — | 323 |
-| 40 | `seatWordsOf` | — | 324 |
-| 41 | `connected` | — | 325 |
-| 42 | `liveCoordinator` | `facts`, `rows` | 328 |
-| 43 | `roleAbove` | `liveCoordinator`, `rows` | 334 |
-| 44 | `tree` | `blockers`, `liveCoordinator`, `rows`, `seatWordsOf`, `seats`, `workChildren` | 391 |
-| 45 | `words` | — | 401 |
-| 46 | `wordOf` | `words` | 405 |
-| 47 | `names` | `admitted`, `rows` | 406 |
-| 48 | `wanted` | — | 412 |
-| 49 | `shows` | `rows`, `wanted`, `workChildren` | 413 |
-| 50 | `build` | `blockers`, `names`, `refs`, `rows`, `seats`, `shows`, `tree`, `wanted`, `wordOf`, `workChildren` | 415 |
-| 51 | `proposal` | `admitted`, `build`, `kept`, `rows`, `sessionRefs` | 436 |
+| 1 | `issues` | — | 89 |
+| 2 | `rows` | — | 94 |
+| 3 | `formal` | — | 95 |
+| 4 | `deckRows` | — | 96 |
+| 5 | `walked` | — | 106 |
+| 6 | `readSubtrees` | `deckRows`, `formal`, `issues`, `rows`, `walked` | 107 |
+| 7 | `admitted` | — | 124 |
+| 8 | `children` | — | 125 |
+| 9 | `addTree` | `admitted`, `children`, `formal` | 126 |
+| 10 | `below` | `formal` | 134 |
+| 11 | `roots` | `below` | 136 |
+| 12 | `rootIds` | `roots` | 137 |
+| 13 | `facts` | — | 146 |
+| 14 | `resumeTwins` | — | 147 |
+| 15 | `learn` | `facts`, `resumeTwins` | 148 |
+| 16 | `factsOfIssues` | — | 159 |
+| 17 | `factsOfIds` | — | 160 |
+| 18 | `factsOfResumes` | — | 161 |
+| 19 | `projected` | — | 162 |
+| 20 | `requested` | — | 163 |
+| 21 | `senders` | `projected` | 165 |
+| 22 | `started` | — | 171 |
+| 23 | `departed` | — | 172 |
+| 24 | `startedAsked` | — | 173 |
+| 25 | `leftMission` | `departed` | 174 |
+| 26 | `grew` | — | 176 |
+| 27 | `inOrder` | `children` | 270 |
+| 28 | `proposalsOf` | `inOrder`, `roots`, `rows` | 273 |
+| 29 | `proposalIds` | `proposalsOf` | 279 |
+| 30 | `workChildren` | `children`, `proposalIds` | 280 |
+| 31 | `refs` | — | 282 |
+| 32 | `refOf` | `refs` | 283 |
+| 33 | `blockers` | — | 291 |
+| 34 | `deps` | `admitted`, `issues` | 294 |
+| 35 | `targets` | `admitted`, `deps` | 295 |
+| 36 | `pending` | `projected` | 315 |
+| 37 | `sessionRefs` | `facts`, `projected` | 319 |
+| 38 | `kept` | `senders` | 323 |
+| 39 | `seats` | — | 324 |
+| 40 | `readerState` | `projected` | 326 |
+| 41 | `seatWordsOf` | — | 334 |
+| 42 | `connected` | — | 335 |
+| 43 | `liveCoordinator` | `facts`, `rows` | 338 |
+| 44 | `roleAbove` | `liveCoordinator`, `rows` | 344 |
+| 45 | `above` | — | 410 |
+| 46 | `rowOf` | `above`, `rows` | 411 |
+| 47 | `unread` | `rowOf` | 412 |
+| 48 | `staffed` | `seats` | 426 |
+| 49 | `movedOn` | — | 427 |
+| 50 | `leftReviews` | `admitted`, `rows`, `staffed` | 428 |
+| 51 | `tree` | `blockers`, `liveCoordinator`, `movedOn`, `rowOf`, `rows`, `seatWordsOf`, `seats`, `staffed`, `workChildren` | 441 |
+| 52 | `words` | — | 459 |
+| 53 | `wordOf` | `words` | 463 |
+| 54 | `names` | `admitted`, `rows` | 464 |
+| 55 | `wanted` | — | 470 |
+| 56 | `shows` | `rows`, `wanted`, `workChildren` | 471 |
+| 57 | `build` | `blockers`, `names`, `refs`, `rows`, `seats`, `shows`, `tree`, `wanted`, `wordOf`, `workChildren` | 473 |
+| 58 | `proposal` | `admitted`, `build`, `kept`, `rows`, `sessionRefs` | 494 |
 
 ## planSpawn — `apps/server/src/modules/messages/handlers/spawn-agent.ts`
 

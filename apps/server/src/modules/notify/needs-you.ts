@@ -105,15 +105,11 @@ export async function agentNeed(
   sessionId: SessionId,
   { now = Date.now(), state: given, name: called }: AgentNeedOptions = {},
 ): Promise<PersonNeed | undefined> {
-  const session = await store.sessions.getSession(sessionId)
+  const session = await store.needsYou.agentOf(sessionId)
   if (!session?.ownerUserId || session.deletedAt || session.archived) return undefined
-  const { ownerUserId } = session
+  const { ownerUserId, offer } = session
   const issueId = session.issueId ? asIssueId(session.issueId) : null
-  const [offers, tree] = await Promise.all([
-    store.sessions.offersOf([sessionId]),
-    tasksAbove(store, issueId ? [issueId] : []),
-  ])
-  const offer = offers[sessionId]
+  const tree = await tasksAbove(store, issueId ? [issueId] : [])
   const state = given ?? session.agentState ?? undefined
   const task = issueId ? tree.tasks.get(issueId) : undefined
   const seat = coordinatedSeat(
@@ -128,11 +124,8 @@ export async function agentNeed(
   const asked =
     state && session.status !== 'exited' ? attentionNotice(name || 'agent', undefined, state) : null
   const offerEvent = offer ? `offer:${offer.createdAt}` : undefined
-  const overlay = (await store.sessions.userStateOf(ownerUserId, [sessionId], now)).get(sessionId)
-  const snooze =
-    overlay && 'snoozedUntil' in overlay && isSnoozed(overlay, now)
-      ? { snoozedUntil: overlay.snoozedUntil ?? null }
-      : {}
+  const snoozed = session.snooze && { snoozedUntil: session.snooze.until }
+  const snooze = snoozed && isSnoozed(snoozed, now) ? snoozed : {}
   if (asked && state)
     return {
       source: sessionId,

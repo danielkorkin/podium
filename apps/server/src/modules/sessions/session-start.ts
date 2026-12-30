@@ -659,19 +659,17 @@ export class SessionStart {
     // A start that waits for its repository's clone queues it too: the run it plans is kept on
     // the row until the clone ends, and a person's text is never kept there (POD-8115).
     // So does one that joins a task whose first start still waits for the code (POD-9344).
-    const joinsWaitingTask =
-      issueId !== undefined &&
-      (await this.spawner.waitingIssueStart({ issueId }, machineId)) !== undefined
     const useArgv =
       taskPrompt !== undefined &&
       !initialAttachments &&
       input.clone === undefined &&
       input.transfer === undefined &&
-      !joinsWaitingTask &&
       harnessSupportsInitialPrompt(agentKind) &&
       jsonByteLength(taskPrompt) <= FIRST_START_PROMPT_MAX_BYTES &&
+      (issueId === undefined ||
+        (await this.spawner.waitingIssueStart({ issueId }, machineId)) === undefined) &&
       // A start in a cloud sandbox may wait for its login, with its run kept on the row (POD-9336).
-      !(await this.ports.store.cloudMachines.get(machineId))
+      !(await this.ports.store.cloudMachines.purposeOf(machineId))
     // THE BINDING PRINCIPAL, RESOLVED ONCE (POD-1516). It was previously built
     // inline at the `binding:` key below; hoisting it is what lets the durable
     // attribution pair and the daemon binding come from THE SAME identity rather

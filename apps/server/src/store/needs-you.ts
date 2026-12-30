@@ -3,8 +3,8 @@
  * THE ROWS THE ALERT RULE READS (POD-251): narrow reads over sessions, issues and events for
  * `modules/notify/needs-you.ts`. Nothing is kept.
  */
-import type { IssueId, SessionId } from '@podium/model'
-import { desc, eq, isNull, sql } from 'drizzle-orm'
+import type { IssueId, SessionId, UserId } from '@podium/model'
+import { and, desc, eq, isNull, sql } from 'drizzle-orm'
 import { dialectOf } from './executor/dialect-prepared'
 import type { WorkspaceDb, WorkspaceQueries } from './executor/sync-drizzle'
 import {
@@ -15,7 +15,10 @@ import {
   param,
   prepared,
   preparedFamily,
+  sameWorkspace,
 } from './executor/sync-drizzle'
+import { offerOfRow, parseAgentState } from './sessions'
+import type { OfferRecord, SessionRow } from './types'
 
 const IDS = 500
 
@@ -31,6 +34,47 @@ const askingSessions = prepared((db, t) =>
         eq(t.sessions.asksUser, dialectOf(db) === 'pg' ? sql`true` : sql`1`),
       ),
     )
+    .prepare(),
+)
+
+/** One session with its offer and its owner's snooze: three rows by key in one statement. */
+const agentFacts = prepared((db, t) =>
+  db
+    .select({
+      ownerUserId: t.sessions.ownerUserId,
+      issueId: t.sessions.issueId,
+      status: t.sessions.status,
+      archived: t.sessions.archived,
+      deletedAt: t.sessions.deletedAt,
+      name: t.sessions.name,
+      title: t.sessions.title,
+      cwd: t.sessions.cwd,
+      agentStateJson: t.sessions.agentStateJson,
+      offer: {
+        message: t.offers.message,
+        actions: t.offers.actions,
+        artifacts: t.offers.artifacts,
+        createdAt: t.offers.createdAt,
+        inputSeenAt: t.offers.inputSeenAt,
+      },
+      // Named apart: a row comes back by column name, and the offer has a `created_at` too.
+      snoozedAt: sql<string | null>`${t.snoozes.createdAt}`.as('snoozed_at'),
+      snoozedUntil: t.snoozes.snoozedUntil,
+    })
+    .from(t.sessions)
+    .leftJoin(
+      t.offers,
+      and(sameWorkspace(t.offers, t.sessions), eq(t.offers.sessionId, t.sessions.id)),
+    )
+    .leftJoin(
+      t.snoozes,
+      and(
+        sameWorkspace(t.snoozes, t.sessions),
+        eq(t.snoozes.userId, t.sessions.ownerUserId),
+        eq(t.snoozes.sessionId, t.sessions.id),
+      ),
+    )
+    .where(inWorkspace(t.sessions, eq(t.sessions.id, param(t.sessions.id, 'sessionId'))))
     .prepare(),
 )
 
@@ -83,6 +127,19 @@ export interface AlertTaskRow {
   readonly coordinatorSessionId: SessionId | null
 }
 
+/** What the rule asks of one agent, a deleted one included. */
+export interface AlertAgentRow
+  extends Pick<
+    SessionRow,
+    'issueId' | 'status' | 'archived' | 'name' | 'title' | 'cwd' | 'agentState'
+  > {
+  readonly ownerUserId: UserId
+  readonly deletedAt: string | null
+  readonly offer: OfferRecord | undefined
+  /** The owner's snooze, a past one included; `until` null: until its next message. */
+  readonly snooze: { readonly until: string | null } | undefined
+}
+
 export interface StageChange {
   readonly id: number
   readonly to: string | undefined
@@ -100,6 +157,19 @@ export class NeedsYouReads {
 
   async asking(): Promise<{ id: SessionId; issueId: IssueId | null }[]> {
     return await askingSessions(this.db).all({})
+  }
+
+  async agentOf(sessionId: SessionId): Promise<AlertAgentRow | undefined> {
+    const row = await agentFacts(this.db).get({ sessionId })
+    if (!row) return undefined
+    const { agentStateJson, offer, snoozedAt, snoozedUntil, ...session } = row
+    return {
+      ...session,
+      status: session.status as SessionRow['status'],
+      agentState: parseAgentState(agentStateJson),
+      offer: offer ? offerOfRow(offer) : undefined,
+      snooze: snoozedAt === null ? undefined : { until: snoozedUntil },
+    }
   }
 
   /** Whether each of these sessions could still coordinate; a deleted one is left out. */

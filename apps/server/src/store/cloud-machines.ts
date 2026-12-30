@@ -48,6 +48,8 @@ import {
 import { captureWrite } from '../sync/capture-pg'
 import { type ChangeLogCommit, throughChangeLog } from './change-log-commit'
 import type { CloudMachineRow } from './cloud-machine-row'
+import { applyAfterCommit, spanOpen } from './executor/executor'
+import { operationLoader } from './executor/operation-loader'
 import type { StoreTables, WorkspaceDb, WorkspaceQueries } from './executor/sync-drizzle'
 import {
   inListOf,
@@ -366,6 +368,14 @@ const byMachines = preparedFamily((db, t, size: number) =>
     .prepare(),
 )
 
+const purposesOf = preparedFamily((db, t, size: number) =>
+  db
+    .select({ machineId: t.cloudMachines.machineId, purpose: t.cloudMachines.purpose })
+    .from(t.cloudMachines)
+    .where(inWorkspace(t.cloudMachines, inListOf(t.cloudMachines.machineId, size)))
+    .prepare(),
+)
+
 // Deleted cloud rows remain after custody is revoked. The last observation
 // marks when the sandbox went away, including one created long before then.
 const recentSandbox = prepared((db, t) =>
@@ -598,6 +608,24 @@ export class CloudMachinesRepository {
     return (await byMachine(this.db).get({ machineId })) as CloudMachineRow | undefined
   }
 
+  /**
+   * What this cloud machine is for; `undefined`: it is no cloud machine. Read once per operation
+   * (POD-268): the row is written with the machine's own, its purpose never changes and it is never
+   * deleted, so only {@link insert} can change an answer. Ask {@link get} for its state.
+   */
+  async purposeOf(machineId: MachineId): Promise<CloudMachinePurpose | undefined> {
+    return await this.purposes.load(machineId)
+  }
+
+  private readonly purposes = operationLoader<MachineId, CloudMachinePurpose>(
+    async (ids) => {
+      const size = inListSize(ids.length)
+      const rows = await purposesOf(this.db, size).all(inListValues(ids, size))
+      return new Map(rows.map((row) => [row.machineId, row.purpose]))
+    },
+    { perOperation: true },
+  )
+
   async places() {
     return await places(this.db).all()
   }
@@ -668,7 +696,11 @@ export class CloudMachinesRepository {
 
   /** A new cloud machine: awake wanted, provisioning, generation 1 (design 4.2). */
   async insert(row: NewCloudMachine): Promise<void> {
-    await this.write(async () => await insertRow(this.db).run({ ...row }))
+    await this.write(async () => {
+      await insertRow(this.db).run({ ...row })
+      this.purposes.invalidate()
+      if (spanOpen()) applyAfterCommit(() => this.purposes.invalidate(), 'cloud-machines:purposes')
+    })
   }
 
   /**

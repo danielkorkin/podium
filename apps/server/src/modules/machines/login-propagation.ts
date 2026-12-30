@@ -139,7 +139,7 @@ export class LoginPropagationService {
     }
     // A CLOUD SANDBOX NEVER GETS A WHOLE LOGIN (POD-9336): its sessions bring what they need, as a
     // copy without the refresh token (`sandbox-login.ts`). A retry looks at that copy again.
-    if (await store.cloudMachines.get(targetId)) {
+    if (await store.cloudMachines.purposeOf(targetId)) {
       const held = input.refresh ? await heldLogin(store, targetId, input.agentKind) : undefined
       if (held) await wantSandboxLogin(store, held)
       return { status: 'skipped', reason: 'a sandbox gets a login when a session needs it' }

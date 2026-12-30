@@ -68,7 +68,12 @@ export interface MachineReportPorts extends SavedReadingPorts {
    * Absent: no sign-in is served here.
    */
   readonly signIns?: {
-    inventoryReported(machineId: MachineId, inventory: Inventory, now: number): Promise<void>
+    inventoryReported(
+      machineId: MachineId,
+      inventory: Inventory,
+      now: number,
+      cloud: boolean,
+    ): Promise<void>
   }
 }
 
@@ -286,9 +291,9 @@ export const machineInventoryReport = define({
   subject: 'machine',
   key: () => 'machine',
   apply: async (body, ctx) => {
-    const changed = await ctx.ports.machines.applyInventoryReport(ctx.machineId, body)
+    const { changed, cloud } = await ctx.ports.machines.applyInventoryReport(ctx.machineId, body)
     // Every report, also an unchanged one: the one an exit 0 asked for repeats the last.
-    await ctx.ports.signIns?.inventoryReported(ctx.machineId, body, ctx.now)
+    await ctx.ports.signIns?.inventoryReported(ctx.machineId, body, ctx.now, cloud)
     return changed
   },
   afterCommit: async (changed, _body, ctx) => {

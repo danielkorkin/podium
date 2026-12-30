@@ -1814,14 +1814,18 @@ export class MachinesService extends MachineReads {
    * machine's inventory, and when it differs from the saved one, raise the install notices the
    * difference calls for in the same transaction, so each is raised exactly once and a crash
    * after the commit loses none. Returns whether the saved inventory changed; then
-   * {@link inventoryChangeCommitted} runs after the commit.
+   * {@link inventoryChangeCommitted} runs after the commit. `cloud`: it is a cloud machine.
    */
-  async applyInventoryReport(machineId: MachineId, inventory: Inventory): Promise<boolean> {
-    const stored = await this.deps.store.machines.inventoryJson(machineId)
+  async applyInventoryReport(
+    machineId: MachineId,
+    inventory: Inventory,
+  ): Promise<{ readonly changed: boolean; readonly cloud: boolean }> {
+    const saved = await this.deps.store.machines.savedInventory(machineId)
     // A revoked or unknown machine: nothing to save.
-    if (stored === undefined) return false
+    if (saved === undefined) return { changed: false, cloud: false }
+    const { json: stored, cloud } = saved
     const next = JSON.stringify(inventory)
-    if (stored !== null && sameJsonText(stored, next)) return false
+    if (stored !== null && sameJsonText(stored, next)) return { changed: false, cloud }
     await this.deps.store.machines.setMachineInventory(machineId, next)
     const notices = this.deps.installNotices
     if (notices) {
@@ -1829,7 +1833,7 @@ export class MachinesService extends MachineReads {
       if (reportsManagedInstalls(inventory) || reportsManagedInstalls(previous))
         await raiseInstallNotices(notices, machineId, previous, inventory)
     }
-    return true
+    return { changed: true, cloud }
   }
 
   /** After a changed inventory committed: the sign-in flows and the bus hear of it. */

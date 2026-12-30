@@ -4026,7 +4026,7 @@ export class SessionRegistry {
         machines,
         savedReadings,
         signIns: {
-          inventoryReported: async (machineId, inventory, now) => {
+          inventoryReported: async (machineId, inventory, now, cloud) => {
             await signInInventoryReported(
               commandEndedContext(this.store),
               machineId,
@@ -4035,7 +4035,7 @@ export class SessionRegistry {
             )
             await nativeLoginInventoryReported(this.store, machineId, inventory, now)
             // A start in a cloud sandbox that waited for this sign-in goes on (POD-9336).
-            await sandboxSignInReported(this.store, machineId, inventory)
+            if (cloud) await sandboxSignInReported(this.store, machineId, inventory)
           },
         },
       },

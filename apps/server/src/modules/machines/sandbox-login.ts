@@ -132,7 +132,7 @@ export async function sandboxLoginState(
   now: number = Date.now(),
 ): Promise<SandboxLoginState> {
   const { harness, machineId } = ask
-  if (harness === 'shell' || !(await store.cloudMachines.get(machineId))) return READY
+  if (harness === 'shell' || !(await store.cloudMachines.purposeOf(machineId))) return READY
   const credential = ask.credentialId ? await store.credentials.get(ask.credentialId) : undefined
   if (credential && CREDENTIAL_TYPES[credential.type as CredentialTypeId]?.store === 'vault') {
     return READY
@@ -220,7 +220,7 @@ export async function sandboxSubscription(
   store: Pick<SessionStore, 'cloudMachines' | 'credentials' | 'machines'>,
   ask: Omit<SandboxLoginAsk, 'credentialId'> & { readonly driverId?: string },
 ): Promise<CredentialId | null> {
-  if (!(await store.cloudMachines.get(ask.machineId))) return null
+  if (!(await store.cloudMachines.purposeOf(ask.machineId))) return null
   const login = (await store.machines.getMachine(ask.machineId))?.inventory?.agents.find(
     (agent) => agent.kind === ask.harness,
   )?.login
