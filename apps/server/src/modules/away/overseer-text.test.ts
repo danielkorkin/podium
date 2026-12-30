@@ -9,6 +9,7 @@ import {
   overseerPrompt,
   promptsBody,
   wordsBody,
+  wordsThatFit,
 } from './overseer-text'
 
 const words = { policy: AwayPolicy.parse({}), thisTime: '', standing: '', until: '' }
@@ -35,7 +36,7 @@ describe('an overseer’s first message', () => {
         stop: 'x',
         why: 'it is idle',
       })),
-      unheard: [long],
+      unread: wordsThatFit([entry(long), entry('“'.repeat(500)), entry('“'.repeat(500))]),
       handover: long,
       log: Array.from({ length: 60 }, (_, n) => entry(`entry ${n} ${long}`)),
       start: 3,

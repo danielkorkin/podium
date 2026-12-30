@@ -86,6 +86,7 @@ export {
 export {
   createTerminalRuntime,
   EVENT_LOG_LIMIT,
+  erroredTerminalTakesRow,
   stateEventForObservation,
   type TerminalHarnessProfile,
   TerminalRecoveryRefusal,

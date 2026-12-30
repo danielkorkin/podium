@@ -554,7 +554,7 @@ const LogRow = observer(function LogRow({
           <Words text={entry.body} sessionId={sessionId} actions={actions} />
         )}
         {entry.kind === 'asked' && entry.waits && (
-          <p className="overseer-faint">Waits for the Overseer to start.</p>
+          <p className="overseer-faint">No Overseer has read it yet.</p>
         )}
         {entry.answer && <p className="overseer-faint">You answered: {entry.answer}</p>}
         {entry.why && (

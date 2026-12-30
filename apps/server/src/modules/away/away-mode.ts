@@ -40,7 +40,7 @@
  * what the overseer was told, and what keeps it from working.
  */
 import { createHash } from 'node:crypto'
-import { AWAY_SENDER } from '@podium/commands'
+import { AUTO_CONTINUE_SENDER, AWAY_SENDER } from '@podium/commands'
 import { createLogger } from '@podium/logger'
 import {
   type AwayPolicy,
@@ -51,8 +51,10 @@ import {
   usageLimitStop,
 } from '@podium/model'
 import type { InteractionAnswer } from '@podium/protocol'
+import { isMachineCommandEnded, type MachineCommandState } from '@podium/protocol/daemon'
 import type { LedgerWriter } from '@podium/sync'
 import type { ApiServices } from '../../api-services'
+import { isRetryableErrored } from '../../auto-continue'
 import { derivedMessageId, derivedSessionId } from '../../message-ids'
 import type { SessionRow, SessionStore } from '../../store'
 import type { InteractionRow } from '../../store/interactions'
@@ -63,7 +65,7 @@ import { closeInteractionsOfSession } from '../interactions/session-ended'
 import type { JobRunContext } from '../jobs/kinds'
 import { scheduleJob } from '../jobs/schedule'
 import { endMonitorsOf } from '../monitors/delivery'
-import { returnKeptWords, sendKeptWords, takeNote } from '../overseer/person'
+import { keepUnread, returnKeptWords, sendAgain, sendKeptWords, takeNote } from '../overseer/person'
 import { noOverseerWorks, overseerWorks } from '../overseer/push'
 import { createInterruptCommand } from '../sessions/interrupt-command'
 import { spawnThroughLaunchRecord } from '../sessions/launch-submit'
@@ -79,6 +81,7 @@ import {
   TIME_IS_UP_BODY,
   type Waiting,
   wordsBody,
+  wordsThatFit,
 } from './overseer-text'
 import { awayPolicyFrom } from './policy'
 import {
@@ -314,8 +317,8 @@ interface Place {
 interface Supervised {
   readonly now: OverseerNow
   readonly trouble?: Trouble
-  /** To interrupt, and to tell to go on. */
-  readonly rescue?: SessionRow
+  /** To interrupt, or, once no turn runs, to tell to go on. */
+  readonly rescue?: { readonly row: SessionRow; readonly step: 'interrupt' | 'tell' }
   /** To stop: it did not go on. */
   readonly stop?: SessionRow
 }
@@ -374,7 +377,8 @@ export function announce(
   const log = !logged.includes(kind)
   const push =
     !pushed.includes(kind) &&
-    (kind !== 'stuck' || (before?.kind === 'stuck' && pushed.length === 0))
+    // One that hangs is told to go on first: only when that did not help is it worth a push.
+    (kind !== 'stuck' || (before?.toldAt !== undefined && pushed.length === 0))
   return {
     told: {
       logged: log ? [...logged, kind] : logged,
@@ -561,10 +565,16 @@ export class AwayLook {
         now,
       )
       let heard = watch?.words
-      const unheard = run ? await this.carryOut(run, supervised, announced, now) : []
+      let given = watch?.given
+      const left = run && (await this.carryOut(run, supervised, announced, now))
+      const kept = run && (supervised.stop || overseer.place) && (await this.over(run, given, now))
       if (run && overseer.place) {
-        const started = await this.startOverseer(run, overseer.place, told.due, words, unheard, now)
-        if (started) heard = { sessionId: started, digest: digestOf(words) }
+        const unread = wordsThatFit(kept || [])
+        const started = await this.startOverseer(run, overseer.place, told.due, words, unread, now)
+        if (started) {
+          heard = { sessionId: started, digest: digestOf(words) }
+          given = { sessionId: started, entries: unread.given.map((entry) => entry.id) }
+        }
       } else if (overseer.sessionId) {
         const digest = digestOf(words)
         if (run && (heard?.sessionId !== overseer.sessionId || heard.digest !== digest)) {
@@ -581,7 +591,7 @@ export class AwayLook {
           )
       }
       if (run && overseer.sessionId)
-        await sendKeptWords(this.ports, this.services.away.writer, run, new Date(now).toISOString())
+        await sendKeptWords(this.ports, this.services.away.writer, run, given, now)
       return {
         ...(former ? { overseer: this.state.overseer } : {}),
         reports: told.reports,
@@ -591,7 +601,8 @@ export class AwayLook {
               run: {
                 runId: run.id,
                 ...(heard ? { words: heard } : {}),
-                ...(supervised.trouble ? { trouble: supervised.trouble } : {}),
+                ...(left ? { trouble: left } : {}),
+                ...(given ? { given } : {}),
                 ...(announced.told ? { told: announced.told } : {}),
               },
             }
@@ -822,18 +833,32 @@ export class AwayLook {
         trouble: { ...found, sessionId, at: before?.kind === 'plan' ? before.at : now },
       }
     if (row === undefined || row.status === 'exited') return await this.another(run, running, now)
-    if (found === undefined) return { now: { sessionId } }
-    if (before?.kind !== 'stuck')
-      return {
-        now: { paused: true },
-        trouble: { ...found, sessionId, at: now },
-        rescue: row,
-      }
-    if (now - before.at < RESCUE_TAKES_MS) return { now: { paused: true }, trouble: before }
+    const paused = { paused: true } as const
+    if (before?.kind === 'stuck' && before.toldAt === undefined) {
+      // Interrupted. However it looks now, it has to hear why its turn ended.
+      const command = before.interrupt && (await this.store.machineCommands.get(before.interrupt))
+      if (!command || isMachineCommandEnded(command.state as MachineCommandState))
+        return {
+          now: paused,
+          trouble: { ...before, toldAt: now },
+          rescue: { row, step: 'tell' },
+        }
+      if (now - before.at < RESCUE_TAKES_MS) return { now: paused, trouble: before }
+    } else if (found === undefined) return { now: { sessionId } }
+    else if (before?.kind !== 'stuck') {
+      const trouble: Trouble = { ...found, sessionId, at: now }
+      // A turn that failed is over: an interrupt could only meet the next one.
+      return row.status === 'live' &&
+        !row.handoffTargetMachineId &&
+        row.agentState?.phase !== 'errored'
+        ? { now: paused, trouble, rescue: { row, step: 'interrupt' } }
+        : { now: paused, trouble: { ...trouble, toldAt: now }, rescue: { row, step: 'tell' } }
+    } else if (now - (before.toldAt ?? before.at) < RESCUE_TAKES_MS)
+      return { now: paused, trouble: before }
     const next = await this.another(run, running, now)
     // With no machine to start one on, the stuck one stays: it may yet go on.
     return next.offline
-      ? { now: { paused: true }, trouble: before }
+      ? { now: paused, trouble: before }
       : { now: next.now, stop: row, ...(next.trouble ? { trouble: next.trouble } : {}) }
   }
 
@@ -861,14 +886,14 @@ export class AwayLook {
         }
   }
 
-  /** What the look decided about an overseer that cannot work, in its last write. The answer: what
-   *  the person wrote to one that is stopped now and never read it. */
+  /** What the look decided about an overseer that cannot work, in its last write. The answer: the
+   *  trouble as it is after that. */
   private async carryOut(
     run: OverseerRunRow,
     { rescue, stop, trouble }: Supervised,
     { log: logged, push, works }: Announced,
     now: number,
-  ): Promise<readonly string[]> {
+  ): Promise<Trouble | undefined> {
     if (logged)
       await this.store.overseer.append(
         run,
@@ -881,38 +906,71 @@ export class AwayLook {
         why: `${push.why.charAt(0).toUpperCase()}${push.why.slice(1)}. ${THEN[push.kind]}`,
       })
     if (works) await overseerWorks(this.store, this.userId)
-    let unheard: string[] = []
     if (stop) {
-      // What waits for it ends here: a message left open would wake it again.
-      unheard = (await this.store.messages.listOpenBoundTo([stop.id]))
-        .filter((message) => message.fromKind === 'operator')
-        .map((message) => message.body)
-      await this.services.away.writer.commit({
-        write: async (scope) =>
-          await this.services.messages.failMessagesToRemovedSessions(scope, [stop.id]),
-      })
-      await this.store.sync.deleteQueuedMessagesForSession(stop.id)
       await this.dismiss(stop.id)
       await this.wish(stop.id, 'stopped')
     }
-    if (rescue && trouble) {
-      const turn = rescue.agentState?.turnStartedAt
-      // A turn that failed is over: an interrupt could only meet the next one.
-      if (
-        rescue.status === 'live' &&
-        !rescue.handoffTargetMachineId &&
-        rescue.agentState?.phase !== 'errored'
-      )
-        await createInterruptCommand(this.store, {
-          sessionId: rescue.id,
-          machineId: rescue.machineId,
-          onBehalfOf: this.userId,
-          now,
-          ...(turn ? { turn } : {}),
-        })
-      await this.tellOverseer(rescue.id, `stuck\u0000${now}`, stuckBody(trouble.why))
+    if (!rescue || !trouble) return trouble
+    const { row, step } = rescue
+    if (step === 'interrupt') {
+      const turn = row.agentState?.turnStartedAt
+      const waiting = await this.store.messages.listOpenBoundTo([row.id])
+      const command = await createInterruptCommand(this.store, {
+        sessionId: row.id,
+        machineId: row.machineId,
+        onBehalfOf: this.userId,
+        now,
+        ...(turn ? { turn } : {}),
+      })
+      return { ...trouble, interrupt: command.id, waited: waiting.map((message) => message.id) }
     }
-    return unheard
+    // The turn it hung in is over, and with it the dialog that turn had open: left asking, it would
+    // count as stuck however well it works. After an interrupt that failed, the dialog may be there.
+    const ended =
+      trouble.interrupt && (await this.store.machineCommands.get(trouble.interrupt))?.state
+    if (ended === 'succeeded') await closeInteractionsOfSession(this.store, row.id)
+    // The person's switch for it is on: `continue` is typed already, again and again.
+    if (
+      isRetryableErrored(row.agentState ?? undefined) &&
+      (await this.store.settings.getSettingsFor(this.userId)).autoContinue.enabled
+    )
+      return trouble
+    const lost = (await this.store.messages.getMessages(trouble.waited ?? [])).filter(
+      (message) => message.deliveryStatus === 'cancelled',
+    )
+    await this.tellOverseer(
+      row.id,
+      `stuck\u0000${now}`,
+      stuckBody(
+        trouble.why,
+        lost.filter((message) => message.fromKind !== 'operator').map((message) => message.body),
+      ),
+      // It answers the error, as auto-continue does: no other message is typed into a session
+      // whose turn failed.
+      AUTO_CONTINUE_SENDER,
+    )
+    for (const message of lost)
+      if (message.fromKind === 'operator')
+        await sendAgain(this.ports, this.services.away.writer, this.userId, message)
+    return trouble
+  }
+
+  /** The session of a run is over. What the person wrote and it never read is the answer; what else
+   *  waits for it ends here: a message left open would wake it again. */
+  private async over(
+    run: OverseerRunRow,
+    given: RunWatch['given'],
+    now: number,
+  ): Promise<OverseerEntryRow[]> {
+    const kept = await keepUnread(this.store, run, given, new Date(now).toISOString())
+    const { sessionId } = run
+    if (sessionId === null) return kept
+    await this.services.away.writer.commit({
+      write: async (scope) =>
+        await this.services.messages.failMessagesToRemovedSessions(scope, [sessionId]),
+    })
+    await this.store.sync.deleteQueuedMessagesForSession(sessionId)
+    return kept
   }
 
   /** An overseer that is done watches nothing and asks nobody anything any more. */
@@ -963,7 +1021,7 @@ export class AwayLook {
     place: Place,
     waiting: readonly Stopped[],
     words: OverseerWords,
-    unheard: readonly string[],
+    unread: ReturnType<typeof wordsThatFit>,
     now: number,
   ): Promise<SessionId | undefined> {
     const start = run.starts + 1
@@ -988,7 +1046,7 @@ export class AwayLook {
       initialPrompt: overseerPrompt({
         waiting,
         words,
-        unheard,
+        unread,
         handover: (await this.store.overseer.lastHandover(this.userId))?.handover ?? undefined,
         log: start > 1 ? await this.store.overseer.entries(run, LOG_FOR_RESTART) : [],
         start,
@@ -997,10 +1055,15 @@ export class AwayLook {
     return sessionId
   }
 
-  private async tellOverseer(sessionId: SessionId, about: string, body: string): Promise<void> {
+  private async tellOverseer(
+    sessionId: SessionId,
+    about: string,
+    body: string,
+    sender = AWAY_SENDER,
+  ): Promise<void> {
     await this.services.messages.sendInTransaction(
       this.services.away.writer,
-      { kind: 'system', name: AWAY_SENDER },
+      { kind: 'system', name: sender },
       {
         messageId: derivedMessageId(`away-overseer\u0000${sessionId}\u0000${about}`),
         to: { kind: 'session', id: sessionId },
@@ -1122,7 +1185,9 @@ export class AwayLook {
 
   /** Close a run, with a handover from its log when it has none, and park its session. */
   private async closeRun(run: OverseerRunRow, now: number): Promise<void> {
-    await returnKeptWords(this.store, run, new Date(now).toISOString())
+    const watch = this.state.run?.runId === run.id ? this.state.run : undefined
+    const kept = await this.over(run, watch?.given, now)
+    await returnKeptWords(this.store, run, kept, new Date(now).toISOString())
     if (run.handover === null)
       await this.store.overseer.writeHandover(
         run.id,

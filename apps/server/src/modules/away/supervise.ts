@@ -8,8 +8,8 @@
  *   one that nothing waits for;
  * - its PLAN is used up: it waits for the reset, and is stuck only when it does not go on then.
  *
- * The look interrupts a stuck one once and tells it to go on; still stuck {@link RESCUE_TAKES_MS}
- * later, it is replaced.
+ * The look interrupts a stuck one once and, when that turn is over, tells it to go on; still stuck
+ * {@link RESCUE_TAKES_MS} later, it is replaced. A turn that failed is over: that one is told at once.
  */
 import { agentActivityAt, isAgentComputing, type SessionId, usageLimitStop } from '@podium/model'
 import type { ApiServices } from '../../api-services'
@@ -19,7 +19,7 @@ import type { Trouble } from './watch-state'
 
 /** Messages wait and nothing happens for this long: it hangs. */
 export const SILENT_AFTER_MS = 10 * 60_000
-/** What an interrupted overseer gets to go on. */
+/** What an overseer that was told to go on gets for it, and an interrupt to end the turn. */
 export const RESCUE_TAKES_MS = 2 * 60_000
 /** After the reset a session may continue by itself (`sessions/after-limit.ts`): that comes first. */
 export const PLAN_GOES_ON_MS = RESET_MARGIN_MS + 60_000
@@ -58,11 +58,13 @@ export async function diagnose(examined: Examined): Promise<Diagnosis | undefine
   const oldest = Math.min(...waiting)
   const activity = await activityOf(store, row)
   const silent = { kind: 'stuck', why: 'messages wait for it and it does nothing' } as const
-  // Interrupted before: what waited then has reached it, or it works again.
-  if (before?.kind === 'stuck')
-    return oldest <= before.at && !(isAgentComputing(computing(row)) && activity > before.at)
+  // Told to go on: what waited then has reached it, or it works again.
+  if (before?.kind === 'stuck') {
+    const since = before.toldAt ?? before.at
+    return oldest <= since && !(isAgentComputing(computing(row)) && activity > since)
       ? silent
       : undefined
+  }
   return now - Math.max(oldest, activity) >= SILENT_AFTER_MS ? silent : undefined
 }
 

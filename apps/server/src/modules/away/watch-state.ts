@@ -17,7 +17,8 @@ const Report = z.object({
 })
 
 /**
- * Why no overseer is able to work. `stuck`: Podium interrupted it at `at` and gives it a moment.
+ * Why no overseer is able to work. `stuck`: Podium found it hanging at `at`, interrupted it when a
+ * turn ran, and told it to go on at `toldAt`, from when it has a moment.
  * `plan`: it waits for its plan's reset. `gone`: there will be no other in this run.
  */
 const Trouble = z.object({
@@ -30,6 +31,12 @@ const Trouble = z.object({
   /** Of a used-up plan: the stop, and when the plan resets, once that is known. */
   stop: z.string().max(256).optional(),
   until: z.number().int().optional(),
+  /** The command that ends the turn it hangs in. Only when that is over is it told to go on: the
+   *  mark an interrupt leaves takes back a message that was there before it. */
+  interrupt: z.string().optional(),
+  /** What waited for it then: the same mark may take one of these. */
+  waited: z.array(z.string()).optional(),
+  toldAt: z.number().int().optional(),
 })
 export type Trouble = z.infer<typeof Trouble>
 export type TroubleKind = Trouble['kind']
@@ -40,6 +47,8 @@ const RunWatch = z.object({
   /** What this session was last told of the person's choices, as a digest. */
   words: z.object({ sessionId: SessionIdField, digest: z.string() }).optional(),
   trouble: Trouble.optional(),
+  /** What the person wrote that this session's first message holds. */
+  given: z.object({ sessionId: SessionIdField, entries: z.array(z.string()) }).optional(),
   /** What the log and the person were told of, so that neither is told again. Forgotten once an
    *  overseer has worked for a while. */
   told: z

@@ -3,6 +3,12 @@
  * `away.watch` job run by hand, time moved by hand, the overseer's state reported as its machine
  * reports it.
  */
+import { AUTO_CONTINUE_SENDER, AWAY_SENDER } from '@podium/commands'
+import {
+  type AgentSessionHandle,
+  erroredTerminalTakesRow,
+  withDeliveryQueue,
+} from '@podium/harness/driver/host'
 import { type AgentRuntimeState, SESSION_INTERRUPT_KIND, type SessionId } from '@podium/model'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LOOK_EVERY_MS, OVERSEER_STARTS } from './modules/away/away-mode'
@@ -12,6 +18,13 @@ import { awayStatus } from './modules/overseer/reads'
 import { sessionStopPartition } from './modules/sessions/interrupt-request'
 import { awayFixture, disposeAwayFixtures, permission, state } from './test-support/away-fixture'
 import { reportToServer } from './test-support/machine-reports'
+import {
+  deliverBody,
+  deliveredText,
+  endDeliver,
+  endRetract,
+  retractBody,
+} from './test-support/session-deliver'
 
 afterEach(async () => {
   vi.useRealTimers()
@@ -75,6 +88,31 @@ async function supervised() {
       (await f.store.notices.listOpen(f.me, { limit: 50 })).filter(
         (one) => one.title === 'No Overseer works now',
       ),
+    /** The messages that tell it to go on. */
+    rescues: async (id: SessionId = overseer) =>
+      (await f.store.messages.listMessagesFor({ kind: 'session', id })).filter(
+        (one) => one.fromName === AUTO_CONTINUE_SENDER,
+      ),
+    /** Its machine reports that the interrupt is over. */
+    interrupted: async (id: SessionId = overseer) => {
+      for (const command of await f.store.machineCommands.openAllOfKindInPartition(
+        sessionStopPartition(id),
+        SESSION_INTERRUPT_KIND,
+      )) {
+        const { id } = command
+        const epoch = await vi.waitFor(async () => {
+          const row = await f.store.machineCommands.get(id)
+          if (row?.epoch == null) throw new Error('the machine does not have the interrupt yet')
+          return row.epoch
+        })
+        await reportToServer(f.reg, f.machineId, 'machineCommandResult', {
+          epoch,
+          id,
+          state: 'succeeded',
+          result: { ended: 'stopped' },
+        } as never)
+      }
+    },
     interrupts: async (id: SessionId = overseer) =>
       await f.store.machineCommands.openAllOfKindInPartition(
         sessionStopPartition(id),
@@ -120,7 +158,9 @@ describe('a prompt of the overseer’s own', () => {
     expect(await f.holds()).toBe(true)
     await f.at(1_000)
     expect(await f.interrupts()).toHaveLength(1)
-    expect((await f.mail(f.overseer)).at(-1)?.body).toContain('You could not go on')
+    // It is told to go on only when that turn is over.
+    expect(await f.rescues()).toEqual([])
+    await f.interrupted()
     expect(await f.store.overseer.openItems((await f.run())!)).toEqual([])
     expect(await f.answers(f.overseer)).toEqual([])
     // Nobody looks after the agents: their pushes come again at once.
@@ -131,15 +171,18 @@ describe('a prompt of the overseer’s own', () => {
     expect(await f.notices()).toEqual([])
 
     // It did not help: the person hears, once.
-    for (const look of [1, 2, 3]) await f.at(1_000 + look * LOOK_EVERY_MS)
+    await f.at(1_000 + LOOK_EVERY_MS)
+    expect((await f.rescues()).map((one) => one.body)).toEqual([
+      expect.stringContaining('You could not go on'),
+    ])
+    expect(await f.notices()).toEqual([])
+    for (const look of [2, 3]) await f.at(1_000 + look * LOOK_EVERY_MS)
     expect(await f.notices()).toHaveLength(1)
     const [notice] = await f.notices()
     expect(await f.run()).toMatchObject({ starts: 1, sessionId: f.overseer })
-    expect(
-      (await f.mail(f.overseer)).filter((m) => m.body.includes('could not go on')),
-    ).toHaveLength(1)
+    expect(await f.rescues()).toHaveLength(1)
 
-    await f.at(1_000 + RESCUE_TAKES_MS)
+    await f.at(1_000 + LOOK_EVERY_MS + RESCUE_TAKES_MS)
     const run = (await f.run())!
     expect(run.starts).toBe(2)
     expect(run.sessionId).not.toBe(f.overseer)
@@ -153,7 +196,7 @@ describe('a prompt of the overseer’s own', () => {
 
     // The new one works: the notice goes.
     await f.is('working', 0, {}, await f.current())
-    await f.at(RESCUE_TAKES_MS + 2 * LOOK_EVERY_MS)
+    await f.at(RESCUE_TAKES_MS + 3 * LOOK_EVERY_MS)
     expect(await f.notices()).toEqual([])
     expect(await f.holds()).toBe(true)
     expect(await f.store.overseer.openItems(run)).toEqual([])
@@ -165,7 +208,7 @@ describe('an overseer whose turn failed', () => {
     const f = await supervised()
     await f.is('errored')
     await f.at(1_000)
-    expect((await f.mail(f.overseer)).at(-1)?.body).toContain('its last turn failed')
+    expect((await f.rescues()).at(-1)?.body).toContain('its last turn failed')
     // An interrupt could only meet the turn that this message starts.
     expect(await f.interrupts()).toEqual([])
     await f.is('working', 5_000)
@@ -280,7 +323,7 @@ describe('an overseer whose plan is used up', () => {
     expect(kept.map((item) => item.promptId)).toEqual(['ixn_push'])
 
     await f.at(RESET + PLAN_GOES_ON_MS)
-    expect((await f.mail(f.overseer)).at(-1)?.body).toContain('its plan has reset')
+    expect((await f.rescues()).at(-1)?.body).toContain('its plan has reset')
     await f.is('working', RESET + PLAN_GOES_ON_MS + 5_000)
     await f.at(RESET + PLAN_GOES_ON_MS + LOOK_EVERY_MS)
     expect(await f.run()).toMatchObject({ starts: 1 })
@@ -338,5 +381,206 @@ describe('what the person changes while away', () => {
     const reply = await f.submit(f.overseer, 'overseer.answer', { id: 'ixn_push', options: [1] })
     expect(JSON.stringify(reply)).toContain('it waits for the person')
     expect(await f.answers(f.mine)).toEqual([])
+  })
+})
+
+/**
+ * The overseer's terminal on its machine: the real delivery queue with the real rule for a turn
+ * that failed, over an agent that works once something is typed. It reports its own state; no test
+ * sets it.
+ */
+function terminalOf(f: Awaited<ReturnType<typeof supervised>>) {
+  const sessionId = f.overseer
+  const { inbox, residency } = f.reg.live.sessions
+  const typed: string[] = []
+  let now: AgentRuntimeState = state('working', new Date().toISOString())
+  const becomes = async (
+    phase: AgentRuntimeState['phase'],
+    more: Partial<AgentRuntimeState> = {},
+  ) => {
+    now = { ...state(phase, new Date().toISOString()), ...more }
+    await reportToServer(f.reg, f.machineId, 'sessionAgentState', { sessionId, state: now })
+  }
+  const interrupt = async () => {
+    // Claude marks the interrupt in its transcript before its prompt is free.
+    await residency.withSession(sessionId, 'runtime.transcript', async () => {
+      await inbox.onTranscriptDelta(sessionId, [
+        { event: 'interrupt', ts: new Date(Date.now() + 1).toISOString() },
+      ])
+    })
+    // What the mark takes back is gone before the prompt is free, as seen live.
+    await vi.waitFor(async () =>
+      expect(
+        await f.store.machineCommands.openAllOfKindInPartition(
+          `session:${sessionId}`,
+          'session.retract',
+        ),
+      ).toEqual([]),
+    )
+    await becomes('idle')
+  }
+  const handle = withDeliveryQueue(
+    {
+      send: async ({ text }: { text: string }) => {
+        typed.push(text)
+        await becomes('working')
+        return {
+          outcome: 'accepted',
+          turnEpoch: 1,
+          deliveredAs: 'when-ready',
+          provenBy: 'protocol-ack',
+          at: new Date().toISOString(),
+        }
+      },
+      interrupt,
+      state: async () => now,
+      lease: { state: async () => null },
+    } as unknown as AgentSessionHandle,
+    (event) => {
+      if (event.t === 'delivery')
+        void residency.withSession(sessionId, 'runtime.delivery', async () => {
+          await inbox.deliveryOutcome(sessionId, event)
+        })
+    },
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    erroredTerminalTakesRow,
+  )
+  f.machine.takes = (message) => {
+    if (message.type !== 'machineCommand') return
+    if ((message.body as { sessionId?: string }).sessionId !== sessionId) return
+    void (async () => {
+      if (message.kind === 'session.deliver') {
+        const { rowId, origin, delivery } = deliverBody(message)
+        const text = await deliveredText(f.reg, f.machineId, message.id)
+        await handle.send({ rowId, text: text ?? '' }, { origin, delivery } as never)
+        await endDeliver(f.reg, f.machineId, message)
+      } else if (message.kind === 'session.retract') {
+        const { rowId } = retractBody(message)
+        const taken = await handle.cancelDelivery?.(rowId)
+        const withdrawn = taken !== undefined && 'ok' in taken
+        await endRetract(f.reg, f.machineId, message, { withdrawn })
+      } else if (message.kind === SESSION_INTERRUPT_KIND) {
+        await interrupt()
+        await f.interrupted()
+      }
+    })()
+  }
+  return { typed, becomes }
+}
+const looks = async (f: Awaited<ReturnType<typeof supervised>>) => {
+  const ran = await f.look()
+  if (ran?.error) throw ran.error
+}
+/** A failed turn that may be tried again, as Claude reports an overloaded provider. */
+const FAILED = { error: { class: 'overloaded', retryable: true } }
+
+describe('what tells a stuck overseer to go on, on its machine', () => {
+  it('is typed after the interrupt, with what the interrupt took', async () => {
+    const f = await supervised()
+    const terminal = terminalOf(f)
+    await f.ask(f.overseer, 'ixn_dialog', permission('ls'), 'keystroke-emulated')
+    await terminal.becomes('needs_user')
+    // Waits behind the dialog, and is what the interrupt's mark takes back.
+    await f.prefer('away.instructions', 'Billing first.')
+    await f.says('Look at the docs')
+    await vi.waitFor(async () => {
+      const [row] = await f.store.sync.listQueuedMessages(f.overseer)
+      expect(row?.attempts).toBeGreaterThan(0)
+    })
+    await looks(f)
+    expect(await f.rescues()).toEqual([])
+    await vi.waitFor(async () => expect(await f.interrupts()).toEqual([]))
+    expect(terminal.typed).toEqual([])
+    const [words] = (await f.log()).filter((entry) => entry.kind === 'asked')
+    expect(words).toMatchObject({ body: 'Look at the docs', state: 'open' })
+
+    await looks(f)
+    await vi.waitFor(() => expect(terminal.typed).toHaveLength(1))
+    await terminal.becomes('idle')
+    await vi.waitFor(() => expect(terminal.typed).toHaveLength(2))
+    // Both in one look: which comes first does not matter.
+    expect(terminal.typed.filter((text) => text.includes('You could not go on'))).toHaveLength(1)
+    await looks(f)
+    expect(await f.trouble()).toBeUndefined()
+    expect(await f.run()).toMatchObject({ starts: 1 })
+    expect(await f.rescues()).toHaveLength(1)
+    expect(await f.notices()).toEqual([])
+    // It has them now, once.
+    expect(await f.store.overseer.entriesByIds([words?.id ?? ''])).toMatchObject([
+      { state: 'cleared' },
+    ])
+    expect(terminal.typed.filter((text) => text.includes('Look at the docs'))).toHaveLength(1)
+  })
+
+  it('is typed into a failed turn at once, and what waited flows after it', async () => {
+    const f = await supervised()
+    const terminal = terminalOf(f)
+    await terminal.becomes('errored', FAILED)
+    await f.reg.services.messages.send(
+      f.reg.services.away.writer,
+      { kind: 'system', name: AWAY_SENDER },
+      {
+        to: { kind: 'session', id: f.overseer },
+        kind: 'message',
+        body: 'A notice',
+        lifecycle: 'wait',
+      },
+    )
+    await looks(f)
+    expect(await f.interrupts()).toEqual([])
+    await vi.waitFor(() => expect(terminal.typed).toHaveLength(1))
+    expect(terminal.typed[0]).toContain('its last turn failed')
+    await terminal.becomes('idle')
+    await vi.waitFor(() => expect(terminal.typed).toHaveLength(2))
+    expect(terminal.typed[1]).toContain('A notice')
+    await looks(f)
+    expect(await f.trouble()).toBeUndefined()
+    expect(await f.run()).toMatchObject({ starts: 1 })
+  })
+
+  it('is left to auto-continue where the person has that on', async () => {
+    const f = await supervised()
+    vi.spyOn(f.store.settings, 'getSettingsFor').mockResolvedValue({
+      autoContinue: { enabled: true },
+    } as never)
+    await f.is('errored', 0, FAILED)
+    const before = (await f.rescues()).length
+    await looks(f)
+    expect((await f.rescues()).filter((one) => one.body !== 'continue')).toEqual([])
+    expect(before).toBeLessThanOrEqual(1)
+    expect(await f.trouble()).toMatchObject({ kind: 'stuck' })
+  })
+})
+
+describe('what the person writes to an overseer that hangs', () => {
+  it('stays open until one has it, and the next one is given it as not acted on', async () => {
+    const f = await supervised()
+    await f.at(1_000)
+    await f.during(2_000, async () => await f.says('Look at the docs'))
+    const words = async () => (await f.log()).filter((entry) => entry.kind === 'asked')
+    await f.at(3_000)
+    expect(await words()).toMatchObject([{ body: 'Look at the docs', state: 'open' }])
+
+    // It ends by itself, as one that is stopped does.
+    await f.exits(f.overseer)
+    await f.at(20_000)
+    const run = (await f.run())!
+    expect(run.starts).toBe(2)
+    const first = (await f.launchInput(run.sessionId!)).initialPrompt
+    expect(first).toContain('none has read or acted on it yet')
+    // Once, and not the former one's own first message with it.
+    expect(first.split('Look at the docs')).toHaveLength(run.starts + 1)
+    expect(first.split('You are the overseer.')).toHaveLength(2)
+    expect(await f.store.messages.listOpenBoundTo([f.overseer])).toEqual([])
+    expect(await words()).toMatchObject([{ state: 'open' }])
+
+    const next = await f.current()
+    await f.is('working', 21_000, {}, next)
+    await f.at(40_000)
+    const again = await f.store.messages.listMessagesFor({ kind: 'session', id: next })
+    expect(again.filter((one) => one.body === 'Look at the docs')).toEqual([])
   })
 })

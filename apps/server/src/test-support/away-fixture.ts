@@ -83,7 +83,10 @@ export async function awayFixture() {
   const route = (frame: Parameters<typeof reg.gateway.routeDaemonFrame>[1]) =>
     void reg.gateway.routeDaemonFrame(machineId, frame)
   const replies = new Map<string, RelayReply>()
+  /** What a test's own machine does with a frame, besides what this one answers. */
+  const machine: { takes?: (message: ControlMessage) => void } = {}
   const answered = (message: ControlMessage) => {
+    machine.takes?.(message)
     if (message.type === 'agentRelayResult') replies.set(message.requestId, message)
     // A start asks for the folder's branch; unanswered, it waits out the query's timeout.
     if (message.type === 'machineQuery' && message.kind === 'git.read')
@@ -168,6 +171,7 @@ export async function awayFixture() {
     store,
     me,
     machineId,
+    machine,
     commit,
     relay,
     /** A command as an agent's CLI submits it. */

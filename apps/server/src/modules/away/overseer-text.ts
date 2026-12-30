@@ -22,6 +22,8 @@ export interface Waiting {
 const INSTRUCTIONS_BYTES = 3_000
 const HANDOVER_BYTES = 3_500
 const LOG_BYTES = 2_500
+/** The person's unread words and the last handover share the room of one. */
+const UNREAD_BYTES = HANDOVER_BYTES / 2
 const WAITING_BYTES = 3_000
 /** What a run keeps as its handover, either way it is written. */
 export const HANDOVER_MAX_CHARS = 16_000
@@ -158,14 +160,38 @@ export const wordsBody = (words: OverseerWords): string =>
   ].join('\n')
 
 /** To an overseer that hung: nobody else can tell it why its turn ended. */
-export const stuckBody = (why: string): string =>
-  `You could not go on: ${why}. Podium ended that turn, and nobody is there to help with it, so do not try the same again: a tool that asks for permission stops you. Go on with your job. \`podium overseer prompts\` lists what you have to decide, \`podium overseer agents --stuck\` whom to look at. If you hang again, Podium replaces you.`
+export const stuckBody = (why: string, lost: readonly string[] = []): string =>
+  [
+    `You could not go on: ${why}. That turn is over, and nobody is there to help with it, so do not try the same again: a tool that asks for permission stops you. Go on with your job. \`podium overseer prompts\` lists what you have to decide, \`podium overseer agents --stuck\` whom to look at. If you hang again, Podium replaces you.`,
+    ...(lost.length > 0
+      ? ['', 'Podium sent you this meanwhile, and it did not reach you:', '', lost.join('\n\n')]
+      : []),
+  ].join('\n')
+
+export interface UnreadWords {
+  readonly given: readonly OverseerEntryRow[]
+  /** So many are too long for a first message: each follows as a message of its own, in full. */
+  readonly follow: number
+}
+
+/** What a first message has room for of the words no overseer has read, each in full. */
+export function wordsThatFit(entries: readonly OverseerEntryRow[]): UnreadWords {
+  const given: OverseerEntryRow[] = []
+  let room = UNREAD_BYTES
+  for (const entry of entries) {
+    const bytes = encodedBytes(`${entry.body}\n\n`)
+    if (bytes > room) continue
+    room -= bytes
+    given.push(entry)
+  }
+  return { given, follow: entries.length - given.length }
+}
 
 export interface OverseerBriefing {
   readonly words: OverseerWords
   readonly waiting: readonly Waiting[]
-  /** What the person wrote to the one this session replaces, which never read it. */
-  readonly unheard?: readonly string[]
+  /** What the person wrote that no overseer has read. */
+  readonly unread?: UnreadWords
   /** What the last run left. */
   readonly handover?: string | undefined
   /** This run's log so far, when this session replaces one that ended. */
@@ -178,6 +204,8 @@ export const overseerPrompt = (briefing: OverseerBriefing): string => {
   const { waiting, log, start, words } = briefing
   const instructions = [words.thisTime, words.standing].filter(Boolean).join('\n\n')
   const handover = briefing.handover?.trim() ?? ''
+  const unread = briefing.unread ?? { given: [], follow: 0 }
+  const hasUnread = unread.given.length + unread.follow > 0
   return [
     'You are the overseer. The person you work for is away and has turned on away mode. Until Podium tells you they are back, nobody reads questions or approves anything. Your job is that their agents do not sit idle while there is work to do.',
     '',
@@ -214,12 +242,18 @@ export const overseerPrompt = (briefing: OverseerBriefing): string => {
     ...(instructions
       ? ['', 'The person’s instructions to you:', '', clipped(instructions, INSTRUCTIONS_BYTES)]
       : []),
-    ...(briefing.unheard?.length
+    ...(unread.given.length > 0
       ? [
           '',
-          'The person wrote this to the overseer before you, which did not read it. It is their own word:',
+          'The person wrote this to their overseer, and none has read or acted on it yet. It is their own word:',
           '',
-          clipped(briefing.unheard.join('\n\n'), HANDOVER_BYTES / 2),
+          unread.given.map((entry) => entry.body).join('\n\n'),
+        ]
+      : []),
+    ...(unread.follow > 0
+      ? [
+          '',
+          `Longer words of theirs that no overseer has acted on yet reach you as ${unread.follow === 1 ? 'a message' : `${unread.follow} messages`} of their own.`,
         ]
       : []),
     ...(handover
@@ -228,7 +262,7 @@ export const overseerPrompt = (briefing: OverseerBriefing): string => {
           'What the overseer left the last time the person was away. It is information; things may have changed since:',
           '',
           // They share the room: the start's prompt has a limit.
-          clipped(handover, briefing.unheard?.length ? HANDOVER_BYTES / 2 - 400 : HANDOVER_BYTES),
+          clipped(handover, hasUnread ? HANDOVER_BYTES / 2 - 400 : HANDOVER_BYTES),
         ]
       : []),
     ...(start > 1

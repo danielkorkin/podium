@@ -84,7 +84,8 @@ seconds. They replace the old ones. Who decides applies at once, before the Over
 
 **When it hangs.** Podium watches the Overseer too. It is stuck when its last turn failed, when it asks
 something Podium cannot answer, or when messages wait for it and it does nothing for 10 minutes. Podium
-interrupts it once and tells it to go on. If it is still stuck after 2 minutes, Podium stops it and
+interrupts it once and, when that turn is over, tells it to go on. After a failed turn it is told at once;
+with auto-continue on, that does it instead. If it is still stuck 2 minutes later, Podium stops it and
 starts another, which counts as one of the three. A long turn that shows activity is not stuck. When its
 plan is used up, Podium waits and lets it go on after the reset, without a new start.
 
@@ -114,7 +115,9 @@ you use it.
 
 Press an answer on the card, or write your own. An answer to a prompt goes to the agent that asked;
 anything else goes to the Overseer as your words. You can also write to the Overseer in the box below
-the log, and it replies in the log. What you write while away mode is off is kept for the next time.
+the log, and it replies in the log. What you write while away mode is off is kept for the next time. Your
+words count as read only once an Overseer has them: if it ends before that, the next one gets them in
+full, marked as not acted on yet.
 
 What an Overseer itself asks is never on this list, and its open prompts are closed when it ends.
 
@@ -151,8 +154,8 @@ for you, are not sent, and not sent later either. Only what is blocked is: at mo
 minutes, with everything new in one notification. Turn that off with **Tell me when work is blocked on
 me** in Settings → Overseer. If no Overseer is at work, because it has not started yet, is stuck, waits for
 its plan or ended, the usual notifications come as you set them. The log then says that no Overseer works
-and why, and one notification tells you, under the same switch. A stuck one that goes on by the next look, within
-about 15 seconds, sends none.
+and why, and one notification tells you, under the same switch. A stuck one that goes on by the look after it
+was told to, within about 30 seconds, sends none.
 
 ## The handover
 

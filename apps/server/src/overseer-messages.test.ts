@@ -318,8 +318,11 @@ describe('the person’s words', () => {
     await f.look()
     const overseer = await f.overseer()
     await f.look()
+    // In its first message, and not once more as one of their own.
+    const { initialPrompt } = await f.launchInput(overseer)
+    expect(initialPrompt).toContain('First login.\n\nThen billing.')
     const got = await f.store.messages.listMessagesFor({ kind: 'session', id: overseer })
-    expect(got.filter((one) => one.body === 'First login.\n\nThen billing.')).toHaveLength(1)
+    expect(got.filter((one) => one.body === 'First login.\n\nThen billing.')).toEqual([])
     expect(await f.store.settings.preferenceFor(f.me, NOTE_PREFERENCE)).toBe('')
   })
 })

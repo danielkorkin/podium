@@ -39,7 +39,10 @@ person, held by a unique index. The `away.watch` job keeps working from rows and
 - *Failure:* three starts in the same run, each given the log so far. Podium supervises the overseer
   (POD-247, `modules/away/supervise.ts`): one that ended is replaced; a stuck one (its turn failed, it
   asks what Podium cannot answer, or messages wait and nothing happened for ten minutes) is interrupted
-  once, told to go on, and replaced when it is still stuck two minutes later. A used-up plan takes no
+  once, told to go on, and replaced when it is still stuck two minutes later. The message follows at the
+  look after the interrupt ended, because the mark an interrupt leaves takes back a queued message older
+  than it; what that mark took is sent again. It has auto-continue's sender, the only one besides the
+  person that is typed into a terminal whose turn failed; with auto-continue on, none is sent. A used-up plan takes no
   start: it waits for the reset.
 - *End:* turning away mode off asks for the handover (`podium overseer handover`), waits up to three
   minutes, then closes the run and parks the session. Without one, Podium writes the handover from
@@ -243,6 +246,9 @@ appears in no task list.
 - An agent's `timer.every` with `--wake` has an end of at most 24 hours, set by the server, and ends with
   its task; only a person's monitor may push (POD-247).
 - When an overseer ends or is replaced its open prompts are closed, and none is ever listed (POD-247).
+- An `asked` entry stays open until its message is confirmed, or the first message that held it is. A new
+  session of the run is given every open one (`overseer/person.ts`), none twice; one that closes puts them
+  back into the note (POD-247).
 - The overseer's own prompts never become items (POD-247). Podium allows them once or refuses them; one
   it cannot answer, such as a permission dialog drawn by Claude's own terminal, makes the overseer stuck.
 - What the overseer was last told of the person's instructions, policy and end is kept as a digest in the
