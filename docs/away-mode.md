@@ -114,6 +114,11 @@ podium away tell "leave the docs task for me"
 
 An agent may read `podium away status` and nothing more.
 
+### On the phone
+
+<!-- POD-166: say here how to reach the Overseer and answer it in the phone app, once it is merged. -->
+What is blocked on you reaches your phone as a notification; see below.
+
 ## Notifications
 
 While the Overseer works, the usual phone notifications about your agents, that one finished or waits
