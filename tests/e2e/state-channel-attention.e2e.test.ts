@@ -35,6 +35,7 @@ describe('all-provider owner-scoped needs-attention', () => {
         getSettings: () => DEFAULT_SETTINGS,
         appendEvent: vi.fn(),
         now: () => Date.parse('2026-08-02T10:00:00.000Z'),
+        needs: { asksPerson: async () => true },
         clients: (ownerUserId) => clients.filter((client) => client.owner === ownerUserId),
         sessionInfo: (sessionId) => infos.get(sessionId),
         sessionStates: () => [],
