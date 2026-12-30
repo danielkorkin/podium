@@ -33,7 +33,10 @@ const shoot = async (theme: string, [name, path, width, height]: (typeof SHOTS)[
     timeout: name === SHOTS[0]?.[0] ? 60_000 : 20_000,
   })
   await page.waitForTimeout(500)
-  if (name === 'bell') await page.getByTestId('notice-tray').click()
+  if (name === 'bell') {
+    await page.getByTestId('notice-tray').click()
+    await page.waitForTimeout(300)
+  }
   if (name.startsWith('trigger-')) {
     await page.getByRole('button', { name: 'New trigger' }).click()
     await page.getByRole('combobox', { name: 'When this happens' }).click()
