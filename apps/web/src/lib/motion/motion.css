@@ -322,6 +322,11 @@
   .row-arrive > *::before {
     animation: none;
   }
+  /* The wash rests at full strength and only its fade hides it, so without the
+     fade it must rest hidden, or every arrived row stays shaded as if selected. */
+  .row-arrive > *::before {
+    opacity: 0;
+  }
   .phase-surface {
     transition: none;
   }
