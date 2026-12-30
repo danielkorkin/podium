@@ -1,14 +1,14 @@
-import { type APIRequestContext, expect, type Page, test } from '@playwright/test'
+import { type APIRequestContext, expect, test } from '@playwright/test'
 import { TRPC_REQUEST_HEADERS } from '@podium/protocol'
-import { gotoWorkspace, podium, RELAY } from './_harness'
+import { newSession, openWorkspace, podium, RELAY } from './_harness'
 
 /**
  * Acceptance flow for the redesigned issue peek card (POD-155) against the REAL
  * Live UI: a ref token printed into a live shell pane is linkified by the
  * terminal ref provider, a real mouse click opens the floating miniview card,
  * and the flow must preserve three honest levels: a quiet reference preview, the
- * shared compact drawer with contextual actions, and a real full-page navigation.
- * Run now is exercised from the compact level against the live server.
+ * dock's task panel with contextual actions, and a real full-page navigation.
+ * Start work is exercised from the panel against the live server.
  */
 test.skip(({ isMobile }) => isMobile, 'desktop pointer test (real mouse click on a terminal cell)')
 test.setTimeout(120_000)
@@ -40,24 +40,7 @@ interface WireIssue {
   worktreePath?: string | null
 }
 
-async function openWorkspaceWithShell(page: Page): Promise<void> {
-  await page.addInitScript(() => localStorage.setItem('podium.panelMode', 'native'))
-  await page.goto(`/?server=${RELAY}&e2e=1`)
-  await page.waitForFunction(() => !document.querySelector('.app-loading'), undefined, {
-    timeout: 20_000,
-  })
-  await gotoWorkspace(page)
-  await page.getByRole('button', { name: 'New panel' }).first().click({ timeout: 15_000 })
-  await page.getByRole('menuitem', { name: 'New Shell' }).click({ timeout: 10_000 })
-  await page.waitForFunction(
-    () => !!(window as unknown as { __podium?: unknown }).__podium,
-    undefined,
-    { timeout: 20_000 },
-  )
-  await page.waitForTimeout(800)
-}
-
-test('terminal ref click opens the redesigned peek card; preview escalates through the compact drawer to the full issue', async ({
+test('terminal ref click opens the redesigned peek card; preview escalates through the task panel to the full page', async ({
   page,
   request,
 }) => {
@@ -66,11 +49,12 @@ test('terminal ref click opens the redesigned peek card; preview escalates throu
   const repoPath = repos[0]
   if (!repoPath) throw new Error('harness registered no repo')
   const title = `Peek acceptance probe ${Date.now()}`
+  const description = 'Peek card acceptance probe.'
   const note = 'The direction is scoped. Start an agent here without leaving the peek.'
   const created = await rpc<{ id: string }>(request, 'issues.create', {
     repoPath,
     title,
-    description: 'Peek card acceptance probe.',
+    description,
     startNow: false,
   })
   const dependencyTitle = `Review dependency ${Date.now()}`
@@ -85,7 +69,6 @@ test('terminal ref click opens the redesigned peek card; preview escalates throu
     patch: { stage: 'review' },
   })
   await rpc(request, 'issues.depAdd', { fromId: created.id, toId: dependency.id, type: 'related' })
-  await rpc(request, 'issues.update', { id: created.id, patch: { stage: 'planning' } })
   await rpc(request, 'issues.setState', { id: created.id, text: note })
   const listed = await rpc<WireIssue[]>(request, 'issues.list', { repoPath }, 'get')
   const ref = listed.find((i) => i.id === created.id)?.displayRef
@@ -93,7 +76,8 @@ test('terminal ref click opens the redesigned peek card; preview escalates throu
 
   // ---- Print the ref into a real shell pane and click the linkified token ----
   await page.setViewportSize({ width: 1280, height: 820 })
-  await openWorkspaceWithShell(page)
+  await openWorkspace(page)
+  await newSession(page, 'Shell')
   await expect
     .poll(async () => (await podium.screen(page)).length, { timeout: 20_000 })
     .toBeGreaterThan(0)
@@ -148,38 +132,40 @@ test('terminal ref click opens the redesigned peek card; preview escalates throu
 
   // ---- The redesigned hierarchy (POD-155) ----
   await expect(card).toContainText(title)
-  await expect(card.getByRole('button', { name: 'Status: Planning' })).toBeVisible() // the canonical leading glyph owns workflow status
-  await expect(card).toContainText('Latest update')
-  await expect(card).toContainText(note)
+  await expect(card.getByRole('button', { name: 'Status: Backlog', exact: true })).toBeVisible()
+  await expect(card).toContainText(description)
   // Normal availability is silent: no "ready" chip, no blocker copy.
   await expect(card).not.toContainText(/ready/i)
   await expect(card).not.toContainText(/blocked/i)
-  await expect(card.getByRole('button', { name: 'Open issue peek' })).toBeVisible()
-  await expect(card.getByRole('button', { name: 'Copy ref' })).toBeVisible()
+  await expect(card.getByRole('button', { name: 'Run now' })).toBeVisible()
 
-  // ---- Level 2: the compact drawer keeps context and owns compact actions ----
-  await card.getByRole('button', { name: 'Open issue peek' }).click()
-  const drawer = page.getByRole('dialog', { name: `Peek ${ref}` })
-  await expect(drawer).toBeVisible()
-  await expect(drawer).toContainText(title)
-  await expect(drawer).toContainText('Planning')
-  const drawerRelations = drawer.getByTestId('dock-relations')
-  await expect(drawerRelations.getByRole('img', { name: 'Review' })).toBeVisible()
-  await expect(drawerRelations).toContainText(dependencyTitle)
+  // ---- Level 2: the task panel keeps the terminal in place and owns the actions ----
+  await card.getByRole('button', { name: 'Open task' }).click()
+  await expect(card).toHaveCount(0)
+  const panel = page.locator('[data-right-dock-panel="issue"]')
+  await expect(panel.getByTestId('dock-title')).toHaveText(title)
+  await expect(panel.getByRole('button', { name: 'Status', exact: true })).toHaveText('Backlog')
+  // The agent's posted note is the panel's to show; the card stays a glance.
+  await expect(panel.getByTestId('dock-current-update')).toContainText(note)
+  const relations = panel.getByTestId('dock-relations')
+  await expect(relations.getByRole('button', { name: 'Status: Review', exact: true })).toBeVisible()
+  await expect(relations).toContainText(dependencyTitle)
 
-  await expect(drawer.getByRole('button', { name: 'Open full issue' })).toBeVisible()
-  await drawer.getByRole('button', { name: 'More task actions' }).click()
-  await expect(page.getByRole('menuitem', { name: 'Archive' })).toBeVisible()
-  await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeVisible()
-  await drawer.getByText(title).click()
+  await panel.getByRole('button', { name: 'More task actions' }).click()
+  const menu = page.getByRole('menu', { name: 'Task actions' })
+  await expect(menu.getByRole('menuitem', { name: 'Archive…', exact: true })).toBeVisible()
+  await expect(menu.getByRole('menuitem', { name: 'Delete…', exact: true })).toBeVisible()
+  await panel.getByTestId('dock-title').click()
+  await expect(menu).toHaveCount(0)
 
-  // Optional review shot of the card in situ (PEEK_SHOT=/abs/path.png).
+  // Optional review shot of the panel in situ (PEEK_SHOT=/abs/path.png).
   if (process.env.PEEK_SHOT) await page.screenshot({ path: process.env.PEEK_SHOT })
 
-  // ---- Run now preserves startability semantics: it really starts the issue ----
-  const runNow = drawer.getByRole('button', { name: 'Run now' })
-  await expect(runNow).toBeVisible()
-  await runNow.click()
+  // ---- Start work really starts the issue ----
+  // Offered only before work has begun, which is why the seeded task stays in Backlog.
+  const startWork = panel.getByRole('button', { name: 'Start work', exact: true })
+  await expect(startWork).toBeVisible()
+  await startWork.click()
   await expect
     .poll(
       async () => {
@@ -190,11 +176,11 @@ test('terminal ref click opens the redesigned peek card; preview escalates throu
       { timeout: 45_000 },
     )
     .toBe('in_progress')
-  // Once started the issue is no longer startable — the action leaves the card.
-  await expect(drawer.getByRole('button', { name: 'Run now' })).toHaveCount(0, { timeout: 15_000 })
+  // Once started the issue is no longer startable — the launch box leaves the panel.
+  await expect(panel.getByTestId('launch-box')).toHaveCount(0, { timeout: 15_000 })
 
-  // ---- Level 3: full issue is an actual navigation, not another drawer label ----
-  await drawer.getByRole('button', { name: 'Open full issue' }).click()
+  // ---- Level 3: full issue is an actual navigation, not another panel label ----
+  await page.getByRole('button', { name: 'Open full screen', exact: true }).click()
   const fullPage = page.getByTestId('issue-page')
   await expect(fullPage).toBeVisible()
   await expect(fullPage).toContainText(title)

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { RELAY } from './_harness'
+import { openBoardColumn, RELAY, saveTaskForLater } from './_harness'
 
 /**
  * THROWAWAY verification spec for issue #49: command palette (Ctrl+K) and the
@@ -7,8 +7,6 @@ import { RELAY } from './_harness'
  * (harness relay, worktree-less Backlog issues so no git ops run).
  */
 test.skip(({ isMobile }) => isMobile, 'desktop-only verification')
-
-const SHOT = '/home/user/src/other/podium/.worktrees/issue-49-command-palette/.e2e-verify'
 
 async function openShell(page: Page): Promise<void> {
   await page.goto(`/?server=${RELAY}&e2e=1`)
@@ -19,23 +17,15 @@ async function openShell(page: Page): Promise<void> {
 }
 
 async function gotoIssues(page: Page) {
-  await page.locator('button[title="Issues"]').click({ timeout: 15_000 })
-  const board = page.getByRole('region', { name: 'Issues' })
+  await page.getByTestId('topbar-nav-issues').click({ timeout: 15_000 })
+  const board = page.getByRole('region', { name: 'Tasks' })
   await expect(board).toBeVisible({ timeout: 10_000 })
   return board
 }
 
 async function createBacklogIssue(page: Page, title: string): Promise<void> {
-  await page.getByRole('button', { name: 'New Issue', exact: true }).click()
-  const dialog = page.getByRole('dialog')
-  await expect(dialog.getByRole('heading', { name: 'New Issue' })).toBeVisible({ timeout: 10_000 })
-  await dialog.getByLabel('Title').fill(title)
-  const startNow = dialog.getByRole('checkbox', { name: 'Start work now' })
-  await startNow.uncheck()
-  const createBtn = dialog.getByRole('button', { name: /^Create$/ })
-  await expect(createBtn).toBeEnabled({ timeout: 15_000 })
-  await createBtn.click()
-  await expect(dialog).toBeHidden({ timeout: 15_000 })
+  await saveTaskForLater(page, title)
+  await openBoardColumn(page, 'Backlog')
 }
 
 test('command palette: open, search, arrow, enter-to-issue, fallback row, two-stage escape', async ({
@@ -61,7 +51,6 @@ test('command palette: open, search, arrow, enter-to-issue, fallback row, two-st
   await expect(palette).toBeVisible({ timeout: 10_000 })
   const input = palette.getByRole('combobox')
   await expect(input).toBeFocused()
-  await page.screenshot({ path: `${SHOT}/palette-01-open.png` })
 
   // ---- Typing a query yields grouped results including the seeded issue ----
   await input.fill('Palette target')
@@ -70,7 +59,6 @@ test('command palette: open, search, arrow, enter-to-issue, fallback row, two-st
   // Groups are per-kind since POD-745 — tasks, agents, worktrees and actions no
   // longer share one "Navigate" bucket (and its single cap).
   await expect(palette.getByRole('group', { name: 'Tasks' })).toBeVisible()
-  await page.screenshot({ path: `${SHOT}/palette-02-results.png` })
 
   // ---- ArrowDown moves the highlight ----
   const selectedIds = async () =>
@@ -79,7 +67,6 @@ test('command palette: open, search, arrow, enter-to-issue, fallback row, two-st
   await input.press('ArrowDown')
   const second = await selectedIds()
   expect(first).not.toBe(second)
-  await page.screenshot({ path: `${SHOT}/palette-03-arrowdown.png` })
 
   // ---- Enter on the issue result navigates to the issue page ----
   // Re-typing resets the highlight to the top result; the seeded issue's exact
@@ -96,7 +83,6 @@ test('command palette: open, search, arrow, enter-to-issue, fallback row, two-st
   const issuePage = page.locator('[data-testid="issue-page"]')
   await expect(issuePage).toBeVisible({ timeout: 15_000 })
   await expect(issuePage.getByText(title, { exact: false })).toBeVisible({ timeout: 10_000 })
-  await page.screenshot({ path: `${SHOT}/palette-04-enter-opened-issue.png` })
 
   // ---- Fallback row on gibberish, highlighted when nothing else matches ----
   await page.keyboard.press('Control+k')
@@ -114,7 +100,6 @@ test('command palette: open, search, arrow, enter-to-issue, fallback row, two-st
   await expect(palette.getByRole('option').filter({ hasText: 'New agent' })).toHaveCount(
     optionCount,
   )
-  await page.screenshot({ path: `${SHOT}/palette-05-fallback.png` })
 
   // ---- Two-stage Escape: clears query first, closes second ----
   await palette.getByRole('combobox').press('Escape')
@@ -122,7 +107,6 @@ test('command palette: open, search, arrow, enter-to-issue, fallback row, two-st
   await expect(palette.getByRole('combobox')).toHaveValue('')
   await palette.getByRole('combobox').press('Escape')
   await expect(palette).toBeHidden({ timeout: 10_000 })
-  await page.screenshot({ path: `${SHOT}/palette-06-closed.png` })
 
   expect(errors, `console/page errors: ${errors.join('\n')}`).toEqual([])
 })
@@ -144,31 +128,29 @@ test('issue context menu: right-click, stage flyout updates the card, escape/out
 
   const column = (name: string) =>
     board
-      .locator('div.w-\\[280px\\]')
+      .getByTestId('issue-column')
       .filter({ has: page.getByRole('heading', { name, exact: true }) })
       .first()
-  const card = column('Backlog')
-    .locator('[data-issue-id]')
-    .filter({ hasText: title })
-    .first()
+  const card = column('Backlog').locator('[data-issue-id]').filter({ hasText: title }).first()
   await expect(card).toBeVisible({ timeout: 15_000 })
 
   // ---- Right-click opens the menu at the cursor ----
   await card.click({ button: 'right' })
-  const menu = page.locator('[role="menu"][aria-label="Issue actions"]')
+  const menu = page.locator('[role="menu"][aria-label="Task actions"]')
   await expect(menu).toBeVisible({ timeout: 10_000 })
   await expect(menu.getByRole('menuitem', { name: 'Open' })).toBeVisible()
-  await expect(menu.getByRole('menuitem', { name: 'Set stage' })).toBeVisible()
-  await expect(menu.getByRole('menuitem', { name: 'Set priority' })).toBeVisible()
-  await page.screenshot({ path: `${SHOT}/ctxmenu-01-open.png` })
+  await expect(menu.getByRole('menuitem', { name: 'Set status' })).toBeVisible()
+  await expect(menu.getByRole('menuitem', { name: 'Snooze / defer' })).toBeVisible()
+  // Priority is set on the task itself; the row menu does not offer it.
+  await expect(menu.getByRole('menuitem', { name: 'Set priority' })).toHaveCount(0)
 
-  // ---- Hover "Set stage" → flyout; click a stage → card moves ----
-  await menu.getByRole('menuitem', { name: 'Set stage' }).hover()
-  const flyout = page.locator('[role="menu"][aria-label="stage options"]')
+  // ---- Hover "Set status" → flyout; click a stage → card moves ----
+  await menu.getByRole('menuitem', { name: 'Set status' }).hover()
+  const flyout = page.locator('[role="menu"][aria-label="status options"]')
   await expect(flyout).toBeVisible({ timeout: 10_000 })
-  await page.screenshot({ path: `${SHOT}/ctxmenu-02-stage-flyout.png` })
   await flyout.getByRole('menuitem').filter({ hasText: 'In Progress' }).click()
   await expect(menu).toHaveCount(0, { timeout: 10_000 })
+  await openBoardColumn(page, 'In Progress')
   await expect(
     column('In Progress').locator('[data-issue-id]').filter({ hasText: title }),
     'the card moved to In Progress',
@@ -176,10 +158,12 @@ test('issue context menu: right-click, stage flyout updates the card, escape/out
   await expect(column('Backlog').locator('[data-issue-id]').filter({ hasText: title })).toHaveCount(
     0,
   )
-  await page.screenshot({ path: `${SHOT}/ctxmenu-03-stage-updated.png` })
 
   // ---- Escape dismisses ----
-  const movedCard = column('In Progress').locator('[data-issue-id]').filter({ hasText: title }).first()
+  const movedCard = column('In Progress')
+    .locator('[data-issue-id]')
+    .filter({ hasText: title })
+    .first()
   await movedCard.click({ button: 'right' })
   await expect(menu).toBeVisible({ timeout: 10_000 })
   await page.keyboard.press('Escape')
@@ -190,7 +174,6 @@ test('issue context menu: right-click, stage flyout updates the card, escape/out
   await expect(menu).toBeVisible({ timeout: 10_000 })
   await page.mouse.click(30, 500)
   await expect(menu).toHaveCount(0, { timeout: 10_000 })
-  await page.screenshot({ path: `${SHOT}/ctxmenu-04-dismissed.png` })
 
   expect(errors, `console/page errors: ${errors.join('\n')}`).toEqual([])
 })
