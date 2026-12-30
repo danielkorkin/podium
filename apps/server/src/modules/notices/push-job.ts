@@ -49,13 +49,14 @@ export async function runNoticePush(
   const settings = await store.settings.getSettingsFor(recipient)
   if (!settings.notifications.notices[toggle]) return 'done'
   // Resolve the route before sending; the runner's guarded finish follows it.
-  const delivery = new NotificationDelivery({ getSettings: () => settings, store }, pushers)
-  await delivery.notifyExternal(
+  const delivery = new NotificationDelivery(
     {
-      title: notice.title,
-      body: notice.body ?? '',
-      about: { kind: 'notice', id: noticeId, event: noticeId },
+      getSettings: () => settings,
     },
+    pushers,
+  )
+  await delivery.notifyExternal(
+    { title: notice.title, body: notice.body ?? '' },
     recipient,
     async () =>
       ctx.signal.aborted ||

@@ -48,9 +48,6 @@ const PLAIN_COMMANDS = [
   'telemetry.resetId',
   'telemetry.set',
   'vault.reset',
-  'applePush.clear',
-  'applePush.configure',
-  'applePush.sendTest',
   'credentials.add',
   'credentials.allowMachine',
   'credentials.disallowMachine',
@@ -151,7 +148,7 @@ afterEach(async () => {
 describe('every non-sync command goes through the front door', () => {
   it('a system principal with garbage input is refused as unauthorized by every plain command', async () => {
     // The cloud machine writes use sync.submit; the retired per-session family is gone.
-    expect(PLAIN_COMMANDS).toHaveLength(33)
+    expect(PLAIN_COMMANDS).toHaveLength(30)
     const { caller } = await harness({
       capability: OPERATOR,
       principal: systemPrincipal(SELF_HOSTED_WORKSPACE_ID, 'test'),

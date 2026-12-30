@@ -254,8 +254,6 @@ export const DURABLE_STORES: readonly DurableStore[] = [
   { store: 'accounts', kind: 'drizzle-table', row: 'managed-credentials' },
   { store: 'agent_profiles', kind: 'drizzle-table', row: 'agent-profiles' },
   { store: 'saved_prompts', kind: 'drizzle-table', row: 'saved-prompts' },
-  // The push tokens a member's own iPhone sent (POD-177): sent to Apple alone, never to a client.
-  { store: 'push_devices', kind: 'drizzle-table', row: 'server-owned-secrets' },
   {
     store: '<stateDir>/config.json',
     kind: 'filesystem',

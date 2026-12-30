@@ -2320,7 +2320,6 @@ export class SessionRegistry {
     // Session-bound lock auto-release: a finished/exited session
     const notify = new NotifyService(
       {
-        store: this.store,
         // RESOLVED FOR ONE PERSON (POD-1213). These reads include personal
         // preferences, which no longer live on the instance blob — an unresolved
         // read would see the model's defaults instead of the operator's choices.

@@ -7,9 +7,8 @@
 #                                   TestFlight Internal Only
 #   release/testflight.sh cleanup   restore keychains, delete credentials and installed profiles
 #
-# Signing is manual: the Apple Distribution certificate from APPLE_CERTIFICATE and two App Store
-# profiles, for the app and for its widget extension, named in scripts/ios-release.ts
-# (signedTargets). Xcode's automatic signing is not used: it
+# Signing is manual: the Apple Distribution certificate from APPLE_CERTIFICATE and the App Store
+# profile named in scripts/ios-release.ts (PROFILE_NAME). Xcode's automatic signing is not used: it
 # creates a development certificate per machine, which a throwaway CI keychain loses after the
 # first run. Credentials live under RUNNER_TEMP and are removed on success, failure and cancellation.
 set -euo pipefail
@@ -130,26 +129,19 @@ if ! security find-identity -v -p codesigning "$keychain" | grep -q '"Apple Dist
     exit 1
 fi
 
-# The App Store provisioning profiles, fetched by name; Xcode looks in both directories.
-# One line per signed target: <target> TAB <bundle ID> TAB <profile name>.
-signing_targets=$(bun scripts/ios-release.ts targets)
-signing_pairs=()
-export_profiles=''
-while IFS=$'\t' read -r target target_bundle_id profile_name; do
-    profile_uuid=$(bun scripts/ios-release.ts profile "$target" "$signing_dir/$target.mobileprovision" < /dev/null)
-    for dir in "${profile_dirs[@]}"; do
-        mkdir -p "$dir"
-        if [[ ! -f "$dir/$profile_uuid.mobileprovision" ]]; then
-            cp "$signing_dir/$target.mobileprovision" "$dir/$profile_uuid.mobileprovision"
-            echo "$dir/$profile_uuid.mobileprovision" >> "$signing_dir/installed-profiles.txt"
-        fi
-    done
-    signing_pairs+=("$target=$profile_name")
-    export_profiles+="<key>$target_bundle_id</key><string>$profile_name</string>"
-    echo "Signing $target ($target_bundle_id) with \"$profile_name\" ($profile_uuid) and the Apple Distribution identity."
-done <<< "$signing_targets"
+# The App Store provisioning profile, fetched by name; Xcode looks in both directories.
+profile_name=$(bun -e 'import { PROFILE_NAME } from "./scripts/ios-release.ts"; console.log(PROFILE_NAME)')
+profile_uuid=$(bun scripts/ios-release.ts profile "$signing_dir/app.mobileprovision")
+for dir in "${profile_dirs[@]}"; do
+    mkdir -p "$dir"
+    if [[ ! -f "$dir/$profile_uuid.mobileprovision" ]]; then
+        cp "$signing_dir/app.mobileprovision" "$dir/$profile_uuid.mobileprovision"
+        echo "$dir/$profile_uuid.mobileprovision" >> "$signing_dir/installed-profiles.txt"
+    fi
+done
+echo "Signing with \"$profile_name\" ($profile_uuid) and the Apple Distribution identity."
 
-python3 release/manual-signing.py ios/Podium.xcodeproj/project.pbxproj "$APPLE_TEAM_ID" "${signing_pairs[@]}"
+python3 release/manual-signing.py ios/Podium.xcodeproj/project.pbxproj Podium "$APPLE_TEAM_ID" "$profile_name"
 
 release_dir=build/TestFlight
 archive="$release_dir/Podium.xcarchive"
@@ -168,17 +160,6 @@ if [[ "$archived_build" != "$PODIUM_IOS_BUILD_NUMBER" ]]; then
     echo "::error::Archived CFBundleVersion is $archived_build, expected $PODIUM_IOS_BUILD_NUMBER." >&2
     exit 1
 fi
-# Apple rejects an upload whose extension has another version or build number than its app.
-widgets="$app/PlugIns/ExpoWidgetsTarget.appex"
-[[ -d "$widgets" ]] || { echo "::error::No widget extension in the archived app at $widgets" >&2; exit 1; }
-for key in CFBundleVersion CFBundleShortVersionString; do
-    app_value=$(/usr/libexec/PlistBuddy -c "Print :$key" "$app/Info.plist")
-    widget_value=$(/usr/libexec/PlistBuddy -c "Print :$key" "$widgets/Info.plist")
-    if [[ "$app_value" != "$widget_value" ]]; then
-        echo "::error::The widget extension's $key is $widget_value, the app's is $app_value." >&2
-        exit 1
-    fi
-done
 codesign --verify --deep --strict "$app"
 codesign -dvv "$app" 2>&1 | grep -E '^Authority=Apple Distribution' \
     || { echo '::error::The archived app is not signed with the Apple Distribution identity.' >&2; exit 1; }
@@ -187,6 +168,7 @@ codesign -dvv "$app" 2>&1 | grep -E '^Authority=Apple Distribution' \
 # "TestFlight Internal Only" ticked; archive mode writes the IPA locally.
 destination=export
 if [[ "$mode" == upload ]]; then destination=upload; fi
+bundle_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
 cat > "$release_dir/ExportOptions.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -196,7 +178,7 @@ cat > "$release_dir/ExportOptions.plist" <<PLIST
   <key>destination</key><string>$destination</string>
   <key>signingStyle</key><string>manual</string>
   <key>signingCertificate</key><string>Apple Distribution</string>
-  <key>provisioningProfiles</key><dict>$export_profiles</dict>
+  <key>provisioningProfiles</key><dict><key>$bundle_id</key><string>$profile_name</string></dict>
   <key>teamID</key><string>$APPLE_TEAM_ID</string>
   <key>testFlightInternalTestingOnly</key><true/>
   <key>manageAppVersionAndBuildNumber</key><false/>

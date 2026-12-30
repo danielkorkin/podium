@@ -1,12 +1,11 @@
 import { useRef, useState } from 'react'
-import { Platform, View } from 'react-native'
+import { ActivityIndicator, Platform, Text, View } from 'react-native'
 import { hostedBrowserSignInUrl } from '../client/hosted-browser-sign-in'
 import { hostedBuild } from '../client/hosted-build'
 import { hostedSignIn } from '../client/hosted-sign-in-runtime'
 import { navigatePhonePage } from '../lib/phone-page-lifecycle'
-import { space } from '../theme/theme'
-import { AppText } from './kit/AppText'
-import { Button } from './kit/Button'
+import { color, font, radius, sans, space } from '../theme/theme'
+import { PressableScale } from './PressableScale'
 
 /** The address is built first, so a bad one still reaches the caller's error text. */
 function leaveForSignIn(signInUrl: string): void {
@@ -19,15 +18,16 @@ export function HostedSignInButton({
   signInUrl = hostedBuild.hostedOrigins.signIn,
   workspaceId,
   label = 'Continue with Podium Cloud',
-  variant = 'secondary',
+  variant = 'claude',
   onBegin,
 }: {
   server?: string
   workspaceId?: string
   signInUrl?: string
   label?: string
-  /** `primary` when it is the one main action on the screen. */
-  variant?: 'primary' | 'secondary'
+  /** `primary` is the screen's main action: the bisque fill every other
+   *  primary button uses. `claude` keeps the original terracotta chip. */
+  variant?: 'claude' | 'primary'
   onBegin?(): void | Promise<void>
 }) {
   const inFlight = useRef(false)
@@ -35,10 +35,28 @@ export function HostedSignInButton({
   const [busy, setBusy] = useState(false)
   return (
     <View style={{ gap: space.sm }}>
-      <Button
-        kind={variant}
-        label={label}
-        busy={busy}
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ busy, disabled: busy }}
+        aria-busy={busy}
+        disabled={busy}
+        style={
+          variant === 'primary'
+            ? {
+                minHeight: 50,
+                flexDirection: 'row',
+                gap: space.sm,
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingHorizontal: space.lg,
+                borderRadius: radius.md,
+                borderCurve: 'continuous',
+                backgroundColor: color.accent,
+                opacity: busy ? 0.7 : 1,
+              }
+            : { padding: space.md, borderRadius: 8, backgroundColor: color.claude }
+        }
         onPress={() => {
           if (Platform.OS === 'web' && !onBegin) {
             try {
@@ -80,11 +98,22 @@ export function HostedSignInButton({
           }
           void begin()
         }}
-      />
+      >
+        {variant === 'primary' ? (
+          <>
+            {busy ? <ActivityIndicator color={color.onAccent} /> : null}
+            <Text style={{ color: color.onAccent, ...sans(700), fontSize: font.body }}>
+              {label}
+            </Text>
+          </>
+        ) : (
+          <Text style={{ color: color.bg }}>{label}</Text>
+        )}
+      </PressableScale>
       {status ? (
-        <AppText variant="callout" tone="dim" accessibilityRole="alert">
+        <Text accessibilityRole="alert" style={{ color: color.textDim }}>
           {status}
-        </AppText>
+        </Text>
       ) : null}
     </View>
   )

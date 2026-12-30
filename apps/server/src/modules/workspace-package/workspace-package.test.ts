@@ -54,8 +54,6 @@ import { type MessageRow, SessionStore } from '../../store'
 import { newCredentialId } from '../../store/credentials'
 import { RUNTIME_EVENT_LOG_KIND } from '../../store/events'
 import type { WorkspaceQueries } from '../../store/executor/sync-drizzle'
-import { NEW_ACTIVITY_STATE } from '../../store/push-devices'
-import { MACHINE_UPLOAD_TOKEN_SECRET_KEY } from '../../store/server-secrets'
 import { PACKAGE_PAGE, tablePlan, WorkspacePackageStatements } from '../../store/workspace-package'
 import { runJobNow } from '../../test-support/jobs'
 import {
@@ -69,7 +67,6 @@ import { seedMessage } from '../../test-support/seed-message'
 import { storeSql } from '../../test-support/store-sql'
 import { countRows, fillEveryTable, syntheticRows } from '../../test-support/workspace-package-fill'
 import * as events from '../../test-support/workspace-seeds/events'
-import { scheduleAlertRetry } from '../apple-push/alert-retry'
 import { insertCredentialWithSecret, withSecret } from '../credentials/vault'
 import { jobKinds } from '../jobs/kinds'
 import { scheduleJob } from '../jobs/schedule'
@@ -723,62 +720,6 @@ describe('workspace package on real rows', () => {
 })
 
 describe('a move to another workspace id re-seals every sealed value (POD-9145)', () => {
-  it('leaves the Apple push key, its settings and the phones of the source behind', async () => {
-    const source = await openStore(engine, SELF_HOSTED_WORKSPACE_ID)
-    const admin = await source.users.earliestAdmin()
-    if (!admin) throw new Error('the self-hosted image seeds an administrator')
-    const uploadKey = await source.secrets.machineUploadTokenKey()
-    await source.secrets.setApplePushKey('FAKE-apple-key', new Date().toISOString(), async () => {
-      await source.settings.saveApplePushConfig('{"bundleId":"com.example.marker"}')
-    })
-    await source.pushDevices.save(
-      {
-        signInId: 'sign-in-marker',
-        userId: asUserId(admin.id),
-        bundleId: 'com.example.marker',
-        environment: 'sandbox',
-        private: false,
-        deviceToken: 'device-token-marker',
-        startToken: 'start-token-marker',
-        registeredAt: Date.now(),
-      },
-      { ...NEW_ACTIVITY_STATE, activityId: 'activity', activityToken: 'activity-token-marker' },
-    )
-    await scheduleAlertRetry(source, {
-      userId: admin.id,
-      signInId: 'sign-in-marker',
-      collapseId: 'collapse-marker',
-      notice: { title: 'title', body: 'body' },
-    })
-
-    const exported = await exportOf(source, SELF_HOSTED_WORKSPACE_ID, new MemoryBlobStorage())
-    const written = [exported.pkg.manifest ?? new Uint8Array(), ...exported.pkg.parts.values()]
-      .map((bytes) => Buffer.from(bytes).toString('utf8'))
-      .join('\n')
-    // The parts are plain text: another secret's row is found, so a missing name means left out.
-    expect(written).toContain(MACHINE_UPLOAD_TOKEN_SECRET_KEY)
-    for (const marker of ['applePush', 'FAKE-apple-key', '-marker'])
-      expect(written).not.toContain(marker)
-
-    const dataKey = source.vault.exportDataKey()
-    if (dataKey === null) throw new Error('the source has no vault key')
-    const ws = asWorkspaceId('ws_moved')
-    const target = await openStore(engine, 'ws_boot')
-    await importPackage({
-      database: target.database,
-      reader: exported.pkg,
-      files: new MemoryBlobStorage().forWorkspace(ws),
-      vaultKey: dataKey,
-      workspaceId: ws,
-      accounts: () => null,
-    })
-    const moved = await target.database.workspace(ws)
-    expect((await moved.secrets.machineUploadTokenKey()).equals(uploadKey)).toBe(true)
-    expect(await moved.secrets.hasApplePushKey()).toBe(false)
-    expect(await moved.settings.applePushConfig()).toBeUndefined()
-    expect(await moved.pushDevices.get('sign-in-marker')).toBeUndefined()
-  })
-
   it('opens the credential, the pairing key, the tool token and upload keys on the target', async () => {
     // A self-hosted source (`local`), imported as a hosted id, as the move to the hosted service.
     const source = await openStore(engine, SELF_HOSTED_WORKSPACE_ID)

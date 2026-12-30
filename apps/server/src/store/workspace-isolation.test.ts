@@ -361,34 +361,6 @@ const sessionsGroup: Group = {
         )
       },
     },
-    pushDevices: {
-      read: async ({ store }) => ({
-        one: await store.pushDevices.get('sign-in-alice'),
-        own: await store.pushDevices.ofMember(sessions.ALICE),
-        members: (await store.pushDevices.membersWithActivities()).sort(),
-      }),
-      write: async ({ store }) => {
-        const devices = store.pushDevices
-        const alice = await devices.get('sign-in-alice')
-        if (!alice) throw new Error('the seed has a phone')
-        await devices.saveActivity(alice, { ...alice, sentHash: 'moved' })
-        // Alice's phone signs in again: it takes its tokens along.
-        await devices.save({ ...alice, signInId: 'sign-in-new' }, alice)
-        await devices.dropToken('deviceToken', 'device-alice', Date.parse(LATER))
-        await devices.removeSignIn('sign-in-alice')
-        await devices.removeMember(sessions.BOB)
-        await devices.removeOtherBundles('com.example.none')
-        await devices.removeAll()
-      },
-    },
-    workSummary: {
-      read: async ({ store, tag }) => ({
-        live: await store.workSummary.liveOf(sessions.owner(tag)),
-        asking: await store.workSummary.askingOf(sessions.owner(tag)),
-        progress: await store.workSummary.progressOf([sessions.iss(1), sessions.iss(2)]),
-        coordinators: await store.workSummary.coordinatorsOf([sessions.sid(1), sessions.sid(2)]),
-      }),
-    },
     layout: {
       read: async ({ store }) => ({
         snapshot: await store.layout.getSnapshot(sessions.ALICE),

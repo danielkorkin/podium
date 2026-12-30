@@ -92,7 +92,6 @@ describe('every procedure, command and entry point has an explicit support rule'
       'credentials.serverAiStatus',
       'settings.secretPresence',
       'vault.status',
-      'applePush.settings',
     ]) {
       expect([path, SUPPORT_PROCEDURE_RULES.get(path)]).toEqual([path, 'deny'])
     }

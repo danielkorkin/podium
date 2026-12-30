@@ -446,9 +446,6 @@ export const TEXT_COLUMN_CLASSES: Readonly<Record<string, TableTextClasses>> = {
     timestamp: 'updated_at',
     text: 'projector workspace_id',
   },
-  push_devices: {
-    text: 'sign_in_id user_id bundle_id environment device_token start_token activity_id activity_token sent_hash sent_attention workspace_id',
-  },
   saved_prompts: {
     timestamp: 'created_at updated_at',
     text: 'id owner_user_id repo_id name text created_by updated_by workspace_id',

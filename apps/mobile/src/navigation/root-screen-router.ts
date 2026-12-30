@@ -8,12 +8,7 @@ import type {
 } from 'expo-router/react-navigation'
 
 /** These routes are presented by the native root layout, above its card stack. */
-export const ROOT_SHEET_ROUTES = [
-  'new-issue',
-  'launch/[issueId]',
-  'inspect/[issueId]',
-  'settings',
-] as const
+export const ROOT_SHEET_ROUTES = ['new-issue', 'launch/[issueId]', 'inspect/[issueId]'] as const
 
 export function isRootSheetRoute(name: string): boolean {
   return ROOT_SHEET_ROUTES.some((sheet) => sheet === name)
@@ -36,7 +31,7 @@ export function appStackState(
 
 function isRootScreen(href: Href): boolean {
   const path = typeof href === 'string' ? href : href.pathname
-  return /^\/(?:session|issue|mission|projects|automations|workflows)\//.test(path)
+  return /^\/(?:session|issue|mission)\//.test(path)
 }
 
 /**

@@ -124,22 +124,21 @@ export function DeckVitalsLine({
 
 /** Disjoint done, working and waiting segments over a track; the rest is to do. */
 export function DeckGauge({ vitals, height = 8 }: { vitals: DeckVitals; height?: number }) {
-  // Exact colors for this mode: under the chat's header a dynamic fill kept the mode before.
-  const done = useLiveInk(deckColor.gaugeDone)
-  const working = useLiveInk(deckColor.gaugeWorking)
-  const waiting = useLiveInk(deckColor.gaugeWaiting)
-  const todo = useLiveInk(deckColor.gaugeTodo)
   const total = Math.max(1, vitals.total)
   const parts = [
-    ['done', vitals.done, done],
-    ['working', vitals.working, working],
-    ['waiting', vitals.waiting, waiting],
-    ['todo', vitals.todo, todo],
+    ['done', vitals.done, deckColor.gaugeDone],
+    ['working', vitals.working, deckColor.gaugeWorking],
+    ['waiting', vitals.waiting, deckColor.gaugeWaiting],
+    ['todo', vitals.todo, deckColor.gaugeTodo],
   ] as const
   return (
     <View
       // Desktop keeps a neutral track when nothing is counted yet.
-      style={[styles.gauge, { height }, vitals.total === 0 && { backgroundColor: todo }]}
+      style={[
+        styles.gauge,
+        { height },
+        vitals.total === 0 && { backgroundColor: deckColor.gaugeTodo },
+      ]}
       testID="deck-gauge"
       aria-hidden
     >

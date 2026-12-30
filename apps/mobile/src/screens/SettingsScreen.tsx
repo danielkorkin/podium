@@ -32,20 +32,9 @@ import { useConnected, useHttpOrigin } from '../client/hooks'
 import { hostedBuild } from '../client/hosted-build'
 import { useServerProfile } from '../client/ServerProfileGate'
 import { useMobileShell } from '../client/shell'
-import { useSettleHeld } from '../client/undo-hold'
 import { Icon } from '../components/Icon'
 import { InsetGroup } from '../components/InsetGroup'
-import {
-  type AppIcon,
-  Check,
-  ChevronRight,
-  Info,
-  Layers,
-  Monitor,
-  Plus,
-  Trash2,
-} from '../components/icons'
-import { PlaceRows } from '../components/kit/PlaceRows'
+import { type AppIcon, Check, ChevronRight, Info, Monitor, Plus, Trash2 } from '../components/icons'
 import { OutboxRecoveryPanel } from '../components/OutboxRecoveryPanel'
 import { PressableScale } from '../components/PressableScale'
 import { Screen } from '../components/Screen'
@@ -53,7 +42,6 @@ import { useContentBottomInset } from '../hooks/useContentBottomInset'
 import { useLayoutMargin } from '../hooks/useLayoutMargin'
 import { useBuildStamp } from '../lib/build-stamp'
 import { useAgeNow } from '../lib/clock-hooks'
-import { developmentScreens } from '../lib/development-screens'
 import { appVersion, mobileLogging } from '../lib/logging'
 import { navigatePhonePage } from '../lib/phone-page-lifecycle'
 import { color, compactInputSize, font, grid, leading, radius, sans } from '../theme/theme'
@@ -104,7 +92,6 @@ function useAccountActions() {
   const httpOrigin = useHttpOrigin()
   const { eraseLocalData } = useMobileShell()
   const { profile, bearer, removeProfile, updateCredential } = useServerProfile()
-  const settleHeld = useSettleHeld()
   const [loggedOut, setLoggedOut] = useState(false)
   const [busy, setBusy] = useState(false)
   const unsyncedChangeCount = useSettingsUnsyncedChangeCount()
@@ -173,9 +160,7 @@ function useAccountActions() {
     }
   }
 
-  const removeCurrent = () => settleHeld(askToRemove, 'remove this server')
-
-  const askToRemove = () => {
+  const removeCurrent = () => {
     Alert.alert(
       `Remove ${profile.name}?`,
       'Podium will first revoke this phone session, then remove the connection and its offline data from this phone.',
@@ -238,11 +223,7 @@ function useAccountActions() {
 
   const requestLogout = () => {
     if (logoutDisabled) return
-    settleHeld(askToSignOut, 'sign out')
-  }
-
-  const askToSignOut = () => {
-    if (unsyncedChangeCount !== null && unsyncedChangeCount > 0) {
+    if (unsyncedChangeCount > 0) {
       Alert.alert(
         'Sign out with unsynced changes?',
         unsyncedChangeCount === 1
@@ -328,7 +309,7 @@ const SettingsHome = observer(function SettingsHome() {
     <Screen
       title="Settings"
       large={native}
-      onBack={() => (router.canGoBack() ? router.back() : router.replace('/work'))}
+      onBack={native ? undefined : () => router.back()}
       backAs="text"
       backLabel="Done"
     >
@@ -412,37 +393,6 @@ const SettingsHome = observer(function SettingsHome() {
             ) : null}
           </Card>
 
-          <PlaceRows
-            title="This phone and your account"
-            links={[
-              { place: 'notifications', href: '/settings/notifications' },
-              { place: 'account', href: '/settings/account' },
-              { place: 'members', href: '/settings/members' },
-            ]}
-          />
-          <PlaceRows
-            title="Agents"
-            links={[
-              { place: 'credentials', href: '/settings/credentials' },
-              { place: 'agentDefaults', href: '/settings/agent-defaults' },
-              { place: 'agentRules', href: '/settings/agent-rules' },
-              { place: 'memory', href: '/settings/memory' },
-              { place: 'prompts', href: '/settings/prompts' },
-              { place: 'skills', href: '/settings/skills' },
-              { place: 'tools', href: '/settings/tools' },
-            ]}
-          />
-          <PlaceRows
-            title="Projects and machines"
-            links={[
-              { place: 'projectSettings', href: '/settings/projects' },
-              { place: 'projectRules', href: '/settings/project-rules' },
-              { place: 'machines', href: '/settings/machines' },
-              { place: 'keepAwake', href: '/settings/keep-awake' },
-              { place: 'updates', href: '/settings/updates' },
-            ]}
-          />
-
           <GroupHeader label="About" />
           <Card>
             <NavRow
@@ -451,13 +401,6 @@ const SettingsHome = observer(function SettingsHome() {
               value={hostedBuild.staging ? `${appVersion()} · Staging` : appVersion()}
               onPress={() => router.push('/settings/version')}
             />
-            {developmentScreens ? (
-              <NavRow
-                icon={Layers}
-                label="Gallery"
-                onPress={() => router.push('/settings/gallery')}
-              />
-            ) : null}
           </Card>
 
           {native && !isEphemeralOverride ? (

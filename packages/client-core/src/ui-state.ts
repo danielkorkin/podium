@@ -215,12 +215,8 @@ export const CLIENT_DEVICE_LOCAL_UI_KEYS = [
    * origins — the VPS lane — is replicated instead (`podium.onboarding.vps`).
    */
   'podium.onboarding.active',
-  /** Answers and merges this phone still holds: they are sent from here, never from elsewhere. */
-  'podium.phone.undoHold',
 ] as const
 
-/** The phone's undo hold (`apps/mobile/src/lib/undo-hold.ts`). */
-export const UNDO_HOLD_KEY = 'podium.phone.undoHold'
 /** The phone launch sheet's local draft — see CLIENT_DEVICE_LOCAL_UI_KEYS. */
 export const NEW_WORK_MODEL_KEY = 'podium.newWork.model'
 export const NEW_WORK_EFFORT_KEY = 'podium.newWork.effort'

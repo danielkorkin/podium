@@ -397,10 +397,6 @@ export const TABLE_MANIFEST = {
     'natural',
     'no owner today; UNIQUE(prefix) becomes per workspace, so two workspaces may both use POD',
   ),
-  push_devices: workspace(
-    'natural',
-    "the Apple push tokens of a member's iPhones, keyed by the device sign-in that sent them (POD-177)",
-  ),
   saved_prompts: workspace('random', 'follows its owner (users row) or its project (repo id)'),
   repos: workspace(
     'derived',
@@ -877,8 +873,6 @@ export const WORKSPACE_META_KEYS: readonly KeyPattern[] = [
   // Immutable hosted deployment grants, one per machine and publication.
   { prefix: 'updates.hosted-grant.v1:' },
   { key: 'machines.fleet-channel.v1' },
-  // The public half of the Apple push configuration (POD-177); the key is in workspace_secrets.
-  { key: 'applePush.config' },
   // An import's progress row (POD-9039, modules/workspace-package/importer.ts), gone once it ends.
   { key: 'workspace_import.v1' },
 ]
@@ -904,8 +898,6 @@ export const WORKSPACE_SECRET_KEYS: readonly KeyPattern[] = [
   { key: 'sessionTools.tokenKey' },
   // The key of machine upload tokens (POD-9060).
   { key: 'machineUploads.tokenKey' },
-  // The server owner's Apple push key (POD-177).
-  { key: 'applePush.signingKey' },
   // A member's native login snapshot while it moves to a machine.
   { prefix: 'native-login-transfer:' },
 ]

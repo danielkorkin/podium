@@ -4,20 +4,42 @@ import {
   type SignInPrompt,
 } from '@podium/client-core/accounts'
 import { useServerCapabilities } from '@podium/client-core/react/server-capabilities'
-import { useContext, useEffect, useRef, useState } from 'react'
-import { Linking, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native'
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context'
+import { useEffect, useRef, useState } from 'react'
+import { Linking, Platform, StyleSheet, Text, TextInput, View } from 'react-native'
 import { login, logout } from '../client/auth'
 import { useServerProfile } from '../client/server-profile-context'
+import { AsciiWordmark } from '../components/AsciiWordmark'
 import { HostedSignInButton } from '../components/HostedSignInButton'
 import { KeyboardAvoidingRoot } from '../components/KeyboardAvoidingRoot'
-import { AppText } from '../components/kit/AppText'
-import { Button } from '../components/kit/Button'
-import { useLargeText } from '../components/kit/use-scaled'
-import { PodiumMark } from '../components/PodiumMark'
 import { PressableScale } from '../components/PressableScale'
-import { color, radius, space } from '../theme/theme'
-import { textVariant } from '../theme/type'
+import { WorkingMark } from '../components/WorkingMark'
+import { color, font, mono, monoLabel } from '../theme/theme'
+
+/**
+ * The web login screen (LoginGate spec 2b) ported 1:1 [POD-131]: ASCII
+ * static wordmark, mono host label, fused input bar with the
+ * terracotta submit square, and the mono status line underneath. The screen
+ * keeps the product's ASCII identity while structural colors follow the active
+ * iOS appearance before authentication just as they do after it.
+ */
+const C = {
+  bg: color.bg,
+  bar: color.surface,
+  border: color.borderStrong,
+  accent: color.claude,
+  accentText: '#2b1208',
+  success: color.successText,
+  successFill: color.success,
+  error: color.danger,
+  errorText: color.dangerText,
+  waiting: color.needsYouText,
+  text: color.text,
+  textDim: color.textDim,
+  textFaint: color.textFaint,
+  placeholder: color.textMicro,
+} as const
+
+type LoginState = 'empty' | 'typing' | 'busy' | 'error' | 'ok'
 
 function originHost(httpOrigin: string): string {
   try {
@@ -50,9 +72,6 @@ export function LoginScreen({
   const [email, setEmail] = useState('')
   const passwordInput = useRef<TextInput>(null)
   const [password, setPassword] = useState('')
-  const [shown, setShown] = useState(false)
-  const insets = useContext(SafeAreaInsetsContext)
-  const large = useLargeText()
   const [busy, setBusy] = useState(false)
   const [savingCredential, setSavingCredential] = useState(false)
   const [ok, setOk] = useState(false)
@@ -84,7 +103,7 @@ export function LoginScreen({
         profile.workspaceId,
       ).catch(() => ({
         ok: false as const,
-        error: 'Podium could not reach the server. Try again.',
+        error: "couldn't reach the server — try again",
       }))
       // Leaving sign-in must not install a late response over the selected
       // server's credential. Only revoke the new token from this attempt.
@@ -95,7 +114,7 @@ export function LoginScreen({
         return
       }
       if (!result.ok) {
-        setError(result.error.replace(/^✗\s*/, ''))
+        setError(result.error.startsWith('✗') ? result.error : `✗ ${result.error}`)
         return
       }
       try {
@@ -111,8 +130,8 @@ export function LoginScreen({
         const detail = cause instanceof Error ? cause.message : String(cause)
         setError(
           revoked
-            ? `Could not save this session: ${detail}`
-            : `This phone could not save the session or end it. Remove this phone in Settings, then Account, on your computer: ${detail}`,
+            ? `✗ Could not save this session: ${detail}`
+            : `✗ Session storage and remote revocation failed. Revoke this phone from Settings → Account: ${detail}`,
         )
       }
     } finally {
@@ -122,62 +141,76 @@ export function LoginScreen({
     }
   }
 
-  const host = originHost(httpOrigin)
-  const openAccountPage = (page: Parameters<typeof accountPageUrl>[1]) => {
-    const url = accountPageUrl(capabilities, page)
-    if (url) void Linking.openURL(url)
-  }
-  const forgot =
-    prompt === 'password' && setupRoutes
-      ? 'Forgot it? Run podium setup on the computer that runs Podium.'
-      : 'Forgot your password? Ask an admin for a reset link.'
+  const state: LoginState = ok
+    ? 'ok'
+    : busy
+      ? 'busy'
+      : error
+        ? 'error'
+        : password
+          ? 'typing'
+          : 'empty'
+  const statColor =
+    state === 'ok'
+      ? C.success
+      : state === 'error'
+        ? C.errorText
+        : state === 'busy'
+          ? '#34d399'
+          : state === 'typing'
+            ? C.textDim
+            : C.waiting
+  const statText =
+    state === 'ok'
+      ? '✓ signed in — welcome back'
+      : state === 'error'
+        ? (error ?? '')
+        : state === 'busy'
+          ? 'verifying…'
+          : state === 'typing'
+            ? 'press ⏎ to sign in'
+            : prompt === 'password'
+              ? 'waiting on you — enter your password'
+              : 'waiting on you — enter your email and password'
+  const btnGlyph = state === 'ok' ? '✓' : '→'
 
   return (
     <KeyboardAvoidingRoot
-      // The top inset sits outside the scroll area, so nothing scrolls under the status bar.
-      style={[styles.root, { paddingTop: insets?.top ?? 0 }]}
+      style={styles.root}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       automaticOffset
     >
-      <ScrollView
-        contentContainerStyle={[
-          styles.content,
-          {
-            paddingTop: space.xl,
-            paddingBottom: (insets?.bottom ?? 0) + space.lg,
-          },
-        ]}
-        keyboardShouldPersistTaps="handled"
-      >
-        <PodiumMark />
-        <View style={styles.heading}>
-          <AppText variant="title" accessibilityRole="header">
-            {`Sign in to ${hosted ? 'Podium Cloud' : profile.name}`}
-          </AppText>
-          {!hosted && host !== profile.name ? <AppText tone="dim">{host}</AppText> : null}
-        </View>
-        {notice && !ok ? <AppText accessibilityRole="alert">{notice}</AppText> : null}
-        {repairNeeded ? (
-          <AppText accessibilityRole="alert">
-            {hosted
-              ? 'Pair this phone again.'
-              : 'This phone needs to pair again after the server upgrade.'}{' '}
-            On a signed-in computer, open Settings, then Account, to create a new pairing code.
-          </AppText>
-        ) : null}
-        {capabilities.passwordSignIn ? (
-          <View style={styles.form}>
-            {prompt === 'email-password' ? (
+      <AsciiWordmark color={ok ? C.success : C.text} fontSize={3.9} />
+      <Text style={styles.host}>
+        {`Sign in to ${hosted ? 'Podium Cloud' : originHost(httpOrigin)}`.toUpperCase()}
+      </Text>
+      {notice && !ok && (
+        <Text accessibilityRole="alert" style={[styles.status, { color: C.textDim }]}>
+          {notice}
+        </Text>
+      )}
+      {repairNeeded && (
+        <Text accessibilityRole="alert" style={[styles.status, { color: C.textDim }]}>
+          {hosted
+            ? 'Pair this phone again.'
+            : 'This phone needs to pair again after the server upgrade.'}{' '}
+          On a signed-in computer, open Settings → Account to create a new pairing code.
+        </Text>
+      )}
+      {capabilities.passwordSignIn && (
+        <>
+          {prompt === 'email-password' && (
+            <View style={[styles.form, error ? styles.formError : null]}>
               <TextInput
                 accessibilityLabel="Email"
-                style={[field, styles.input, error ? styles.wrong : null]}
+                style={styles.input}
                 value={email}
                 onChangeText={(value) => {
                   setEmail(value)
                   if (error) setError(null)
                 }}
                 placeholder="Email"
-                placeholderTextColor={color.textDim}
+                placeholderTextColor={C.placeholder}
                 keyboardType="email-address"
                 autoComplete="email"
                 textContentType="username"
@@ -186,145 +219,202 @@ export function LoginScreen({
                 returnKeyType="next"
                 onSubmitEditing={() => passwordInput.current?.focus()}
               />
-            ) : null}
-            <View style={[styles.input, styles.password, error ? styles.wrong : null]}>
-              <TextInput
-                ref={passwordInput}
-                accessibilityLabel="Password"
-                style={[field, styles.passwordText]}
-                value={password}
-                onChangeText={(value) => {
-                  setPassword(value)
-                  if (error) setError(null)
-                }}
-                placeholder={prompt === 'password' && !large ? 'Enter your password' : 'Password'}
-                placeholderTextColor={color.textDim}
-                secureTextEntry={!shown}
-                textContentType="password"
-                autoCapitalize="none"
-                autoCorrect={false}
-                returnKeyType="go"
-                onSubmitEditing={() => void submit()}
-              />
-              <PressableScale
-                accessibilityRole="button"
-                accessibilityLabel={shown ? 'Hide password' : 'Show password'}
-                onPress={() => setShown((value) => !value)}
-                style={styles.show}
-              >
-                <AppText variant="callout" strong>
-                  {shown ? 'Hide' : 'Show'}
-                </AppText>
-              </PressableScale>
             </View>
-            {error ? (
-              <AppText variant="callout" tone="red" accessibilityRole="alert">
-                {error}
-              </AppText>
-            ) : null}
-            <Button
-              kind="primary"
-              label={ok ? 'Signed in' : 'Sign in'}
-              busy={busy}
-              disabled={!password && !ok}
-              onPress={() => void submit()}
+          )}
+          <View style={[styles.form, error ? styles.formError : null]}>
+            <TextInput
+              ref={passwordInput}
+              accessibilityLabel="Password"
+              style={styles.input}
+              value={password}
+              onChangeText={(v) => {
+                setPassword(v)
+                if (error) setError(null)
+              }}
+              placeholder="Password"
+              placeholderTextColor={C.placeholder}
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+              onSubmitEditing={() => void submit()}
             />
+            <PressableScale
+              accessibilityRole="button"
+              accessibilityLabel="Log in"
+              disabled={(!password && !ok) || busy}
+              onPress={() => void submit()}
+              style={[
+                styles.submit,
+                ok ? { backgroundColor: C.successFill } : null,
+                { opacity: (password && !busy) || ok ? 1 : 0.45 },
+              ]}
+            >
+              {state === 'busy' ? (
+                <WorkingMark size={16} tint={C.accentText} label={null} />
+              ) : (
+                <Text style={styles.submitGlyph}>{btnGlyph}</Text>
+              )}
+            </PressableScale>
           </View>
-        ) : null}
-        {!ok && capabilities.passwordReset === 'admin-link' ? (
-          <AppText variant="footnote" tone="dim">
-            {forgot}
-          </AppText>
-        ) : null}
-        {!ok && capabilities.accountUrl ? (
-          <View style={styles.more}>
-            {prompt === 'email-password' &&
-              capabilities.providers.map((provider) => (
-                <HostedSignInButton
-                  key={provider}
-                  server={httpOrigin}
-                  signInUrl={accountPageUrl(capabilities, 'sign-in')}
-                  workspaceId={profile.workspaceId}
-                  label={`Continue with ${provider === 'google' ? 'Google' : 'GitHub'}`}
-                />
-              ))}
-            {capabilities.passwordReset === 'mail' ? (
-              <LinkText
-                label="Forgot password?"
-                onPress={() => openAccountPage('forgot-password')}
+          <View style={styles.statusRow} accessibilityRole={error ? 'alert' : undefined}>
+            {state !== 'busy' ? (
+              <View style={[styles.dot, { backgroundColor: statColor }]} />
+            ) : null}
+            <Text style={[styles.status, { color: statColor }]}>{statText}</Text>
+          </View>
+        </>
+      )}
+      {!ok && capabilities.passwordReset === 'admin-link' && (
+        <Text style={styles.status}>
+          {prompt === 'password' && setupRoutes
+            ? 'Forgot it? Run podium setup on the machine that runs Podium.'
+            : 'Forgot your password? Ask an admin for a reset link.'}
+        </Text>
+      )}
+      {!ok && capabilities.accountUrl && (
+        <>
+          {prompt === 'email-password' &&
+            capabilities.providers.map((provider) => (
+              <HostedSignInButton
+                key={provider}
+                server={httpOrigin}
+                signInUrl={accountPageUrl(capabilities, 'sign-in')}
+                workspaceId={profile.workspaceId}
+                label={`Continue with ${provider === 'google' ? 'Google' : 'GitHub'}`}
               />
-            ) : null}
-            {capabilities.selfSignUp ? (
-              <LinkText label="Create account" onPress={() => openAccountPage('sign-up')} />
-            ) : null}
-          </View>
-        ) : null}
-        {!ok && onChangeServer ? (
-          <Button
-            kind="plain"
-            label={hosted ? 'Change connection' : 'Use another server'}
-            disabled={savingCredential}
-            onPress={() => {
-              active.current = false
-              onChangeServer()
-            }}
-          />
-        ) : null}
-      </ScrollView>
+            ))}
+          {capabilities.passwordReset === 'mail' && (
+            <Text
+              accessibilityRole="link"
+              style={styles.status}
+              onPress={() => {
+                const url = accountPageUrl(capabilities, 'forgot-password')
+                if (url) void Linking.openURL(url)
+              }}
+            >
+              Forgot password?
+            </Text>
+          )}
+          {capabilities.selfSignUp && (
+            <Text
+              accessibilityRole="link"
+              style={styles.status}
+              onPress={() => {
+                const url = accountPageUrl(capabilities, 'sign-up')
+                if (url) void Linking.openURL(url)
+              }}
+            >
+              Create account
+            </Text>
+          )}
+        </>
+      )}
+      {!ok && onChangeServer ? (
+        <PressableScale
+          accessibilityRole="button"
+          accessibilityLabel={hosted ? 'Change connection' : 'Change server'}
+          disabled={savingCredential}
+          onPress={() => {
+            active.current = false
+            onChangeServer()
+          }}
+          style={styles.changeServer}
+        >
+          <Text style={styles.changeServerText}>
+            {hosted ? 'Change connection' : 'Change server'}
+          </Text>
+        </PressableScale>
+      ) : null}
     </KeyboardAvoidingRoot>
   )
 }
 
-function LinkText({ label, onPress }: { label: string; onPress: () => void }) {
-  return (
-    <AppText strong accessibilityRole="link" style={styles.link} onPress={onPress}>
-      {label}
-    </AppText>
-  )
-}
-
-// A line height pushes one line of text in an iOS field off its middle.
-const { lineHeight: _lineHeight, ...field } = textVariant.body.style
-
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: color.bg },
-  content: {
-    flexGrow: 1,
+  root: {
+    flex: 1,
+    backgroundColor: C.bg,
+    alignItems: 'center',
     justifyContent: 'center',
-    gap: space.lg,
-    paddingHorizontal: space.xl,
-    maxWidth: 560,
+    gap: 20,
+    padding: 24,
+    // Above the keyboard the form can be taller than the page: scroll it from
+    // the top instead of pushing the logo under the clock.
+    ...(Platform.OS === 'web'
+      ? ({
+          justifyContent: 'safe center',
+          overflowY: 'auto',
+          paddingTop: 'max(24px, env(safe-area-inset-top))',
+        } as object)
+      : null),
+  },
+  host: {
+    ...monoLabel(),
+    letterSpacing: 1.4,
+    color: C.textFaint,
+  },
+  form: {
     width: '100%',
-    alignSelf: 'center',
-  },
-  heading: { gap: space.xs },
-  form: { gap: space.md },
-  input: {
-    minHeight: 50,
-    paddingHorizontal: space.lg,
-    borderRadius: radius.button,
-    borderCurve: 'continuous',
+    maxWidth: 520,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     borderWidth: 1,
-    borderColor: color.borderStrong,
-    backgroundColor: color.card,
-    color: color.text,
+    borderColor: C.border,
+    borderRadius: 13,
+    backgroundColor: C.bar,
+    paddingVertical: 6,
+    paddingRight: 6,
+    paddingLeft: 18,
   },
-  password: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 0 },
-  passwordText: {
+  formError: {
+    borderColor: C.error,
+  },
+  input: {
     flex: 1,
     minWidth: 0,
-    minHeight: 48,
-    paddingLeft: space.lg,
-    color: color.text,
+    ...mono(400),
+    fontSize: font.body,
+    letterSpacing: 1,
+    color: C.text,
+    paddingVertical: 8,
   },
-  wrong: { borderColor: color.danger },
-  show: {
-    alignSelf: 'stretch',
-    minWidth: 60,
-    paddingHorizontal: space.md,
+  submit: {
+    width: 42,
+    height: 42,
+    borderRadius: 9,
+    backgroundColor: C.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  more: { gap: space.sm },
-  link: { paddingVertical: 11, textAlign: 'center' },
+  submitGlyph: {
+    ...mono(600),
+    color: C.accentText,
+    fontSize: 16,
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    minHeight: 20,
+  },
+  dot: {
+    width: 7,
+    height: 7,
+    borderRadius: 99,
+  },
+  status: {
+    ...mono(400),
+    color: C.textDim,
+    fontSize: font.tiny,
+  },
+  changeServer: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  changeServerText: {
+    ...mono(500),
+    color: C.text,
+    fontSize: font.small,
+  },
 })

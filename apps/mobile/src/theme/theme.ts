@@ -1,153 +1,147 @@
 import { Platform } from 'react-native'
 import { fontFaces } from './font-family'
-import { fills, grounds, inks, onGold, type Swatch, solidGlass } from './palette'
-import { adaptiveColor } from './platform-colors'
+import { adaptiveColor, semanticColor } from './platform-colors'
 
 export { adaptiveColor } from './platform-colors'
 
-/** The plain values behind the main tokens, for native consumers that need a string. */
 export const appearancePalette = {
   light: {
-    bg: grounds.ground.light,
-    sunken: grounds.code.light,
-    surface: grounds.card.light,
-    raised: grounds.raised.light,
-    text: inks.ink.light,
-    body: inks.ink.light,
-    dim: inks.secondary.light,
+    bg: '#ffffff',
+    sunken: '#f2f2f7',
+    surface: '#ffffff',
+    raised: '#f2f2f7',
+    text: '#000000',
+    body: '#1c1c1e',
+    dim: '#3c3c43',
   },
   dark: {
-    bg: grounds.ground.dark,
-    sunken: grounds.code.dark,
-    surface: grounds.card.dark,
-    raised: grounds.raised.dark,
-    text: inks.ink.dark,
-    body: inks.ink.dark,
-    dim: inks.secondary.dark,
+    bg: '#16171a',
+    sunken: '#191a1e',
+    surface: '#23262d',
+    raised: '#252830',
+    text: '#f2f3f5',
+    body: '#d7dae0',
+    dim: '#a8adb6',
   },
 } as const
 
-/** One dynamic color from a palette row. iOS repaints it when the appearance changes. */
-const dynamic = (row: Swatch) => adaptiveColor(row.light, row.dark, row.highLight, row.highDark)
-
-const ground = dynamic(grounds.ground)
-const card = dynamic(grounds.card)
-const raised = dynamic(grounds.raised)
-const code = dynamic(grounds.code)
-const goldWash = dynamic(grounds.goldWash)
-const goldWashEdge = dynamic(fills.goldWashEdge)
-const ink = dynamic(inks.ink)
-const secondary = dynamic(inks.secondary)
-const goldText = dynamic(inks.gold)
-const blueText = dynamic(inks.blue)
-const redText = dynamic(inks.red)
-const blueWash = dynamic(fills.blueWash)
-const redWash = dynamic(fills.redWash)
-const line = dynamic(fills.line)
-const pressed = dynamic(fills.pressed)
-
 /**
- * COLOR BY MEANING. See README.md in this folder for when to use what.
+ * Podium's status and identity colors remain explicit while UIKit owns the
+ * structural chassis. The web/Android fallback stays on the established Dark
+ * Ink ramp, so this native migration does not repaint unsupported renderers.
  *
- * - Gold: it needs the person, or it is the one main action on the screen. Nothing else.
- * - Blue: working, or done.
- * - Red: failed or stopped, and actions that cannot be undone.
- * - Text: `text` and `textDim`. There is no third grey.
- *
- * New code uses the names in the first block. The rest are older names that point at the same
- * values, so screens that have not been redrawn yet already have the new colors.
+ * Bisque is the primary action and attention signal, blue means active work,
+ * red is destructive, and terracotta identifies Claude.
  */
 export const color = {
-  // Grounds
-  /** The screen. */
-  bg: ground,
-  /** A list group or card on the screen. */
-  card,
-  /** A sheet. */
-  sheet: dynamic(grounds.sheet),
-  /** A secondary button, a track, an empty segment. */
-  raised,
-  /** Code and logs inside a card. */
-  code,
-  /** Pressed row or control. */
-  pressed,
-  // Text
-  text: ink,
-  textDim: secondary,
-  // Lines
-  /** Between rows, and around a plain option. */
-  border: line,
-  borderStrong: dynamic(fills.lineStrong),
-  // Gold: needs you, or the one main action
-  accent: fills.gold.light,
-  onAccent: onGold.ink,
-  onAccentDim: onGold.secondary,
-  accentEdge: dynamic(fills.goldEdge),
-  needsYou: fills.gold.light,
-  needsYouText: goldText,
-  needsYouBg: goldWash,
-  needsYouBorder: goldWashEdge,
-  // Blue: working or done
-  working: dynamic(fills.blue),
-  workingText: blueText,
-  workingBg: blueWash,
-  /** In review, as text or a fill. */
-  review: dynamic(inks.review),
-  // Red: failed, stopped, destructive
-  danger: dynamic(fills.red),
-  dangerText: redText,
-  dangerBg: redWash,
-  // Chat
-  userBubble: dynamic(fills.bubble),
-  onUserBubble: '#ffffff',
-  /** Bars and buttons where the system has no Liquid Glass. */
-  glass: dynamic(solidGlass.fill),
-  glassEdge: dynamic(solidGlass.edge),
+  // UIKit owns the structural chassis and resolves appearance and contrast.
+  bg: semanticColor('systemBackground', appearancePalette.dark.bg),
+  bgGradientTop: semanticColor('systemBackground', appearancePalette.dark.bg),
+  bgSunken: semanticColor('secondarySystemBackground', appearancePalette.dark.sunken),
+  /** The conversation field. It sits on the screen ground (systemBackground:
+   *  pure black in dark mode, as the chat board draws it); a grey field here
+   *  read as #1c1c1e under the chat. The name outlived the groove. */
+  engraved: semanticColor('systemBackground', appearancePalette.dark.bg),
+  /** Compact section bars, key-bar strip — lifted just above the ground. */
+  bar: semanticColor('secondarySystemBackground', '#1b1d21'),
+  /** Agent-roster band tier. */
+  rail: semanticColor('tertiarySystemBackground', '#1e2024'),
+  // Legacy alias used by older components; same as surface.
+  bgRaised: semanticColor('secondarySystemBackground', appearancePalette.dark.surface),
+
+  // Surfaces
+  surface: semanticColor('secondarySystemBackground', appearancePalette.dark.surface),
+  surfaceHigh: semanticColor('tertiarySystemBackground', appearancePalette.dark.raised),
+  surfacePressed: semanticColor('systemFill', '#2c3038'),
+  /** Raised chips ("New Claude in podium"), neutral ID-square fill. */
+  elevated: semanticColor('tertiarySystemBackground', appearancePalette.dark.raised),
+  glass: semanticColor('secondarySystemBackground', 'rgba(27, 29, 33, 0.78)'),
+  /** Grouped lists (Settings): the ground and the inset card on it, as UIKit draws them. */
+  groupedBg: semanticColor('systemGroupedBackground', appearancePalette.dark.bg),
+  groupedCard: semanticColor('secondarySystemGroupedBackground', appearancePalette.dark.surface),
+  // Legacy aliases
+  card: semanticColor('secondarySystemBackground', appearancePalette.dark.surface),
+  cardPressed: semanticColor('systemFill', '#2c3038'),
+
+  // Seam / hairline tiers — row rules → panel/bar seams → chip rims. iOS draws
+  // its system separator; elsewhere a translucent white that reads on both the
+  // ground and the raised card (an opaque grey matched the card and vanished).
+  border: semanticColor('separator', 'rgba(255, 255, 255, 0.1)'),
+  borderStrong: semanticColor('opaqueSeparator', '#3a3f48'),
+  hairline: semanticColor('separator', 'rgba(255, 255, 255, 0.1)'),
+  /** Hairlines on the #1b1d21 bars. */
+  hairlineBar: semanticColor('separator', 'rgba(255, 255, 255, 0.1)'),
+  fill: semanticColor('systemFill', 'rgba(120, 120, 128, 0.36)'),
+  secondaryFill: semanticColor('secondarySystemFill', 'rgba(120, 120, 128, 0.32)'),
+  tertiaryFill: semanticColor('tertiarySystemFill', 'rgba(118, 118, 128, 0.24)'),
+  quaternaryFill: semanticColor('quaternarySystemFill', 'rgba(116, 116, 128, 0.18)'),
   clear: 'transparent',
 
-  // ---- Older names, same values. Do not use them in new code. ----
-  bgGradientTop: ground,
-  bgSunken: code,
-  engraved: ground,
-  bar: ground,
-  rail: card,
-  bgRaised: card,
-  surface: card,
-  surfaceHigh: raised,
-  surfacePressed: pressed,
-  elevated: raised,
-  groupedBg: ground,
-  groupedCard: card,
-  cardPressed: pressed,
-  hairline: line,
-  hairlineBar: line,
-  fill: raised,
-  secondaryFill: raised,
-  tertiaryFill: raised,
-  quaternaryFill: raised,
-  body: ink,
-  textFaint: secondary,
-  textMicro: secondary,
-  label: secondary,
-  accentSoft: goldWash,
-  accentBorder: goldWashEdge,
+  // Ink — six steps, the web's whole ramp. By LIGHTNESS (contrast vs `bg`):
+  // text 16.5 · body 13.1 · textDim 8.1 · label 6.5 · textFaint 5.3 ·
+  // textMicro 3.9. The bottom two land LIGHTER than the navy theme's did:
+  // metadata has to hold above 5:1 on a ground that is itself lighter now.
+  text: semanticColor('label', appearancePalette.dark.text),
+  body: semanticColor('label', appearancePalette.dark.body),
+  textDim: semanticColor('secondaryLabel', appearancePalette.dark.dim),
+  textFaint: semanticColor('tertiaryLabel', '#848a94'),
+  /** Micro labels, hints. */
+  textMicro: semanticColor('tertiaryLabel', '#6f7580'),
+  /** Mono section labels (project names). */
+  label: semanticColor('secondaryLabel', '#949aa4'),
+
+  // Accent = bisque. One signal everywhere (The Signal Rule).
+  accent: '#d9b477',
+  accentSoft: 'rgba(217, 180, 119, 0.13)',
+  accentBorder: 'rgba(217, 180, 119, 0.45)',
+  /** The fill's own lightness ±5 points, hue and chroma held — the same throw
+   *  the yellow gradient had, so a filled button keeps its modelling. */
   accentGradient: ['#dfc08c', '#d3a861'] as const,
-  accentTint: goldText,
-  accentText: onGold.ink,
-  needsYouSoft: goldWash,
-  workingSoft: blueWash,
-  success: dynamic(fills.blue),
-  successText: blueText,
-  idle: secondary,
-  idleSoft: raised,
-  idleBg: raised,
-  dangerSoft: redWash,
-  info: dynamic(fills.blue),
+  /** Ink on the accent is always Dark Ink — never white. */
+  onAccent: '#16171a',
+  /** Every accent `color:` — tinted labels, the lit ⏎ key, attention text.
+   *  Same value as {@link accent} since the swap (rule 3), kept under its own
+   *  name because the call sites mean different things by it. */
+  accentTint: adaptiveColor('#765114', '#d9b477', '#5e4110', '#e1c392'),
+  // Legacy alias
+  accentText: '#16171a',
+
+  // Attention semantics — semantic signal colors
+  needsYou: '#d9b477',
+  needsYouSoft: 'rgba(217, 180, 119, 0.12)',
+  needsYouBorder: 'rgba(217, 180, 119, 0.4)',
+  needsYouBg: 'rgba(217, 180, 119, 0.12)',
+  /** "Waiting on you" as a `color:` — the write of {@link accentTint}, kept
+   *  under its own name so the SIGNAL stays legible at the call site.
+   *  `needsYou` above remains the fill (dots, spines, bars). */
+  needsYouText: adaptiveColor('#765114', '#d9b477', '#5e4110', '#e1c392'),
+  /** What is MOVING — spinners, live rings, meters. Superade has no green. */
+  working: '#6f9dff',
+  workingText: adaptiveColor('#0057b8', '#6f9dff', '#004693', '#99b9ff'),
+  workingSoft: 'rgba(111, 157, 255, 0.13)',
+  workingBg: 'rgba(111, 157, 255, 0.13)',
+  /** Host/health dots, quota bars, done ✓ — the settled blue behind the
+   *  moving one; blue is the calm "all good". */
+  success: '#2a62f0',
+  successText: adaptiveColor('#1d4ed8', '#6f9dff', '#173ead', '#99b9ff'),
+  idle: '#949aa4',
+  idleSoft: 'rgba(148, 154, 164, 0.12)',
+  idleBg: 'rgba(148, 154, 164, 0.12)',
+  danger: '#e5303f',
+  dangerText: adaptiveColor('#b42318', '#ff6673', '#8e1c13', '#ff9fa7'),
+  dangerSoft: 'rgba(229, 48, 63, 0.12)',
+  dangerBg: 'rgba(229, 48, 63, 0.12)',
+  /** User / YOU rail blue. */
+  info: '#2a62f0',
+  /** Claude brand terracotta. */
   claude: '#d97757',
-  claudeText: dynamic(inks.claude),
+  claudeText: adaptiveColor('#9f3e23', '#e58d70', '#7e311c', '#ecaa94'),
+
+  // Chat
   userBubbleGradient: ['#2452c9', '#1c41a4'] as const,
-  assistantBubble: card,
-  toolText: secondary,
+  userBubble: '#1f47b0',
+  assistantBubble: semanticColor('secondarySystemBackground', '#23262d'),
+  toolText: semanticColor('tertiaryLabel', '#6f7580'),
 } as const
 
 /**
@@ -171,18 +165,9 @@ export const space = {
  * System glass, the tab bar and sheets keep the shapes UIKit draws.
  */
 export const radius = {
-  /** Groups, panels and cards on the screen. */
-  group: 26,
-  /** Buttons, answer options and fields. */
-  button: 14,
-  /** The top corners of a sheet. */
-  sheet: 38,
-  /** Code blocks and thumbnails inside a card. */
-  block: 12,
-  // ---- Older names. New code uses the three above, or `full` for a capsule. ----
-  card: 14,
+  card: 8,
   /** Inset-grouped list cards follow the iOS 26 native List shape. */
-  insetGroup: Platform.OS === 'ios' ? 26 : 14,
+  insetGroup: Platform.OS === 'ios' ? 26 : 8,
   control: 6,
   inner: 4,
   xs: 5,
@@ -336,17 +321,17 @@ export const tone: Record<AttentionTone, { fg: string; bg: string; border: strin
   working: {
     fg: color.workingText,
     bg: color.workingSoft,
-    border: color.working,
+    border: 'rgba(111, 157, 255, 0.35)',
   },
   idle: {
     fg: color.idle,
     bg: color.idleSoft,
-    border: color.border,
+    border: 'rgba(148, 154, 164, 0.3)',
   },
   danger: {
     fg: color.dangerText,
     bg: color.dangerSoft,
-    border: color.danger,
+    border: 'rgba(229, 48, 63, 0.4)',
   },
   accent: {
     fg: color.accentTint,

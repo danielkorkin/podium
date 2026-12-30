@@ -1,15 +1,9 @@
 import { act, cleanup, render, waitFor } from '@testing-library/react'
-import { SplashScreen } from 'expo-router'
 import { type EffectCallback, useEffect } from 'react'
 import { Animated, Text } from 'react-native'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useSearchLaunchTransition } from '../components/list-search-bar.ios'
-import {
-  LAUNCH_LOGO_AFTER_MS,
-  LAUNCH_TRANSITION_BUDGET_MS,
-  LaunchBoundary,
-  useLaunchReadySignal,
-} from './launch'
+import { LAUNCH_TRANSITION_BUDGET_MS, LaunchBoundary, useLaunchReadySignal } from './launch'
 
 const motion = vi.hoisted(() => ({ reduced: true }))
 vi.mock('react-native', async (importOriginal) => {
@@ -54,13 +48,13 @@ describe('LaunchBoundary', () => {
       </LaunchBoundary>,
     )
 
-    expect(view.getAllByTestId('podium-launch-overlay')).toHaveLength(1)
+    expect(view.getAllByLabelText('Podium')).toHaveLength(1)
     view.rerender(
       <LaunchBoundary fontsReady={false}>
         <RouteProbe ready />
       </LaunchBoundary>,
     )
-    expect(view.getAllByTestId('podium-launch-overlay')).toHaveLength(1)
+    expect(view.getAllByLabelText('Podium')).toHaveLength(1)
 
     view.rerender(
       <LaunchBoundary fontsReady>
@@ -68,30 +62,8 @@ describe('LaunchBoundary', () => {
       </LaunchBoundary>,
     )
 
-    await waitFor(() => expect(view.queryByTestId('podium-launch-overlay')).toBeNull())
+    await waitFor(() => expect(view.queryByLabelText('Podium')).toBeNull())
     expect(view.getByText('cached work')).toBeTruthy()
-  })
-
-  it('shows no logo on a normal start, and the loading screen on a long one', async () => {
-    vi.useFakeTimers()
-    const hide = vi.mocked(SplashScreen.hideAsync)
-    hide.mockClear()
-    const route = (ready: boolean) => (
-      <LaunchBoundary fontsReady>
-        <RouteProbe ready={ready} />
-      </LaunchBoundary>
-    )
-    const view = render(route(false))
-    act(() => vi.advanceTimersByTime(LAUNCH_LOGO_AFTER_MS - 1))
-    expect(view.queryByTestId('boot-splash')).toBeNull()
-    expect(hide).not.toHaveBeenCalled()
-    act(() => vi.advanceTimersByTime(1))
-    // The system's launch screen goes too: it would cover the progress.
-    expect(view.getByTestId('boot-splash')).toBeTruthy()
-    expect(hide).toHaveBeenCalledTimes(1)
-    view.rerender(route(true))
-    await act(async () => vi.advanceTimersByTime(1))
-    expect(view.queryByTestId('boot-splash')).toBeNull()
   })
 
   it('releases the first Work tap while the native launch fade is still finishing', async () => {
@@ -103,7 +75,8 @@ describe('LaunchBoundary', () => {
         <RouteProbe ready={false} />
       </LaunchBoundary>,
     )
-    const overlay = view.getByTestId('podium-launch-overlay')
+    const overlay = view.getByTestId('boot-splash').parentElement
+    if (!overlay) throw new Error('Launch overlay is missing')
     expect(getComputedStyle(overlay).pointerEvents).toBe('none')
 
     view.rerender(
@@ -114,7 +87,7 @@ describe('LaunchBoundary', () => {
     await waitFor(() => expect(start).toHaveBeenCalled())
     // The UI-thread animation's completion can wait behind JS startup work.
     // Its still-mounted, nearly transparent overlay must not eat the tap.
-    expect(view.getByTestId('podium-launch-overlay')).toBe(overlay)
+    expect(view.getByTestId('boot-splash').parentElement).toBe(overlay)
     expect(getComputedStyle(overlay).pointerEvents).toBe('none')
     expect(view.getByText('cached work')).toBeTruthy()
   })
@@ -127,10 +100,11 @@ describe('LaunchBoundary', () => {
       </LaunchBoundary>,
     )
     expect(search.canTuck).toBe(true)
-    const overlay = view.getByTestId('podium-launch-overlay')
+    const overlay = view.getByTestId('boot-splash').parentElement
+    if (!overlay) throw new Error('Launch overlay is missing')
     expect(getComputedStyle(overlay).pointerEvents).toBe('none')
     act(() => search.onReady())
-    await waitFor(() => expect(view.queryByTestId('podium-launch-overlay')).toBeNull())
+    await waitFor(() => expect(view.queryByTestId('boot-splash')).toBeNull())
     expect(search.canTuck).toBe(false)
     expect(view.getByText('native list')).toBeTruthy()
   })
@@ -143,11 +117,11 @@ describe('LaunchBoundary', () => {
       </LaunchBoundary>
     )
     const view = render(route(false))
-    await waitFor(() => expect(view.queryByTestId('podium-launch-overlay')).toBeNull())
+    await waitFor(() => expect(view.queryByTestId('boot-splash')).toBeNull())
     view.rerender(route(true))
     expect(search.canTuck).toBe(false)
     act(() => search.onReady())
-    expect(view.queryByTestId('podium-launch-overlay')).toBeNull()
+    expect(view.queryByTestId('boot-splash')).toBeNull()
   })
 
   it('releases reveal after 500ms and revokes native preparation before visible content can move', async () => {
@@ -161,13 +135,13 @@ describe('LaunchBoundary', () => {
     const view = render(route(false))
     act(() => vi.advanceTimersByTime(2_000))
     expect(search.canTuck).toBe(true)
-    expect(view.getByTestId('podium-launch-overlay')).toBeTruthy()
+    expect(view.getByTestId('boot-splash')).toBeTruthy()
     view.rerender(route(true))
     act(() => vi.advanceTimersByTime(LAUNCH_TRANSITION_BUDGET_MS - 1))
     expect(search.canTuck).toBe(true)
     await act(async () => vi.advanceTimersByTime(1))
     expect(search.canTuck).toBe(false)
-    expect(view.queryByTestId('podium-launch-overlay')).toBeNull()
+    expect(view.queryByTestId('boot-splash')).toBeNull()
     // A late native completion retires the probe without another reveal hold.
     act(() => search.onReady())
     expect(search.canTuck).toBe(false)
@@ -187,7 +161,8 @@ describe('LaunchBoundary', () => {
     await act(async () => vi.advanceTimersByTime(LAUNCH_TRANSITION_BUDGET_MS))
     expect(start).toHaveBeenCalledTimes(1)
     expect(search.canTuck).toBe(false)
-    const overlay = view.getByTestId('podium-launch-overlay')
+    const overlay = view.getByTestId('boot-splash').parentElement
+    if (!overlay) throw new Error('Launch overlay is missing')
     expect(getComputedStyle(overlay).pointerEvents).toBe('none')
     act(() => search.onReady())
     expect(search.canTuck).toBe(false)
@@ -208,9 +183,9 @@ describe('LaunchBoundary', () => {
       </LaunchBoundary>,
     )
     expect(search.canTuck).toBe(true)
-    expect(view.getByTestId('podium-launch-overlay')).toBeTruthy()
+    expect(view.getByTestId('boot-splash')).toBeTruthy()
     act(() => search.onReady())
-    await waitFor(() => expect(view.queryByTestId('podium-launch-overlay')).toBeNull())
+    await waitFor(() => expect(view.queryByTestId('boot-splash')).toBeNull())
   })
 
   it('releases an unfinished native transition when its tab leaves', async () => {
@@ -223,6 +198,6 @@ describe('LaunchBoundary', () => {
     const view = render(route(true))
     expect(search.canTuck).toBe(true)
     view.rerender(route(false))
-    await waitFor(() => expect(view.queryByTestId('podium-launch-overlay')).toBeNull())
+    await waitFor(() => expect(view.queryByTestId('boot-splash')).toBeNull())
   })
 })

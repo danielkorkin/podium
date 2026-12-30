@@ -11,10 +11,7 @@ that, and nothing typed there exists on anyone else's machine.
 | --- | --- |
 | Build number (`CFBundleVersion`) | `expo.ios.buildNumber` — bump before each archive |
 | Marketing version (`CFBundleShortVersionString`) | `expo.version` |
-| Signing team (`DEVELOPMENT_TEAM`) | `expo.ios.appleTeamId`; [override it for your own build](#building-under-your-own-apple-team) |
-| Bundle ID, widget bundle ID, app group | `expo.ios.bundleIdentifier`; the other two are derived from it in [`release/ios-identity.js`](../apps/mobile/release/ios-identity.js) |
-| Widget extension target, Live Activity support | the `expo-widgets` entry in `expo.plugins`, filled in by [`app.config.js`](../apps/mobile/app.config.js) |
-| Push entitlement | added by `expo-widgets` and `expo-notifications`; removed by [`plugins/with-push-capability.js`](../apps/mobile/plugins/with-push-capability.js) when `PODIUM_IOS_PUSH=0` |
+| Signing team (`DEVELOPMENT_TEAM`) | `expo.ios.appleTeamId` |
 | Export-compliance answer | `expo.ios.infoPlist.ITSAppUsesNonExemptEncryption` — `false` keeps TestFlight from asking on every build |
 | Dark-only UI | `expo.userInterfaceStyle` |
 | Permission strings | `expo.ios.infoPlist.NS*UsageDescription` |
@@ -34,83 +31,6 @@ The scheme is **`Podium`**. Builds 1–10 came off a project generated under the
 If dependency setup used a custom `BUN_INSTALL_CACHE_DIR`, follow
 [custom Bun install caches](#custom-bun-install-caches) before running the native build commands.
 
-## The two targets
-
-The app contains a second program, the **widget extension**. It draws the Home Screen widgets, the
-Lock Screen card and the Dynamic Island. Apple treats it as its own product, so it has its own
-bundle ID and provisioning profile:
-
-| | App | Widget extension |
-| --- | --- | --- |
-| Xcode target | `Podium` | `ExpoWidgetsTarget` (the name `expo-widgets` gives it) |
-| Bundle ID | `dev.podium.mobile` | `dev.podium.mobile.widgets` |
-| Capabilities | App Groups, Push Notifications | App Groups |
-| App group | `group.dev.podium.mobile` | `group.dev.podium.mobile` |
-| App Store profile | `Podium App Store` | `Podium Widgets App Store` |
-
-Both carry the same version and build number; Apple rejects an upload where they differ. The widget
-layouts are in [`apps/mobile/src/widgets`](../apps/mobile/src/widgets). The app writes them to the
-app group once its first screen is up, so a widget has nothing to show until the app has been opened
-once.
-
-### What must exist in Apple's developer portal
-
-An Account Holder or Admin does this once, at
-[Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources). Until it is
-done, `check` and every release build fail and name the missing profile.
-
-1. **Identifiers → App Groups:** register `group.dev.podium.mobile`.
-2. **Identifiers → App IDs → `dev.podium.mobile`:** turn on **App Groups**, press **Configure** and
-   pick that group. Turn on **Push Notifications**. Save. This invalidates the app's current
-   profiles.
-3. **Identifiers → App IDs:** register an App ID of type **App**, explicit bundle ID
-   `dev.podium.mobile.widgets`, with **App Groups** set to the same group. It needs no push.
-4. **Profiles → `Podium App Store`:** edit it, keep the same name and the Apple Distribution
-   certificate CI uses, and generate it again.
-5. **Profiles:** create an **App Store Connect** profile named exactly `Podium Widgets App Store`
-   for `dev.podium.mobile.widgets`, with the same certificate.
-
-No second app record is needed in App Store Connect, and no push certificate: a server sends with
-an APNs **key** (`.p8`), which its owner enters in Podium and which is never part of the app.
-
-## Building under your own Apple team
-
-Podium's IDs belong to Podium's Apple team, so your own build needs your own. Put them in
-`apps/mobile/.env.local`, which git ignores and every Expo command reads:
-
-```sh
-PODIUM_IOS_BUNDLE_ID=com.example.podium
-PODIUM_IOS_TEAM_ID=ABCDE12345
-# Optional; the default is group.<your bundle ID>
-# PODIUM_IOS_APP_GROUP=group.com.example.podium
-# With a free Apple account, which has no push:
-# PODIUM_IOS_PUSH=0
-```
-
-The widget extension becomes `<your bundle ID>.widgets`. Sign in to your team under Xcode →
-Settings → Accounts, connect the iPhone, then:
-
-```sh
-cd apps/mobile
-bunx expo prebuild -p ios --clean      # --clean, because the IDs are written into the project
-bunx expo run:ios --device --configuration Release
-```
-
-Xcode's automatic signing registers the two bundle IDs, the app group and the profiles for you.
-Run `prebuild --clean` again after any change to these values. For TestFlight, create an app record
-for your bundle ID in App Store Connect, then archive and export with automatic signing:
-
-```sh
-xcodebuild -workspace ios/Podium.xcworkspace -scheme Podium -configuration Release \
-  -destination 'generic/platform=iOS' -archivePath /tmp/Podium.xcarchive \
-  -allowProvisioningUpdates archive
-xcodebuild -exportArchive -archivePath /tmp/Podium.xcarchive -allowProvisioningUpdates \
-  -exportOptionsPlist release/ExportOptions.self-build.plist -exportPath /tmp/Podium-export
-```
-
-Push works only between a server and an app of the **same** Apple team. With your own build, create
-the APNs key in your team and enter your bundle ID with it on your server.
-
 ## Releasing from GitHub Actions
 
 The **iOS TestFlight** workflow ([`.github/workflows/ios-testflight.yml`](../.github/workflows/ios-testflight.yml))
@@ -119,7 +39,7 @@ in Actions, choose **Use workflow from** (the branch or tag) and a mode.
 
 | Mode | What it does |
 | --- | --- |
-| `check` | Read-only App Store Connect preflight: the app record, the two signing profiles, the **Founders** TestFlight group and the next build number. |
+| `check` | Read-only App Store Connect preflight: the app record, the signing profile, the **Founders** TestFlight group and the next build number. |
 | `archive` | Install, `expo prebuild -p ios --clean`, archive, sign, export an App Store IPA. The IPA and dSYMs are kept as a run artifact for 14 days. Nothing is uploaded. |
 | `upload` | The same archive, exported straight to App Store Connect with `testFlightInternalTestingOnly` (Xcode's **TestFlight Internal Only**). Such a build can only reach internal testers; it can never go to external testing or the App Store. The job then waits until Apple has processed the build and checks that it reached the **Founders** group. |
 
@@ -132,13 +52,12 @@ one run.
 
 **Signing.** Manual, the standard CI setup: the Apple Distribution certificate from
 `APPLE_CERTIFICATE`, imported with Apple's WWDR G3 intermediate into a throwaway keychain, and the
-App Store provisioning profiles `Podium App Store` and `Podium Widgets App Store`, which the job
-downloads by name. Only the generated project's app and widget targets are switched to those
-profiles (`apps/mobile/release/manual-signing.py`, which also selects Apple's production push
-service); CocoaPods targets stay unsigned. Xcode's automatic
+App Store provisioning profile named `Podium App Store`, which the job downloads by name. The
+generated project's app target alone is switched to that profile
+(`apps/mobile/release/manual-signing.py`); CocoaPods targets stay unsigned. Xcode's automatic
 signing is not used: it creates a development certificate per machine, which a throwaway keychain
 loses after one run. The API key only reads profiles and uploads builds. When the certificate is
-renewed, a team admin regenerates both profiles under the same names.
+renewed, a team admin regenerates the profile under the same name.
 
 **TestFlight group.** Builds reach testers through the internal group **Founders**, which has
 automatic distribution turned on. Add testers there in App Store Connect.

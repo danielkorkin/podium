@@ -10,7 +10,6 @@
   <key>provisioningProfiles</key>
   <dict>
     <key>dev.podium.mobile</key><string>Podium App Store</string>
-    <key>dev.podium.mobile.widgets</key><string>Podium Widgets App Store</string>
   </dict>
   <!-- The build number comes from app.json (`ios.buildNumber`); Xcode must not
        invent its own, or the uploaded build stops matching the source. -->

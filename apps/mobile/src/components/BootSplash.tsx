@@ -1,14 +1,15 @@
-import { StyleSheet, View } from 'react-native'
-import { color, radius, space } from '../theme/theme'
-import { AppText } from './kit/AppText'
-import { PodiumMark } from './PodiumMark'
+import { StyleSheet, Text, View } from 'react-native'
+import { color, mono, monoLabel, radius } from '../theme/theme'
+import { AsciiWordmark } from './AsciiWordmark'
 
 /**
- * What a long start shows: the mark, what is being loaded, and how far it is when that is known.
- * Never part of a normal start, which opens on saved data (see `client/launch`).
+ * Cold-start splash — the web AsciiLoader ported [POD-131]: the wordmark
+ * reveals cell-by-cell with a sparkle then settles, over a static mono loading
+ * label. Shown while fonts load, the replica hydrates, and the auth probe runs
+ * (the app previously showed a blank dark view in these gaps).
  */
 export function BootSplash({
-  label = 'Loading',
+  label = 'LOADING',
   detail,
   progress,
 }: {
@@ -23,24 +24,15 @@ export function BootSplash({
     // `aria-busy` beside `accessibilityState`: react-native-web 0.21 reads only
     // the former, so the web build announced no state at all. [POD-1664]
     <View style={styles.root} accessibilityState={{ busy: true }} aria-busy testID="boot-splash">
-      <PodiumMark />
-      <AppText variant="callout" tone="dim" style={styles.words}>
-        {label}
-      </AppText>
-      {detail ? (
-        <AppText variant="footnote" tone="dim" style={styles.words}>
-          {detail}
-        </AppText>
-      ) : null}
+      <AsciiWordmark color={color.text} fontSize={5.5} variant="reveal" />
+      <Text style={styles.label}>{`${label}...`}</Text>
+      {detail ? <Text style={styles.detail}>{detail}</Text> : null}
       {measuredProgress !== null ? (
         <View
           style={styles.track}
-          // The `aria-` names: react-native-web reads only those, and iOS reads them too.
-          role="progressbar"
-          aria-label="Workspace loading progress"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(measuredProgress * 100)}
+          accessibilityRole="progressbar"
+          accessibilityLabel="Workspace loading progress"
+          accessibilityValue={{ min: 0, max: 100, now: Math.round(measuredProgress * 100) }}
         >
           <View style={[styles.fill, { width: `${measuredProgress * 100}%` }]} />
         </View>
@@ -55,16 +47,30 @@ const styles = StyleSheet.create({
     backgroundColor: color.bg,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: space.md,
-    paddingHorizontal: space.xl,
+    gap: 18,
   },
-  words: { textAlign: 'center' },
+  label: {
+    ...monoLabel(),
+    letterSpacing: 2,
+    color: color.label,
+  },
+  detail: {
+    ...mono(400),
+    marginTop: -10,
+    color: color.textFaint,
+    fontSize: 11,
+  },
   track: {
     width: 152,
-    height: 4,
+    height: 3,
+    marginTop: -8,
     overflow: 'hidden',
     borderRadius: radius.full,
-    backgroundColor: color.raised,
+    backgroundColor: color.border,
   },
-  fill: { height: '100%', borderRadius: radius.full, backgroundColor: color.working },
+  fill: {
+    height: '100%',
+    borderRadius: radius.full,
+    backgroundColor: color.workingText,
+  },
 })

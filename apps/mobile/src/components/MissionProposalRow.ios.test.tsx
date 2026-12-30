@@ -414,7 +414,7 @@ it('only reveals proposal actions on the trailing edge and never commits a full 
   ).toEqual(['Start', 'Backlog', 'Dismiss'])
   const dismiss = within(trailing).getByRole('button', { name: 'Dismiss' })
   expect(dismiss.dataset.nativeRole).toBeUndefined()
-  expect(dismiss.dataset.tint).toBe('#f0525f')
+  expect(dismiss.dataset.tint).toBe('#e5303f')
   expect(
     within(screen.getByTestId('long-press-menu')).getByRole('button', { name: 'Dismiss' }).dataset
       .nativeRole,

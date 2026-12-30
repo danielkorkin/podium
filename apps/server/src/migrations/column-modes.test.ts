@@ -67,9 +67,6 @@ const BOOLEAN_COLUMNS = [
   'memory_facts.pinned',
   'memory_facts.said_by_person',
   'messages.expects_response',
-  // An iPhone that gets no readable text, and a burst of work that had its card (POD-177).
-  'push_devices.burst_used',
-  'push_devices.private',
   'quota_windows.partial',
   // The saved terminal activity: active and busy (POD-7679, POD-8050).
   'session_activity.active',

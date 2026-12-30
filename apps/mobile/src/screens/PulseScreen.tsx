@@ -21,10 +21,8 @@ import { NativePicker } from '../components/action-sheet-native'
 import { Icon } from '../components/Icon'
 import { ChevronDown } from '../components/icons'
 import { SectionHeader } from '../components/instruments'
-import { PlaceRows } from '../components/kit/PlaceRows'
 import { PullToRefreshBoundary } from '../components/PullToRefreshBoundary'
 import { Screen } from '../components/Screen'
-import { useSettingsAction } from '../components/settings-action'
 import { useContentBottomInset } from '../hooks/useContentBottomInset'
 import { useLayoutMargin } from '../hooks/useLayoutMargin'
 import { useMinimizeTabBarOnScroll } from '../hooks/useMinimizeTabBarOnScroll'
@@ -70,7 +68,6 @@ import { type PulseFeed, usePulseFeed } from './usePulseFeed'
 
 export const PulseScreen = observer(function PulseScreen() {
   const pool = useMobilePool()
-  const settings = useSettingsAction()
   const pulse = useOpeningView(pool, createPulseView)
   const costs = pulse?.costs
   const feed = usePulseFeed(pulse)
@@ -121,7 +118,7 @@ export const PulseScreen = observer(function PulseScreen() {
 
   return (
     <Screen
-      title="Usage"
+      title="Pulse"
       grouped
       large
       subtitle={cold && pulse?.usageFailed ? 'No reading' : pulseSubtitle(hero, range, cold)}
@@ -129,7 +126,6 @@ export const PulseScreen = observer(function PulseScreen() {
       {...(Platform.OS === 'ios'
         ? {
             actions: [
-              ...settings,
               {
                 label: `Range: ${rangeLabel(range)}`,
                 title: rangeShort(range),
@@ -181,13 +177,6 @@ export const PulseScreen = observer(function PulseScreen() {
             onRetry={feed.reload}
             onOpenTask={onOpenTask}
             buildStamp={buildStamp.text}
-          />
-          <PlaceRows
-            links={[
-              { place: 'planHistory', href: '/usage/plans' },
-              { place: 'taskCosts', href: '/usage/tasks' },
-              { place: 'providers', href: '/usage/providers' },
-            ]}
           />
         </ScrollView>
       </PullToRefreshBoundary>

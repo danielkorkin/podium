@@ -124,10 +124,9 @@ export interface SessionsCommands<_TApi extends PodiumClientApi = PodiumClientAp
    * Answer a session's question (POD-6415): a `session.answer` effect record,
    * created at once (never queued; an answer is online-only). Resolves with its
    * id once the server holds it; how the delivery went is the record's
-   * `result`, which a caller waits for (`awaitAnswer`). A caller that may send the
-   * same answer again passes its own `effectId` (`eff_…`) each time: it is done once.
+   * `result`, which a caller waits for (`awaitAnswer`).
    */
-  answer: (sessionId: SessionId, answer: SessionAnswer, effectId?: string) => Promise<string>
+  answer: (sessionId: SessionId, answer: SessionAnswer) => Promise<string>
   archive: (sessionId: SessionId, archived: boolean) => Promise<void>
   /**
    * Start a session on an existing issue (POD-6526): its first, with its

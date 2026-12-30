@@ -10,7 +10,6 @@ import { tabsBackTitle } from '../src/navigation/back-targets'
 import { systemHeaderOptions } from '../src/navigation/native-stack'
 import { noticeScreenLayout } from '../src/navigation/notice-screen-layout'
 import { color } from '../src/theme/theme'
-import { useLiveInk } from '../src/theme/use-live-ink'
 
 /**
  * FREEZE BLURRED SCREENS (react-freeze). Every store publish used to re-render
@@ -39,7 +38,6 @@ LogBox.ignoreLogs([/Reduced motion setting is overwritten/])
 export const unstable_settings = { initialRouteName: '(tabs)' }
 
 function NativeNavigation({ reduceMotion }: RootNavigationProps) {
-  const titleInk = useLiveInk(color.text)
   return (
     <Stack
       initialRouteName="(tabs)"
@@ -60,7 +58,7 @@ function NativeNavigation({ reduceMotion }: RootNavigationProps) {
           here so that first native frame has no header or replace animation. */}
       <Stack.Screen name="index" options={{ headerShown: false, animation: 'none' }} />
       <Stack.Screen name="signed-in" options={{ headerShown: false, animation: 'none' }} />
-      <Stack.Screen name="pulse" options={{ headerShown: false, animation: 'none' }} />
+      <Stack.Screen name="search" options={{ headerShown: false, animation: 'none' }} />
       {/* The title names the tab the user is on: iOS uses it for the back
           button of every screen pushed over the tabs. */}
       <Stack.Screen
@@ -84,7 +82,7 @@ function NativeNavigation({ reduceMotion }: RootNavigationProps) {
           headerBackVisible: false,
           headerTransparent: true,
           headerShadowVisible: false,
-          headerTitleStyle: { color: titleInk },
+          headerTitleStyle: { color: color.text },
           contentStyle: { flex: 1, minHeight: 0, backgroundColor: color.groupedCard },
         }}
       />
@@ -102,7 +100,7 @@ function NativeNavigation({ reduceMotion }: RootNavigationProps) {
           headerBackVisible: false,
           headerTransparent: true,
           headerShadowVisible: false,
-          headerTitleStyle: { color: titleInk },
+          headerTitleStyle: { color: color.text },
           contentStyle: { backgroundColor: color.groupedBg },
         }}
       />
@@ -117,8 +115,6 @@ function NativeNavigation({ reduceMotion }: RootNavigationProps) {
           contentStyle: { backgroundColor: color.groupedBg },
         }}
       />
-      {/* Opened from the gear on any tab: its own stack in a sheet, closed with Done. */}
-      <Stack.Screen name="settings" options={{ presentation: 'modal', headerShown: false }} />
       <Stack.Screen
         name="mission/[missionId]/details"
         options={{

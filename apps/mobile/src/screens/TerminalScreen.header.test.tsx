@@ -151,7 +151,7 @@ it('uses one native title and subtitle without a title overlay, floating identit
   }
   expect(insetAncestors.map((node) => node.style.paddingTop)).toEqual(['103px'])
   const ground = screen.getByTestId('console-ground')
-  expect(processColor(getComputedStyle(ground).backgroundColor)).toBe(processColor('#111215'))
+  expect(processColor(getComputedStyle(ground).backgroundColor)).toBe(processColor('#16171a'))
   const bottomInsets: HTMLElement[] = []
   for (let node = canvas.parentElement; node; node = node.parentElement) {
     if (node.style.paddingBottom) bottomInsets.push(node)

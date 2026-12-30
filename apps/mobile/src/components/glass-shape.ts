@@ -2,8 +2,8 @@ import type { ReactNode } from 'react'
 import type { ColorValue, StyleProp, ViewStyle } from 'react-native'
 import { radius } from '../theme/theme'
 
-/** Corner tiers of our own glass pieces: a round or capsule button, chips, or a card (the composer). */
-export type GlassShape = 'capsule' | 'control' | 'card'
+/** The two corner tiers our own glass pieces use: chips and buttons, or a card (the composer). */
+export type GlassShape = 'control' | 'card'
 
 export interface GlassProps {
   shape?: GlassShape
@@ -15,5 +15,4 @@ export interface GlassProps {
   children?: ReactNode
 }
 
-export const glassRadius = (shape: GlassShape) =>
-  shape === 'capsule' ? radius.full : shape === 'card' ? radius.card : radius.control
+export const glassRadius = (shape: GlassShape) => (shape === 'card' ? radius.card : radius.control)

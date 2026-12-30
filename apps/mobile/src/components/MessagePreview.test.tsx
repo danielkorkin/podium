@@ -24,7 +24,7 @@ it('bounds a long lifted message inside an opaque card within the screen', () =>
   expect(style.overflowX).toBe('hidden')
   expect(style.overflowY).toBe('hidden')
   expect(style.backgroundColor).not.toBe('transparent')
-  expect(style.borderRadius).toBe('14px')
+  expect(style.borderRadius).toBe('8px')
   expect(card.textContent).toContain('A long assistant paragraph.')
 })
 

@@ -133,7 +133,6 @@ import {
 import type { MobileShell, NoticeTone } from './shell'
 import { useShellNoticeChannel } from './shell-notice-channel'
 import { MobileShellSurface, useShellErrorChannel } from './shell-surface'
-import { UndoHoldProvider } from './undo-hold'
 import { watchWorkspaceResume } from './workspace-refresh'
 
 const log = createLogger('mobile:replica')
@@ -478,7 +477,6 @@ const DEMO_SHELL: MobileShell = {
   error: null,
   notice: null,
   eraseLocalData: async () => {},
-  flushLocalData: async () => {},
 }
 
 /** The stubbed network for demo mode: the reads the fixture flows make, and
@@ -1062,15 +1060,13 @@ function LiveProvider({ children }: { children: ReactNode }) {
   // the values themselves so a shell consumer re-renders when one MOVES and not
   // when the provider re-renders for another reason (see ./shell).
   const erase = openedReplica?.erase
-  const settled = openedReplica?.settled
   const shell = useMemo<MobileShell>(
     () => ({
       error,
       notice,
       eraseLocalData: erase ?? (async () => {}),
-      flushLocalData: settled ?? (async () => {}),
     }),
-    [error, notice, erase, settled],
+    [error, notice, erase],
   )
   // A boot that failed, or one the watchdog says has been going too long, is
   // wrapped in LaunchReadyView so the launch boundary RETIRES the splash and
@@ -1097,7 +1093,7 @@ function LiveProvider({ children }: { children: ReactNode }) {
     // than dropping the user onto an empty root while storage reopens.
     return bootAttempt === 0 ? null : (
       <LaunchReadyView>
-        <BootSplash label="Trying again" />
+        <BootSplash label="RETRYING" />
       </LaunchReadyView>
     )
   }
@@ -1159,7 +1155,7 @@ function LiveProvider({ children }: { children: ReactNode }) {
           onRetry={openedReplica.syncProgress.retry}
           versionNotice={versionNotice}
         >
-          <UndoHoldProvider owner={openedReplica.principal}>{children}</UndoHoldProvider>
+          {children}
         </MobileSyncBoundary>
       </MobileShellSurface>
       {bearer && boundBoundary && boundMember && config.workspaceId === boundBoundary && (

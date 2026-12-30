@@ -74,11 +74,6 @@ export interface ServerCapabilities {
   readonly selfUpdate: boolean
   /** Reading, minting and advertising an installation update signing key. */
   readonly instanceSigningKey: boolean
-  /**
-   * Pushing to iPhones with the owner's own Apple key (POD-177). Hosted keeps sign-ins in a
-   * database the sender does not reach, so it cannot ask whether a phone is still signed in.
-   */
-  readonly applePush: boolean
   /** Moving server authority and recovering from its portable transfer journal. */
   readonly serverTransfer: boolean
   /**
@@ -120,7 +115,6 @@ export function serverCapabilities(
       serverUpdates: false,
       selfUpdate: false,
       instanceSigningKey: false,
-      applePush: false,
       serverTransfer: false,
       installationNamesWorkspace: false,
       legacyPlaintextSecrets: false,
@@ -141,7 +135,6 @@ export function serverCapabilities(
     serverUpdates: true,
     selfUpdate: true,
     instanceSigningKey: true,
-    applePush: true,
     serverTransfer: true,
     installationNamesWorkspace: true,
     legacyPlaintextSecrets: true,

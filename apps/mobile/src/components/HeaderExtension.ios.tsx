@@ -1,8 +1,10 @@
 import { BlurView } from 'expo-blur'
+import { isLiquidGlassAvailable } from 'expo-glass-effect'
 import { View } from 'react-native'
-import { liquidGlass } from '../theme/glass'
 import { Glass } from './Glass'
 import type { HeaderExtensionProps } from './HeaderExtension'
+
+const liquidGlass = isLiquidGlassAvailable()
 
 /**
  * A strip that belongs to the header (the mission status bar under the nav

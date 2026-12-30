@@ -12,7 +12,6 @@ import type {
 } from '@podium/model'
 import type { HarnessDescriptorWire } from '@podium/protocol'
 import {
-  issueMergeStatus,
   testsRunStatus,
   worktreeFreeStatus,
   worktreeSetupStatus,
@@ -628,16 +627,6 @@ export function runTestsEffect(args: {
   approve?: string
 }): EffectCreateInput {
   return { ...setUpWorktreeEffect(args), kind: testsRunStatus.kind }
-}
-
-/** A merge of the task's branch into its parent branch: the `issue.merge` machine command. */
-export function issueMergeEffect(args: { effectId: string; issueId: IssueId }): EffectCreateInput {
-  return {
-    id: args.effectId,
-    kind: issueMergeStatus.kind,
-    target: { kind: 'issue', id: args.issueId },
-    input: {},
-  }
 }
 
 /** One of those as its effect record. Only a stop takes an input (`force`). */

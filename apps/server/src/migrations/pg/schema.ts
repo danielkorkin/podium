@@ -3336,43 +3336,6 @@ export const savedPrompts = pgTable(
   ],
 )
 
-export const pushDevices = pgTable(
-  'push_devices',
-  {
-    signInId: textC('sign_in_id').notNull().$type<SqliteRow<'pushDevices'>['signInId']>(),
-    userId: textC('user_id').notNull().$type<SqliteRow<'pushDevices'>['userId']>(),
-    bundleId: textC('bundle_id').notNull().$type<SqliteRow<'pushDevices'>['bundleId']>(),
-    environment: textC('environment').notNull().$type<SqliteRow<'pushDevices'>['environment']>(),
-    private: boolean('private').notNull().$type<SqliteRow<'pushDevices'>['private']>(),
-    deviceToken: textC('device_token').$type<SqliteRow<'pushDevices'>['deviceToken']>(),
-    startToken: textC('start_token').$type<SqliteRow<'pushDevices'>['startToken']>(),
-    activityId: textC('activity_id').$type<SqliteRow<'pushDevices'>['activityId']>(),
-    activityToken: textC('activity_token').$type<SqliteRow<'pushDevices'>['activityToken']>(),
-    activityStartedAt:
-      int8('activity_started_at').$type<SqliteRow<'pushDevices'>['activityStartedAt']>(),
-    startClaimedAt: int8('start_claimed_at').$type<SqliteRow<'pushDevices'>['startClaimedAt']>(),
-    burstUsed: boolean('burst_used').notNull().$type<SqliteRow<'pushDevices'>['burstUsed']>(),
-    quietSince: int8('quiet_since').$type<SqliteRow<'pushDevices'>['quietSince']>(),
-    waitingSeenAt: int8('waiting_seen_at')
-      .notNull()
-      .$type<SqliteRow<'pushDevices'>['waitingSeenAt']>(),
-    waitingSeen: int8('waiting_seen').notNull().$type<SqliteRow<'pushDevices'>['waitingSeen']>(),
-    sentHash: textC('sent_hash').$type<SqliteRow<'pushDevices'>['sentHash']>(),
-    sentAttention: textC('sent_attention').$type<SqliteRow<'pushDevices'>['sentAttention']>(),
-    sentAt: int8('sent_at').$type<SqliteRow<'pushDevices'>['sentAt']>(),
-    holdUntil: int8('hold_until').$type<SqliteRow<'pushDevices'>['holdUntil']>(),
-    registeredAt: int8('registered_at').notNull().$type<SqliteRow<'pushDevices'>['registeredAt']>(),
-    workspaceId: textC('workspace_id').notNull().$type<SqliteRow<'pushDevices'>['workspaceId']>(),
-  },
-  (table) => [
-    primaryKey({ name: 'push_devices_pk', columns: [table.workspaceId, table.signInId] }),
-    index('idx_push_devices_user').on(table.workspaceId, table.userId),
-    uniqueIndex('idx_push_devices_device_token').on(table.workspaceId, table.deviceToken),
-    uniqueIndex('idx_push_devices_start_token').on(table.workspaceId, table.startToken),
-    uniqueIndex('idx_push_devices_activity_token').on(table.workspaceId, table.activityToken),
-  ],
-)
-
 export const serverSecrets = pgTable('server_secrets', {
   key: textC('key').primaryKey().$type<SqliteRow<'serverSecrets'>['key']>(),
   value: textC('value').notNull().$type<SqliteRow<'serverSecrets'>['value']>(),
