@@ -397,8 +397,8 @@ describe('a permission hook that waits', () => {
     await ingest.close()
   })
   const ask = (marked = true, signal?: AbortSignal) => {
-    const url = ingest.endpointFor(S)
-    const answer = fetch(marked ? `${url}?hold=permission` : url, {
+    const url = ingest.sessionEndpointFor(S)
+    const answer = fetch(marked ? `${url}&hold=permission` : url, {
       method: 'POST',
       body: JSON.stringify({ hook_event_name: 'PermissionRequest', tool_name: 'Bash' }),
       ...(signal ? { signal } : {}),
@@ -414,6 +414,7 @@ describe('a permission hook that waits', () => {
       onPayload: () => {},
       respondTo: async () => '{"ordinary":true}',
       respondTimeoutMs: 20,
+      sessionKey: (sessionId) => `key-of-${sessionId}`,
       holdPermission: async (_session, _payload, reply) => await hold(reply),
     })
   }
@@ -433,6 +434,29 @@ describe('a permission hook that waits', () => {
   it('is only a hook that says it may wait', async () => {
     await start()
     expect(await ask(false)).toBe('{"ordinary":true}')
+    expect(held).toEqual([])
+  })
+
+  it('is refused with another session’s key, and never waits without one', async () => {
+    const reported: SessionId[] = []
+    ingest = await startHookIngest({
+      port: 0,
+      onPayload: (sessionId) => void reported.push(sessionId),
+      sessionKey: (sessionId) => `key-of-${sessionId}`,
+      holdPermission: async (_session, _payload, reply) => void held.push(reply),
+    })
+    const post = async (query: string) =>
+      await fetch(`${ingest.endpointFor(S)}?${query}`, {
+        method: 'POST',
+        body: JSON.stringify({ hook_event_name: 'PermissionRequest', tool_name: 'Bash' }),
+      })
+    for (const key of ['key-of-s2', 'x', ''])
+      expect((await post(`key=${key}&hold=permission`)).status).toBe(403)
+    // Refused whole: it raised nothing for the other session.
+    expect(reported).toEqual([])
+    // An agent started before there were keys reports as ever.
+    expect(await (await post('hold=permission')).text()).toBe('{}')
+    expect(reported).toEqual([S])
     expect(held).toEqual([])
   })
 

@@ -263,9 +263,10 @@ export interface IssueCommandDeps {
   /** Whether the session is a Concertmaster right now (POD-7211): its `seat`
    *  then refuses a harness's own ask-the-user tool. Optional in bare tests. */
   isConcertmaster?(sessionId: SessionId): Promise<boolean>
-  /** Whether the person this session belongs to is away now (POD-248): its `seat` says so to
-   *  the daemon, which then lets the session's permission hooks wait for Podium's decision. */
-  personAway?(sessionId: SessionId): Promise<boolean>
+  /** Whether the person this session belongs to is away now, and until when (POD-248): its
+   *  `seat` says so to the daemon, which then lets the session's permission hooks wait for
+   *  Podium's decision. Undefined: they are not. */
+  personAway?(sessionId: SessionId): Promise<{ until?: string } | undefined>
   /** Stop every session on an issue and free its worktree (keep branch)
    * Injected from SessionLifecycle; optional in bare tests. */
   stopIssueSessions?(

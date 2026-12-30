@@ -83,6 +83,7 @@ import type {
 import { asSessionId, isProofOnlyItem, isUsageLimitError, transcriptItemRefOf } from '@podium/model'
 import {
   isPermissionHookAsk,
+  PERMISSION_RELEASE,
   PermissionAnswer,
   permissionHookAskId,
 } from '@podium/model/pending-interaction'
@@ -1274,17 +1275,17 @@ export function createTerminalRuntime(
   // -- permissions answered through the harness's own hook (POD-248) ----------
 
   /** The server's word, bounded; no word in time is a no. */
-  async function podiumDecides(sessionId: SessionId): Promise<boolean> {
+  async function podiumDecides(sessionId: SessionId): Promise<{ until?: number } | undefined> {
     let timer: TimerHandle | undefined
     try {
       return await Promise.race([
-        host.podiumDecidesPermissions?.(sessionId) ?? false,
-        new Promise<false>((resolve) => {
-          timer = host.setTimer(() => resolve(false), PERMISSION_GATE_DEADLINE_MS)
+        host.podiumDecidesPermissions?.(sessionId),
+        new Promise<undefined>((resolve) => {
+          timer = host.setTimer(() => resolve(undefined), PERMISSION_GATE_DEADLINE_MS)
         }),
       ])
     } catch {
-      return false
+      return undefined
     } finally {
       if (timer !== undefined) host.clearTimer(timer)
     }
@@ -1309,12 +1310,15 @@ export function createTerminalRuntime(
     const session = sessions.get(sessionId)
     const hook = profiles.get(sessionId)?.permissionHook
     const asked = hook?.request(payload)
+    const away =
+      session && asked && !isAskUserTool(asked.toolName)
+        ? await podiumDecides(sessionId)
+        : undefined
     if (
       !session ||
       !hook ||
       !asked ||
-      isAskUserTool(asked.toolName) ||
-      !(await podiumDecides(sessionId)) ||
+      !away ||
       // Answered or gone while the server was asked.
       reply.closed.aborted ||
       session.disposed ||
@@ -1345,23 +1349,49 @@ export function createTerminalRuntime(
       const at = new Date(host.now()).toISOString()
       settleAsk(session, id, { ev: 'answered', id, answeredBy: 'human', at })
     }
-    session.heldPermissions.set(id, {
+    const held: HeldPermission = {
       reply,
       hook,
-      limit: host.setTimer(() => {
-        if (!endHold(session, id)) return
-        reply.send('{}')
-        // The dialog stands and only the terminal answers it from here.
-        openAsk(
-          session,
-          { ...interaction, source: 'hook', answerable: 'keystroke-emulated' },
-          'live',
-        )
-      }, PERMISSION_HOLD_MAX_MS),
+      timer: undefined,
       stopWatching: () => reply.closed.removeEventListener('abort', personAnswered),
-    })
+    }
+    session.heldPermissions.set(id, held)
+    waitUntil(session, id, held, host.now() + PERMISSION_HOLD_MAX_MS, away.until)
     reply.closed.addEventListener('abort', personAnswered, { once: true })
     openAsk(session, interaction, 'live')
+  }
+
+  /** End the wait at the latest at `latest`, and when the person's time away is up. */
+  function waitUntil(
+    session: DriverSession,
+    id: string,
+    held: HeldPermission,
+    latest: number,
+    awayUntil: number | undefined,
+  ): void {
+    const end = Math.min(latest, awayUntil ?? latest)
+    held.timer = host.setTimer(
+      () => {
+        if (end === latest) return leaveToTerminal(session, id)
+        // They may have chosen a later end meanwhile.
+        void podiumDecides(session.sessionId).then((away) => {
+          if (session.heldPermissions.get(id) !== held) return
+          if (away) waitUntil(session, id, held, latest, away.until)
+          else leaveToTerminal(session, id)
+        })
+      },
+      Math.max(0, end - host.now()),
+    )
+  }
+
+  /** End the wait with no decision. The dialog stands, and only the terminal answers it. */
+  function leaveToTerminal(session: DriverSession, id: string): void {
+    const held = session.heldPermissions.get(id)
+    const interaction = session.interactions.get(id)
+    if (!held || !endHold(session, id)) return
+    held.reply.send('{}')
+    if (interaction)
+      openAsk(session, { ...interaction, source: 'hook', answerable: 'keystroke-emulated' }, 'live')
   }
 
   /** The hook waits no longer. False when it did not. */
@@ -1370,7 +1400,7 @@ export function createTerminalRuntime(
     if (!held) return false
     session.heldPermissions.delete(id)
     held.stopWatching()
-    host.clearTimer(held.limit)
+    if (held.timer !== undefined) host.clearTimer(held.timer)
     return true
   }
 
@@ -1401,6 +1431,11 @@ export function createTerminalRuntime(
     given: unknown,
     answeredBy: 'policy' | 'agent' | 'human',
   ): InteractionAnswerOutcome {
+    // The server's word that nobody decides it any more (the person is back).
+    if ((given as { kind?: unknown } | null)?.kind === PERMISSION_RELEASE.kind) {
+      leaveToTerminal(session, id)
+      return { ok: true }
+    }
     const answer = PermissionAnswer.safeParse(given).data
     if (answer?.decision !== 'allow-once' && answer?.decision !== 'deny')
       return {
@@ -4254,7 +4289,7 @@ const PERMISSION_HOOK_GONE = 'its hook no longer waits for an answer; the termin
 interface HeldPermission {
   readonly reply: HeldHookReply
   readonly hook: TerminalPermissionHook
-  readonly limit: TimerHandle
+  timer: TimerHandle | undefined
   stopWatching(): void
 }
 

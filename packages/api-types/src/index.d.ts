@@ -5353,7 +5353,7 @@ type Output_issues_monitorShow = {
 };
 type Output_issues_seat = ({
     askUserRefusal?: string | undefined;
-    assistant?: string;
+    awayUntil?: string | undefined;
     claimable?: string;
     coordinates: boolean;
     human?: string;
@@ -5362,6 +5362,7 @@ type Output_issues_seat = ({
     text: string;
 }) | ({
     askUserRefusal?: string | undefined;
+    awayUntil?: string | undefined;
     coordinates: boolean;
     coordinator: SeatCoordinator;
     kind: "below";

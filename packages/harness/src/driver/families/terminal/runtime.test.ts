@@ -62,7 +62,7 @@ import type {
   SessionId,
   TranscriptItem,
 } from '@podium/model'
-import { isPermissionHookAsk } from '@podium/model/pending-interaction'
+import { isPermissionHookAsk, PERMISSION_RELEASE } from '@podium/model/pending-interaction'
 import type { AgentObservation } from '@podium/protocol'
 import type { DaemonMessage, MachineDiagnosticReport } from '@podium/protocol/daemon'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7949,21 +7949,22 @@ describe("permissions answered through the program's hook", () => {
     for (const close of closers.splice(0)) await close()
   })
 
-  async function setUp(away: TerminalHostPorts['podiumDecidesPermissions'] = async () => true) {
+  async function setUp(away: TerminalHostPorts['podiumDecidesPermissions'] = async () => ({})) {
     const world = makeWorld()
     world.host.podiumDecidesPermissions = away
     // The virtual clock runs every timer at once; the week a hook may wait is fired by hand.
-    const limits: Array<() => void> = []
+    const limits: Array<(() => void) & { ms?: number }> = []
     const setTimer = world.host.setTimer.bind(world.host)
     world.host.setTimer = (fn, ms) => {
-      if (ms < 24 * 60 * 60_000) return setTimer(fn, ms)
-      limits.push(fn)
+      if (ms < 60 * 60_000) return setTimer(fn, ms)
+      limits.push(Object.assign(() => fn(), { ms }))
       return setTimer(() => {}, 0)
     }
     const ingest = await startHookIngest({
       port: 0,
       onPayload: world.runtime.onHookPayload,
       respondTo: world.runtime.respondToHook,
+      sessionKey: (sessionId) => `key-of-${sessionId}`,
       holdPermission: world.runtime.holdPermission,
     })
     closers.push(async () => await ingest.close())
@@ -7972,7 +7973,7 @@ describe("permissions answered through the program's hook", () => {
       const id = session.binding.sessionId
       const post = (payload: object = PUSH, options: { marked?: boolean } = {}) => {
         const abort = new AbortController()
-        const url = ingest.endpointFor(id)
+        const url = ingest.sessionEndpointFor(id)
         const body = fetch(options.marked === false ? url : permissionHoldUrl(url), {
           method: 'POST',
           body: JSON.stringify(payload),
@@ -8059,7 +8060,7 @@ describe("permissions answered through the program's hook", () => {
   })
 
   it('answers at once with no decision while the person is there', async () => {
-    const away = vi.fn(async () => false)
+    const away = vi.fn(async () => undefined)
     const { open, events } = await setUp(away)
     const s = await open()
     s.dialog({ toolName: 'Bash', detail: 'git push origin main' })
@@ -8074,7 +8075,7 @@ describe("permissions answered through the program's hook", () => {
 
   it.each([
     ['fails', async () => Promise.reject(new Error('server lost'))],
-    ['never answers', () => new Promise<boolean>(() => {})],
+    ['never answers', () => new Promise<undefined>(() => {})],
   ])('gives no decision when the server %s', async (_name, away) => {
     const { open } = await setUp(away)
     const s = await open()
@@ -8083,7 +8084,7 @@ describe("permissions answered through the program's hook", () => {
   })
 
   it('never holds an agent started before this, nor a tool that asks the person', async () => {
-    const away = vi.fn(async () => true)
+    const away = vi.fn(async () => ({}))
     const { open } = await setUp(away)
     const s = await open()
     expect(await s.post(PUSH, { marked: false }).body).toEqual({})
@@ -8197,6 +8198,41 @@ describe("permissions answered through the program's hook", () => {
     expect(world.written).toEqual([])
     world.observe(s.id, { priorPhase: 'needs_user', nextPhase: 'working' })
     expect(await s.session.interactions()).toEqual([])
+  })
+
+  it('ends the wait when the person is back', async () => {
+    const { open, events } = await setUp()
+    const s = await open()
+    const hook = s.post()
+    const [ask] = await s.held()
+    expect(await s.session.answer(ask!.id, PERMISSION_RELEASE)).toEqual({ ok: true })
+    expect(await hook.body).toEqual({})
+    expect(events().at(-1)).toMatchObject({
+      ev: 'asked',
+      interaction: { id: ask!.id, answerable: 'keystroke-emulated' },
+    })
+    expect(await s.session.answer(ask!.id, ALLOW)).toMatchObject({ ok: false })
+  })
+
+  it('ends the wait by itself when the time away is up, unless it was made longer', async () => {
+    const HOUR = 60 * 60_000
+    const away = vi.fn<NonNullable<TerminalHostPorts['podiumDecidesPermissions']>>()
+    const { world, limits, open } = await setUp(away)
+    away.mockResolvedValueOnce({ until: world.now() + 2 * HOUR })
+    const s = await open()
+    const hook = s.post()
+    const [ask] = await s.held()
+    expect(limits.at(-1)!.ms).toBeLessThanOrEqual(2 * HOUR)
+
+    away.mockResolvedValueOnce({ until: world.now() + 5 * HOUR })
+    limits.at(-1)!()
+    await vi.waitFor(() => expect(limits).toHaveLength(2))
+    expect(await s.held()).toEqual([ask])
+
+    away.mockResolvedValueOnce(undefined)
+    limits.at(-1)!()
+    expect(await hook.body).toEqual({})
+    expect(await s.session.answer(ask!.id, ALLOW)).toMatchObject({ ok: false })
   })
 
   it('gives no decision when the daemon stops, and none to a hook of the last daemon', async () => {

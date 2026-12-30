@@ -31,6 +31,7 @@ A reaction is admitted only for a semantically asynchronous effect. Atomic calle
 |---|---|---|---|---|---|
 | `locks.release-for-ended-session` | session | session: sessions (u,d; u of status) | record | worker | Release the locks a session held once it has ended. |
 | `interactions.close-for-ended-session` | session | session: sessions (u,d; u of status) | record | worker | Close the open questions of a session once it has ended. |
+| `interactions.end-permission-holds` | userPreferences | userPreferences: user_preferences (i,u; u of value) | record | worker | Leave waiting tool permissions to the terminal once their person is back. |
 | `sessions.activity-close-for-ended-session` | session | session: sessions (u,d; u of status) | record | worker | Close the activity segment of a session once it has ended. |
 | `concertmaster.record-delivered` | message | message: messages (i,u; u of delivery_status) | record | worker | Add a person's confirmed message to the Concertmaster conversation once. |
 | `concertmaster.ask-attention` | concertmasterEntry | concertmasterEntry: concertmaster_entries (i,u,d; u of status) | record | worker | Keep a Concertmaster ask's inbox notice open while the ask is. |

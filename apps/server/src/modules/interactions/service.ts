@@ -269,6 +269,11 @@ export interface InteractionServiceDeps {
    * default for a build that has not wired one.
    */
   causalFailuresOwned?(sessionId: SessionId): boolean | Promise<boolean>
+  /** A permission hook of the session began to wait (POD-248): ended again if its person came
+   *  back meanwhile (`permission-holds.ts`). Safe to repeat. */
+  permissionHookWaits?(sessionId: SessionId): Promise<void>
+  /** A person answered this held permission at the terminal. In the transaction that closes it. */
+  permissionAnsweredInTerminal?(row: InteractionRow, at: string): Promise<void>
   /**
    * THE DECLARATION-RESOLVED DRIVER FAMILY for this session. The relay reads
    * the session's existing `driverFamily` projection, which comes from the
@@ -893,6 +898,19 @@ export class InteractionService {
     /** The machine process's delivery, for a default answer to the ask it opens. */
     delivery?: InteractionDelivery,
   ): Promise<void> {
+    await this.recordInteraction(input, delivery)
+    if (
+      input.ev.ev === 'asked' &&
+      isPermissionHookAsk(input.ev.interaction.id) &&
+      input.ev.interaction.answerable === 'structured'
+    )
+      await this.deps.permissionHookWaits?.(input.sessionId)
+  }
+
+  private async recordInteraction(
+    input: { sessionId: SessionId; ev: InteractionEvent },
+    delivery?: InteractionDelivery,
+  ): Promise<void> {
     if (input.ev.ev !== 'asked') {
       await this.transact(async () => await this.applyInteractionResolved(input))
       return
@@ -985,18 +1003,27 @@ export class InteractionService {
     // A resolution for a row this server never saw is not an error: the ask may
     // predate the aggregate's knowledge of the session, or belong to a replica.
     if (!row) return
+    const at = this.deps.now()
+    // The driver names a person for the terminal and for an answer they gave in an app.
+    const inTerminal =
+      isPermissionHookAsk(row.id) &&
+      input.ev.ev === 'answered' &&
+      input.ev.answeredBy === 'human' &&
+      row.answeredBy !== 'human'
     if (row.status === 'answered') {
-      await this.deps.store.overtake(row.id, this.deps.now())
+      if ((await this.deps.store.overtake(row.id, at)) && inTerminal)
+        await this.deps.permissionAnsweredInTerminal?.(row, at)
       return
     }
     if (
       !(await this.deps.store.close(
         row.id,
         input.ev.ev === 'expired' ? 'expired' : 'superseded',
-        this.deps.now(),
+        at,
       ))
     )
       return
+    if (inTerminal) await this.deps.permissionAnsweredInTerminal?.(row, at)
     const settled = await this.deps.store.get(row.id)
     if (settled) this.announce(settled)
   }

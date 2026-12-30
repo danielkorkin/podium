@@ -25,6 +25,7 @@ export {
   isResumeTimeRecovery,
   LoginAnswer,
   LoginAsk,
+  PERMISSION_RELEASE,
   PendingInteraction,
   PendingInteractionWire,
   PermissionAnswer,

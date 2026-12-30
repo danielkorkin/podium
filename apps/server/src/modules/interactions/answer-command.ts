@@ -56,7 +56,7 @@ import type {
   InteractionAnsweredBy,
   InteractionAnswerOutcome,
 } from '@podium/protocol'
-import { isPermissionHookAsk } from '@podium/protocol'
+import { isPermissionHookAsk, type PERMISSION_RELEASE } from '@podium/protocol'
 import { SessionAnswerCommandBody, SessionAnswerCommandResult } from '@podium/protocol/daemon'
 import type { SessionStore } from '../../store'
 import type { InteractionRow } from '../../store/interactions'
@@ -85,6 +85,10 @@ export const MENU_ANSWER_START_MS = 60_000
 
 /** The one command of a claim of the question row `rowId`. */
 export const answerCommandId = (rowId: string): string => `answer:${rowId}`
+
+/** The command that ends the wait of the permission hook behind the row `rowId` (POD-248). It
+ *  answers nothing, so its end changes no row. */
+export const releaseCommandId = (rowId: string): string => `answer-release:${rowId}`
 
 /** The driver refusals that prove the answer did not land and the ask is still open. */
 const KEEPS_ASK_OPEN: ReadonlySet<string> = new Set(['delivery-failed', 'not-yet-supported'])
@@ -171,7 +175,11 @@ export async function answerMachineOf(
  */
 export async function orderAnswerCommand(
   store: SessionStore,
-  input: OrderAnswerInput,
+  input: Omit<OrderAnswerInput, 'answer'> & {
+    readonly answer: InteractionAnswer | typeof PERMISSION_RELEASE
+    /** Default: the claim's one command. */
+    readonly id?: string
+  },
 ): Promise<MachineCommandView> {
   const { row, principal } = input
   const body: StoredAnswerBody = {
@@ -189,7 +197,7 @@ export async function orderAnswerCommand(
   const created = await createMachineCommand(
     store,
     {
-      id: answerCommandId(row.id),
+      id: input.id ?? answerCommandId(row.id),
       machineId: input.machineId,
       kind: SESSION_ANSWER_COMMAND_KIND,
       partition: sessionPartition(row.sessionId),
@@ -314,6 +322,7 @@ export async function settleAnswer(
 }
 
 onCommandEnded(SESSION_ANSWER_COMMAND_KIND, async (command, ctx: CommandEndedContext) => {
+  if (command.id.startsWith(releaseCommandId(''))) return
   await settleAnswer(ctx.store, command)
 })
 

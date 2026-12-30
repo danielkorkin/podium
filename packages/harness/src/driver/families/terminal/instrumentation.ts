@@ -16,7 +16,7 @@
  * harness switch replaced by section dispatch — which is what deletes the
  * `harness-branching` violations those files carried.
  */
-import { randomUUID } from 'node:crypto'
+import { randomUUID, timingSafeEqual } from 'node:crypto'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { createServer, type RequestListener, type ServerResponse } from 'node:http'
 import { dirname } from 'node:path'
@@ -93,6 +93,8 @@ export interface HookIngest {
    */
   socketConflict?: { path: string; waitedMs: number }
   endpointFor(sessionId: SessionId): string
+  /** The address of this session's own hooks, with the session's key when there are keys. */
+  sessionEndpointFor(sessionId: SessionId): string
   /** One invocation's capability on this same listener. Re-adoption may
    * register its ring-carried id; another session cannot use that capability. */
   register(
@@ -168,6 +170,13 @@ async function listenHookSocket(
   }
 }
 
+const SESSION_KEY_PARAM = 'key'
+
+const sameKey = (given: string, own: string): boolean => {
+  const [a, b] = [Buffer.from(given), Buffer.from(own)]
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
 /** The one HTTP exchange of a hook that is kept waiting (POD-248). */
 export interface HeldHookReply {
   /** The harness ended the exchange itself: a person answered at the terminal, or it is gone. */
@@ -209,6 +218,12 @@ export async function startHookIngest(opts: {
     payload: unknown,
     signal: AbortSignal,
   ) => Promise<string | null>
+  /**
+   * The key in a session's own hook address (POD-248). A post with another session's key, or a
+   * made-up one, is refused whole. One without a key comes from an agent started before there
+   * were keys: it reports as ever, and is never kept waiting.
+   */
+  sessionKey?: (sessionId: SessionId) => string
   /**
    * A permission hook the harness lets wait (`permissionHoldUrl`, POD-248), instead of the
    * bounded responders. The response goes out when the holder sends it, `'{}'` (no decision)
@@ -269,6 +284,12 @@ export async function startHookIngest(opts: {
     // DECODE EDGE: the session id comes off the HTTP path (`/agent/<sessionId>`),
     // so this is where an untyped request segment re-enters the branded id space.
     const sessionId = asSessionId(match[1] as string)
+    const key = url.searchParams.get(SESSION_KEY_PARAM)
+    if (key !== null && opts.sessionKey && !sameKey(key, opts.sessionKey(sessionId))) {
+      res.writeHead(403)
+      res.end()
+      return
+    }
     const callbackId = url.searchParams.get('invocation')
     const callback = callbackId ? callbacks.get(callbackId) : undefined
     if (callbackId !== null && (!callback || callback.sessionId !== sessionId)) {
@@ -344,6 +365,8 @@ export async function startHookIngest(opts: {
         const holdPermission = opts.holdPermission
         if (
           holdPermission &&
+          opts.sessionKey &&
+          key !== null &&
           url.searchParams.get(PERMISSION_HOLD_PARAM) === PERMISSION_HOLD_VALUE
         ) {
           holdOpen(res, async (reply) => await holdPermission(sessionId, payload, reply))
@@ -439,6 +462,10 @@ export async function startHookIngest(opts: {
     ...(socketServer ? { socketPath: socketServer.path } : {}),
     ...(socketConflict ? { socketConflict } : {}),
     endpointFor: (sessionId) => `http://127.0.0.1:${port}/hooks/${sessionId}`,
+    sessionEndpointFor: (sessionId) => {
+      const query = opts.sessionKey ? `?${SESSION_KEY_PARAM}=${opts.sessionKey(sessionId)}` : ''
+      return `http://127.0.0.1:${port}/hooks/${sessionId}${query}`
+    },
     register(sessionId, onPayload, id = randomUUID()) {
       const previous = callbacks.get(id)
       if (previous && previous.sessionId !== sessionId)

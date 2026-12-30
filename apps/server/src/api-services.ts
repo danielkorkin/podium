@@ -85,7 +85,7 @@ import type { SignInStatesOf } from './modules/assistant-connections/sign-ins'
 import { placeAutomation } from './modules/automations/placement'
 import { automationPromptSender, recordAutomationLaunchPrompt } from './modules/automations/prompt'
 import { AutomationsService } from './modules/automations/service'
-import { isAwayNow } from './modules/away/actor'
+import { AWAY_UNTIL_PREFERENCE, isAwayNow } from './modules/away/actor'
 import type { AwayPorts } from './modules/away/away-mode'
 import { registerOverseerHandover } from './modules/away/handover-sync-write'
 import { registerOverseerPrompts } from './modules/away/prompt-sync-write'
@@ -136,6 +136,7 @@ import { HostsService } from './modules/hosts/service'
 import { type CompleteInput, complete } from './modules/inference/complete'
 import { onMachineTransport } from './modules/inference/on-machine'
 import { answerMachineOf, orderAnswerCommand } from './modules/interactions/answer-command'
+import { endHoldsUnlessAway, logAnsweredInTerminal } from './modules/interactions/permission-holds'
 import { InteractionService } from './modules/interactions/service'
 import { storedSessionDeps } from './modules/interactions/stored-session'
 import { IssueSessionRows } from './modules/issue-session-rows'
@@ -2325,7 +2326,9 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
     isConcertmaster,
     personAway: async (sessionId) => {
       const owner = (await store.sessions.getSession(sessionId))?.ownerUserId
-      return owner ? await isAwayNow(store, owner, now()) : false
+      if (!owner || !(await isAwayNow(store, owner, now()))) return undefined
+      const until = await store.settings.preferenceFor(owner, AWAY_UNTIL_PREFERENCE)
+      return typeof until === 'string' && until !== '' ? { until } : {}
     },
     stopIssueSessions: async (writer, input) => await issueSessionRows.stopIssue(writer, input),
   })
@@ -2350,6 +2353,11 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
       if (!checkpoint) return false
       return await store.events.hasCausalTurnFailure(sessionId, checkpoint.turnEpoch)
     },
+    permissionHookWaits: async (sessionId) => {
+      const owner = (await store.sessions.getSession(sessionId))?.ownerUserId
+      if (owner) await store.transact(async () => await endHoldsUnlessAway(store, owner, now()))
+    },
+    permissionAnsweredInTerminal: async (row, at) => await logAnsweredInTerminal(store, row, at),
     // The store's own items, past recorded thinking (POD-9052, POD-9056).
     readTranscript: conversationReader(storedTranscriptReader(store.chatItems)),
     policyPrincipal: () => SYSTEM_INBOX_PRINCIPAL,

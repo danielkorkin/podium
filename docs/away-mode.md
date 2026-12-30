@@ -77,7 +77,10 @@ These wait in the terminal, and are held for you:
 
 - a permission asked **before you left**, or by a session **started before Podium was updated**;
 - one that was waiting when Podium **restarted on that machine**, or that waited for a week;
-- the tool permissions of other agents that run in a terminal, such as Codex.
+- the tool permissions of Codex and other agents in a terminal.
+
+When you are back, or your end time passes, Podium stops deciding at once: what still waits is left to
+the terminal. A prompt answered in the terminal leaves the list, and the log says so.
 
 Podium gives no answer when it cannot reach its server. Nothing is allowed because something failed.
 

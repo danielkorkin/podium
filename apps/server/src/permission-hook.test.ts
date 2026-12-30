@@ -24,7 +24,9 @@ import { userCommandPrincipal } from './command-principal'
 import { HOLD_AFTER_MS } from './modules/away/away-mode'
 import { answerThroughEffect, settledResult } from './modules/interactions/answer-submit'
 import { podiumCanAnswer } from './modules/interactions/service'
+import { jobKinds } from './modules/jobs/kinds'
 import { awayFixture, disposeAwayFixtures } from './test-support/away-fixture'
+import { runJobNow } from './test-support/jobs'
 import { reportToServer } from './test-support/machine-reports'
 
 const closers: Array<() => Promise<void>> = []
@@ -48,6 +50,8 @@ async function setUp() {
     void daemon.answer(message)
   })
   let ingress = Promise.resolve()
+  /** Runs when the server has answered whether the person is away. */
+  const gate: { asked?: () => void } = {}
   const send = (message: DaemonMessage) => {
     ingress = ingress.then(async () => await f.reg.gateway.routeDaemonFrame(f.machineId, message))
   }
@@ -66,7 +70,10 @@ async function setUp() {
       // As `host-runtime.ts` asks it.
       podiumDecidesPermissions: async (sessionId: SessionId) => {
         const seat = await f.relay(sessionId, 'issues', 'seat', {})
-        return seat.ok && (seat.result as { personAway?: unknown }).personAway === true
+        const said = seat.ok ? (seat.result as { personAway?: true; awayUntil?: string }) : {}
+        gate.asked?.()
+        if (!said.personAway) return undefined
+        return said.awayUntil ? { until: Date.parse(said.awayUntil) } : {}
       },
     } as unknown as TerminalHostPorts
     const runtime = createTerminalRuntime(
@@ -77,6 +84,7 @@ async function setUp() {
     const ingest = await startHookIngest({
       port: 0,
       onPayload: runtime.onHookPayload,
+      sessionKey: (sessionId) => `key-of-${sessionId}`,
       holdPermission: runtime.holdPermission,
     })
     const command = sessionAnswerCommand({ handle: (id) => runtime.handleFor(id) })
@@ -132,7 +140,7 @@ async function setUp() {
   /** Claude Code asks whether it may run a command. */
   const asks = (sessionId: SessionId, command: string) => {
     const abort = new AbortController()
-    const decision = fetch(permissionUrl(daemon.ingest.endpointFor(sessionId)), {
+    const decision = fetch(permissionUrl(daemon.ingest.sessionEndpointFor(sessionId)), {
       method: 'POST',
       signal: abort.signal,
       body: JSON.stringify({
@@ -163,6 +171,18 @@ async function setUp() {
     await vi.waitFor(async () =>
       expect((await rows(sessionId)).find((row) => row.id === id)).toMatchObject(want),
     )
+  const holdsEnd = async () => {
+    const kind = 'reaction.interactions.end-permission-holds'
+    for (const row of await f.store.database.jobs.ofKind(f.store.workspaceId, kind)) {
+      const ran = await runJobNow(f.store.database, jobKinds, {
+        kind,
+        workspace: f.store.workspaceId,
+        key: row.key,
+        services: async () => f.reg.services,
+      })
+      if (ran?.error) throw ran.error
+    }
+  }
   const sessionId = await driven(await f.session())
   return {
     ...f,
@@ -171,12 +191,18 @@ async function setUp() {
     asks,
     rows,
     held,
+    gate,
     rowIs,
     settled,
     at: async (ms: number) => {
       vi.spyOn(Date, 'now').mockReturnValue(Date.now() + ms)
       await f.look()
       vi.restoreAllMocks()
+    },
+    /** The person turns away mode off. */
+    returns: async () => {
+      await f.save(false)
+      await holdsEnd()
     },
     /** The daemon ends and a new one takes the session over; the program lives on. */
     restartDaemon: async () => {
@@ -267,6 +293,12 @@ describe('a tool permission of a terminal session', () => {
     const row = await f.held(f.sessionId)
     hook.personAnswers()
     await f.rowIs(f.sessionId, row.id, { status: 'superseded', answeredBy: null, answer: null })
+    expect((await f.log()).filter((entry) => entry.promptId === row.id)).toEqual([
+      expect.objectContaining({
+        kind: 'noted',
+        body: 'Answered in the terminal, not by Podium: Bash: git push origin main',
+      }),
+    ])
     expect(
       await f.reg.services.interactions.answer({
         id: row.id,
@@ -314,6 +346,72 @@ describe('a tool permission of a terminal session', () => {
     ).toMatchObject({ ok: false })
     await f.rowIs(f.sessionId, row.id, { status: 'asked', answerable: 'structured' })
     hook.personAnswers()
+  })
+
+  it('held for the person and answered in the terminal leaves the held list', async () => {
+    const f = await away()
+    const hook = f.asks(f.sessionId, 'gh auth login')
+    const row = await f.held(f.sessionId)
+    await f.look()
+    const run = (await f.run())!
+    expect(await f.store.overseer.openItems(run)).toHaveLength(1)
+    hook.personAnswers()
+    await f.rowIs(f.sessionId, row.id, { status: 'superseded' })
+    expect(await f.store.overseer.openItems(run)).toEqual([])
+    expect((await f.log()).at(-1)?.body).toContain('Answered in the terminal, not by Podium')
+  })
+
+  it('is left to the terminal at once when the person is back', async () => {
+    const f = await away()
+    const hook = f.asks(f.sessionId, 'git push origin main')
+    const row = await f.held(f.sessionId)
+    await f.returns()
+    // From the commit on, before any machine heard of it.
+    expect(podiumCanAnswer((await f.store.interactions.get(row.id))!)).toBe(false)
+    expect(await hook.decision).toBeUndefined()
+    const late = await f.submit(f.overseer, 'overseer.answer', { id: row.id, options: [1] })
+    expect(JSON.stringify(late.result ?? late.error)).toContain('rejected')
+    await f.rowIs(f.sessionId, row.id, { status: 'asked', answerable: 'keystroke-emulated' })
+    expect(await f.answers(f.sessionId)).toEqual([])
+  })
+
+  it('takes back an answer that is still on its way when the person returns', async () => {
+    const f = await away()
+    const hook = f.asks(f.sessionId, 'git status')
+    const row = await f.held(f.sessionId)
+    // The machine is out of reach: the answer is ordered, and not handed over.
+    f.reg.gateway.detachDaemon(f.machineId)
+    await f.look()
+    await f.rowIs(f.sessionId, row.id, { status: 'answered', deliveredVia: 'ordered' })
+    await f.returns()
+    // Never handed over, so it never will be: the machine finds only the release.
+    expect(await f.store.machineCommands.get(`answer:${row.id}`)).toMatchObject({
+      state: 'cancelled',
+    })
+    await f.rowIs(f.sessionId, row.id, { status: 'asked', answerable: 'keystroke-emulated' })
+    hook.personAnswers()
+  })
+
+  it('does not stay held when the person returned while the hook began to wait', async () => {
+    const f = await away()
+    f.gate.asked = () => {
+      f.gate.asked = undefined
+      back = f.returns()
+    }
+    let back: Promise<void> | undefined
+    expect(await f.asks(f.sessionId, 'git status').decision).toBeUndefined()
+    await back
+    for (const row of await f.rows(f.sessionId)) expect(podiumCanAnswer(row)).toBe(false)
+    expect(await f.answers(f.sessionId)).toEqual([])
+  })
+
+  it('ends its wait when the chosen time is up', async () => {
+    const f = await away()
+    await f.prefer('away.thisTime.until', new Date(Date.now() + 1_500).toISOString())
+    const hook = f.asks(f.sessionId, 'git push origin main')
+    const row = await f.held(f.sessionId)
+    expect(await hook.decision).toBeUndefined()
+    await f.rowIs(f.sessionId, row.id, { status: 'asked', answerable: 'keystroke-emulated' })
   })
 
   it('goes back to the terminal alone when the daemon restarts, and nothing is allowed', async () => {

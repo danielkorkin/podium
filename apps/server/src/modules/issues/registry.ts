@@ -2093,6 +2093,7 @@ const defs = {
       // ask-the-user prompt never shows: it asks through its ask list (POD-7211).
       const concertmaster =
         seat.kind === 'top' && (await ctx.deps.isConcertmaster?.(sessionId)) === true
+      const away = await ctx.deps.personAway?.(sessionId)
       return {
         ...seat,
         text: seatText(seat),
@@ -2106,7 +2107,8 @@ const defs = {
           : concertmaster
             ? { askUserRefusal: CONCERTMASTER_ASK_USER_REFUSAL }
             : {}),
-        ...((await ctx.deps.personAway?.(sessionId)) ? { personAway: true as const } : {}),
+        ...(away ? { personAway: true as const } : {}),
+        ...(away?.until ? { awayUntil: away.until } : {}),
       }
     },
   }),

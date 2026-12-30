@@ -224,6 +224,7 @@ import { PodiumHomes, personFolderOf } from './homes/podium-home'
 import { homeQuotaReader } from './homes/probes'
 import { HomeRegistry, homeDiscoveryRoots } from './homes/registry'
 import { homeExecutable, stopHome, systemProcessPorts } from './homes/stop'
+import { hookKeys } from './hook-key'
 import { createHostDiskSampler, sampleHostLoad, sampleHostMemory } from './host-metrics'
 import { createHostTemperatureSampler } from './host-temperature'
 import { loadIdentity } from './identity'
@@ -1194,9 +1195,13 @@ export async function createDaemonHostRuntime(args: {
     return typeof refusal === 'string' ? refusal : null
   }
   /** Whether the session's person is away now (POD-248). An older server never says so. */
-  const podiumDecidesPermissions = async (sessionId: SessionId): Promise<boolean> => {
+  const podiumDecidesPermissions = async (sessionId: SessionId) => {
     const seat = await agentRelayHub.relay({ sessionId, router: 'issues', proc: 'seat', input: {} })
-    return seat.ok && (seat.result as { personAway?: unknown } | undefined)?.personAway === true
+    const said = seat.ok
+      ? (seat.result as { personAway?: unknown; awayUntil?: unknown } | undefined)
+      : undefined
+    if (said?.personAway !== true) return undefined
+    return typeof said.awayUntil === 'string' ? { until: Date.parse(said.awayUntil) } : {}
   }
   const respondTo = composeResponders(
     async (sessionId, payload, signal) =>
@@ -1214,6 +1219,7 @@ export async function createDaemonHostRuntime(args: {
       return operation ? boundaryHookResponse(operation, payload, signal) : null
     },
     respondTo,
+    sessionKey: await hookKeys(instance.settingsDir),
     holdPermission: async (sessionId, payload, reply) => {
       if (terminalRuntime) await terminalRuntime.holdPermission(sessionId, payload, reply)
       else reply.send('{}')
@@ -1655,7 +1661,7 @@ export async function createDaemonHostRuntime(args: {
     hookSocketPath: ingest.socketPath,
     bindingStore,
     sessionBinding,
-    hookEndpointFor: (sessionId) => ingest.endpointFor(sessionId),
+    hookEndpointFor: (sessionId) => ingest.sessionEndpointFor(sessionId),
     agentRelayEndpointFor: (sessionId) => agentRelay.endpointFor(sessionId),
     agentRelayHub,
     browserOpen,
