@@ -1389,8 +1389,9 @@ interface CodexServerAiMarker {
  * is the look's own rule, so these show what the look will do.
  */
 
-/** `none`: the person is present. `gone`: each start ended, and there will be no other. */
-type OverseerPresence = 'none' | 'starting' | 'working' | 'handing over' | 'gone';
+/** `none`: the person is present. `stuck`: it hangs, and Podium replaces it if it does not go on.
+ *  `gone`: there will be no other. */
+type OverseerPresence = 'none' | 'starting' | 'working' | 'stuck' | 'waiting for its plan' | 'handing over' | 'gone';
 interface AwayStatus {
     readonly person: UserId;
     readonly away: boolean;

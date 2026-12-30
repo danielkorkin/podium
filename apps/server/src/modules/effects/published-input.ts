@@ -22,6 +22,8 @@ type Field =
   | { readonly from: string; readonly when: 'defined' | 'present' | 'truthy' }
   /** The value, and when it holds an `originUrl`, that address without its user part. */
   | { readonly addressOf: string }
+  /** One field of an object in the input, when it is set. */
+  | { readonly from: string; readonly part: string }
 type PublicationRule =
   | { readonly omit: readonly string[] }
   | { readonly fields: Readonly<Record<string, Field>> }
@@ -144,6 +146,8 @@ export const EFFECT_PUBLISHED_INPUT = {
       // names the credential from this record alone. An id, never a secret,
       // and the session row carries it too once one is born.
       credentialId: defined('credentialId'),
+      // The overseer's start (POD-247): no device paints it as one of the person's agents.
+      role: { from: 'spawnAgent', part: 'role' },
     },
   },
 } as const satisfies Record<string, PublicationRule>
@@ -170,7 +174,10 @@ function publish(rule: PublicationRule, input: Stored): Stored {
     if (typeof field === 'string') out[key] = input[field]
     else if ('lengthOf' in field) out[key] = (input[field.lengthOf] as { length: number }).length
     else if ('addressOf' in field) out[key] = withoutAddressUser(input[field.addressOf])
-    else {
+    else if ('part' in field) {
+      const value = (input[field.from] as Stored | null | undefined)?.[field.part]
+      if (value !== undefined) out[key] = value
+    } else {
       const value = input[field.from]
       const include =
         field.when === 'present'

@@ -27,7 +27,7 @@ import {
   decideOwnPrompt,
   decidePrompt,
 } from './policy'
-import { recommendedAction } from './recommended'
+import { recommendedAction, recommendedAnswer } from './recommended'
 
 export type AwayPrompt =
   | { readonly id: string; readonly row: SessionRow; readonly ask: InteractionRow }
@@ -64,9 +64,66 @@ export function decisionOn(prompt: AwayPrompt, policy: AwayPolicy): AwayDecision
   return onlyInTerminal(prompt.ask) ?? decidePrompt(specOf(prompt.ask), policy, prompt.row.cwd)
 }
 
-/** What Podium does with a prompt of the overseer's own. */
-export const ownDecisionOn = (row: SessionRow, ask: InteractionRow, policy: AwayPolicy) =>
-  onlyInTerminal(ask) ?? decideOwnPrompt(specOf(ask), policy, row.cwd)
+/** Podium's answer to a prompt of the overseer's OWN, which never waits for the person: allowed once
+ *  or refused. Undefined when there is no way to give either. */
+export function ownAnswer(
+  row: SessionRow,
+  ask: InteractionRow,
+  policy: AwayPolicy,
+): { readonly answer: InteractionAnswer; readonly refused: boolean } | undefined {
+  if (onlyInTerminal(ask)) return undefined
+  const spec = specOf(ask)
+  // What cannot be read counts as hard to undo.
+  const readable = typeof ask.payload === 'object' && ask.payload !== null
+  if (readable && decideOwnPrompt(spec, policy, row.cwd) === 'accept') {
+    const answer = recommendedAnswer(spec)
+    return answer ? { answer, refused: false } : undefined
+  }
+  const answer = refusalOf(spec, readable)
+  return answer && { answer, refused: true }
+}
+
+const NOT_ITS_OWN = 'An overseer does not do this itself. Go on without it.'
+const NOBODY_ANSWERS = 'Nobody is there to answer. Decide it yourself, within your limits.'
+
+function refusalOf(spec: InteractionAskSpec, readable: boolean): InteractionAnswer | undefined {
+  switch (spec.kind) {
+    case 'permission':
+      return { kind: 'permission', decision: 'deny', feedback: NOT_ITS_OWN }
+    case 'plan-approval':
+      return { kind: 'plan-approval', decision: 'reject', feedback: NOT_ITS_OWN }
+    case 'elicitation':
+      return { kind: 'elicitation', action: 'decline' }
+    case 'login':
+      return { kind: 'login', outcome: 'cancelled' }
+    case 'question': {
+      if (!readable) return undefined
+      const read = ownWords(spec.payload.questions, NOBODY_ANSWERS)
+      return read && { kind: 'question', selections: read }
+    }
+    case 'recovery':
+      return undefined
+  }
+}
+
+/** Own words to each question, where each has the row for them. */
+function ownWords(
+  questions: Extract<InteractionAskSpec, { kind: 'question' }>['payload']['questions'],
+  text: string,
+): { optionIndices: number[]; text: string }[] | undefined {
+  const selections = questions.flatMap((question) =>
+    question.otherIndex === undefined || question.previewLayout
+      ? []
+      : [{ optionIndices: [question.otherIndex], text }],
+  )
+  return selections.length > 0 && selections.length === questions.length ? selections : undefined
+}
+
+/** What an overseer's own prompt asks, short. */
+export const ownPromptText = (row: SessionRow, ask: InteractionRow): string =>
+  typeof ask.payload === 'object' && ask.payload !== null
+    ? firstLine(promptText({ id: ask.id, row, ask }), 160)
+    : KINDS[ask.kind]
 
 const onlyInTerminal = (ask: InteractionRow): AwayDecision | undefined =>
   unsupportedAnswerReason(ask, { structuredDelivery: true }) === null
@@ -78,6 +135,7 @@ const onlyInTerminal = (ask: InteractionRow): AwayDecision | undefined =>
 export function waitsForReset(prompt: AwayPrompt): boolean {
   if ('offer' in prompt) return false
   if (usageLimitStop(prompt.row.agentState)?.menu) return true
+  if (prompt.ask.payload === null) return false
   const spec = specOf(prompt.ask)
   return (
     spec.kind === 'question' &&
@@ -325,12 +383,8 @@ export function answerFrom(spec: InteractionAskSpec, given: GivenAnswer): Read {
     if (text === undefined) return refuse('give an answer: --option <n> or --text "…"')
     if (spec.kind === 'question' && spec.payload.questions.every((q) => q.options.length === 0)) {
       // Only the row for the person's own words: `resolveAnswerText` reads labels.
-      const selections = spec.payload.questions.flatMap((q) =>
-        q.otherIndex === undefined || q.previewLayout
-          ? []
-          : [{ optionIndices: [q.otherIndex], text }],
-      )
-      return selections.length === spec.payload.questions.length
+      const selections = ownWords(spec.payload.questions, text)
+      return selections
         ? { ok: true, answer: { kind: 'question', selections } }
         : refuse('this question takes no text from here; hold it for the person')
     }

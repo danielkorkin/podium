@@ -381,27 +381,24 @@ export function decidePrompt(
 }
 
 /**
- * What Podium does with a prompt of the OVERSEER'S OWN, which nobody else can decide. One `podium`
- * command that works on tasks or sessions is accepted: the server checks each, and without them it
- * could do nothing. Any other tool is accepted when it is ordinary and REFUSED otherwise: an overseer merges, pushes and
- * deletes nothing itself, and held, the prompt would stop it for as long as the person is away.
+ * What Podium does with a prompt of the OVERSEER'S OWN, which nobody else can decide and which must
+ * never wait for the person. One `podium` command that works on tasks or sessions is accepted: the
+ * server checks each, and without them it could do nothing. Any other tool is accepted when it is
+ * ordinary, and how a session resumes is no decision. Everything else is REFUSED: an overseer
+ * merges, pushes and deletes nothing itself, plans nothing and asks nobody.
  */
 export function decideOwnPrompt(
   spec: InteractionAskSpec,
   policy: AwayPolicy,
   folder: string,
-): AwayDecision | { readonly by: 'refuse'; readonly why?: undefined } {
-  if (spec.kind === 'permission') {
-    if (isPodiumWork(spec.payload)) return { by: 'accept' }
-    // Permissions left to the overseer: these are its own to take.
-    const permissions = policy.permissions === 'overseer' ? 'accept' : policy.permissions
-    const { by } = decidePermission(spec.payload, { ...policy, permissions }, folder)
-    return { by: by === 'accept' ? 'accept' : 'refuse' }
-  }
-  const decision = decidePrompt(spec, policy, folder)
-  return decision.by === 'overseer'
-    ? { by: 'hold', why: 'The overseer asks you this itself.' }
-    : decision
+): 'accept' | 'refuse' {
+  if (spec.kind === 'recovery') return recommendedAnswer(spec) ? 'accept' : 'refuse'
+  if (spec.kind !== 'permission') return 'refuse'
+  if (isPodiumWork(spec.payload)) return 'accept'
+  // Permissions left to the overseer: these are its own to take.
+  const permissions = policy.permissions === 'overseer' ? 'accept' : policy.permissions
+  const { by } = decidePermission(spec.payload, { ...policy, permissions }, folder)
+  return by === 'accept' ? 'accept' : 'refuse'
 }
 
 /** Whether the overseer may give THIS answer to a prompt it decides: the option it takes can be a

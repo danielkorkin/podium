@@ -3,9 +3,15 @@ import { AwayPolicy, asSessionId } from '@podium/model'
 import { FIRST_START_PROMPT_MAX_BYTES } from '@podium/protocol/daemon'
 import { describe, expect, it } from 'vitest'
 import type { OverseerEntryRow } from '../../store/overseer'
-import { HANDOVER_MAX_CHARS, handoverFromLog, overseerPrompt, promptsBody } from './overseer-text'
+import {
+  HANDOVER_MAX_CHARS,
+  handoverFromLog,
+  overseerPrompt,
+  promptsBody,
+  wordsBody,
+} from './overseer-text'
 
-const policy = AwayPolicy.parse({})
+const words = { policy: AwayPolicy.parse({}), thisTime: '', standing: '', until: '' }
 
 const entry = (body: string, over: Partial<OverseerEntryRow> = {}): OverseerEntryRow =>
   ({
@@ -23,13 +29,13 @@ describe('an overseer’s first message', () => {
     // Text that grows when it is encoded, as a prompt is counted.
     const long = '“\n"ü'.repeat(10_000)
     const prompt = overseerPrompt({
-      policy,
+      words: { ...words, thisTime: long, standing: long },
       waiting: Array.from({ length: 20 }, (_, n) => ({
         row: { id: asSessionId(`s${n}`), title: long, issueId: null },
         stop: 'x',
         why: 'it is idle',
       })),
-      instructions: long,
+      unheard: [long],
       handover: long,
       log: Array.from({ length: 60 }, (_, n) => entry(`entry ${n} ${long}`)),
       start: 3,
@@ -43,10 +49,23 @@ describe('an overseer’s first message', () => {
   })
 
   it('leaves out what there is none of', () => {
-    const prompt = overseerPrompt({ policy, waiting: [], instructions: ' ', log: [], start: 1 })
+    const prompt = overseerPrompt({ words, waiting: [], log: [], start: 1 })
     expect(prompt).not.toContain('instructions to you:')
     expect(prompt).not.toContain('the last time the person was away')
     expect(prompt).not.toContain('The log so far')
+  })
+})
+
+describe('what the person changed', () => {
+  it('is stated in full, what is empty and the end included, and replaces the rest', () => {
+    const long = 'Never touch billing. '.repeat(190)
+    const body = wordsBody({ ...words, thisTime: long, until: '2026-12-30T18:00:00.000Z' })
+    expect(body).toContain('REPLACES')
+    expect(body).toContain(long)
+    expect(body).toContain('Their instructions for every time:\n(none)')
+    expect(body).toContain('offers: Podium accepts')
+    expect(body).toContain('2026-12-30T18:00:00.000Z')
+    expect(wordsBody(words)).toContain('no set end')
   })
 })
 

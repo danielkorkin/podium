@@ -26,6 +26,7 @@ import {
   permission,
   state,
 } from './test-support/away-fixture'
+import { reportToServer } from './test-support/machine-reports'
 import { expectReactionsSettle, scheduledReactions } from './test-support/reactions'
 import { runStarted } from './test-support/session-run'
 
@@ -350,6 +351,11 @@ describe('who decides a prompt', () => {
     const overseer = await f.overseer()
     const start = Date.now()
     const at = async (ms: number) => {
+      // It works on: one that did nothing with messages waiting would count as stuck (POD-247).
+      await reportToServer(f.reg, f.machineId, 'sessionAgentState', {
+        sessionId: overseer,
+        state: state('working', new Date(start + ms).toISOString()),
+      })
       vi.spyOn(Date, 'now').mockReturnValue(start + ms)
       await f.look()
       vi.restoreAllMocks()

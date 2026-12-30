@@ -26,14 +26,7 @@ import type { SessionStore } from '../../store'
 import type { OverseerRunRow } from '../../store/overseer'
 import type { SessionRow } from '../../store/types'
 import { AWAY_UNTIL_PREFERENCE, isAwayNow } from '../away/actor'
-import {
-  AWAY_WATCH_JOB,
-  AwayWatch,
-  HOLD_AFTER_MS,
-  isOpenWork,
-  OVERSEER_STARTS,
-  stoppedWithWorkLeft,
-} from '../away/away-mode'
+import { HOLD_AFTER_MS, isOpenWork, OVERSEER_STARTS, stoppedWithWorkLeft } from '../away/away-mode'
 import {
   ANSWER_ATTEMPTS,
   answerEffectId,
@@ -45,6 +38,7 @@ import {
   promptLines,
 } from '../away/prompts'
 import { overseerEntryWireOf } from '../away/records'
+import { type AwayWatch, awayWatchOf, troubleOf } from '../away/watch-state'
 
 export interface OverseerReadPorts {
   readonly store: SessionStore
@@ -63,8 +57,16 @@ const runningOf = async (store: SessionStore, person: UserId): Promise<SessionRo
 // Away
 // ---------------------------------------------------------------------------
 
-/** `none`: the person is present. `gone`: each start ended, and there will be no other. */
-export type OverseerPresence = 'none' | 'starting' | 'working' | 'handing over' | 'gone'
+/** `none`: the person is present. `stuck`: it hangs, and Podium replaces it if it does not go on.
+ *  `gone`: there will be no other. */
+export type OverseerPresence =
+  | 'none'
+  | 'starting'
+  | 'working'
+  | 'stuck'
+  | 'waiting for its plan'
+  | 'handing over'
+  | 'gone'
 
 export interface AwayStatus {
   readonly person: UserId
@@ -89,6 +91,8 @@ async function presenceOf(
 ): Promise<OverseerPresence> {
   if (run === undefined) return away ? 'starting' : 'none'
   if (run.handoverAskedAt !== null || !away) return 'handing over'
+  const trouble = await troubleOf(store, run.ownerUserId, run.id)
+  if (trouble) return trouble.kind === 'plan' ? 'waiting for its plan' : trouble.kind
   const session = run.sessionId ? await store.sessions.getSession(run.sessionId) : undefined
   if (session === undefined) return 'starting'
   if (session.status !== 'exited') return 'working'
@@ -308,11 +312,8 @@ export async function overseerPrompts(
   }
 }
 
-async function toldPrompts(store: SessionStore, person: UserId): Promise<AwayWatch['prompts']> {
-  const job = await store.database.jobs.get(store.workspaceId, AWAY_WATCH_JOB.kind, person)
-  const known = AwayWatch.safeParse(JSON.parse(job?.payloadJson ?? 'null'))
-  return known.success ? known.data.prompts : {}
-}
+const toldPrompts = async (store: SessionStore, person: UserId): Promise<AwayWatch['prompts']> =>
+  (await awayWatchOf(store, person))?.prompts ?? {}
 
 // ---------------------------------------------------------------------------
 // The run

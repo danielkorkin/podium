@@ -114,3 +114,33 @@ export async function pushBlocked(
     due: { delayMs: PUSH_GAP_MS },
   })
 }
+
+// ---------------------------------------------------------------------------
+// No overseer works
+// ---------------------------------------------------------------------------
+
+const unableKey = (person: UserId): string => `overseer-unable:${person}`
+
+/** Tell a person who is away that nobody looks after their agents now, and why (POD-247): under the
+ *  same switch as what is blocked on them. The newest reason replaces an older one. */
+export async function noOverseerWorks(
+  store: SessionStore,
+  person: UserId,
+  about: { readonly sessionId: string | null; readonly why: string },
+): Promise<void> {
+  const notices = noticesOf(store)
+  await notices.resolveNotices(unableKey(person))
+  await notices.emitNotice({
+    recipientUserId: person,
+    kind: 'overseer-blocked',
+    subject: { kind: 'session', id: about.sessionId ?? '' },
+    title: 'No Overseer works now',
+    body: about.why,
+    dedupeKey: unableKey(person),
+  })
+}
+
+/** One works again, or the person is back: nothing to say any more. */
+export async function overseerWorks(store: SessionStore, person: UserId): Promise<void> {
+  await noticesOf(store).resolveNotices(unableKey(person))
+}

@@ -28,25 +28,30 @@
  * reaches the agent as a message from {@link AWAY_SENDER}, which says that the person is away. An
  * agent whose rules ask for the person's own word may still refuse it.
  *
+ * NOBODY SITS AT THE OVERSEER (POD-247). Podium answers its own prompts, allowed once or refused,
+ * and holds none of them for the person. It judges at every look whether the overseer is able to
+ * work (`supervise.ts`): a stuck one is interrupted once and then replaced, one whose plan is used
+ * up waits for the reset. While none is able, the run's log and one notice say so and why, and the
+ * person's ordinary pushes come again (`oversight.ts`). What the person changes while away
+ * (instructions, policy, end) is sent to it in full.
+ *
  * EVERYTHING IS READ FROM ROWS. What was sent has an id derived from what it answers, so a look
- * that runs twice sends it once. The job's payload holds only what no row says: which stops and
- * prompts the overseer was told about.
+ * that runs twice sends it once. The job's payload (`watch-state.ts`) holds only what no row says:
+ * what the overseer was told, and what keeps it from working.
  */
+import { createHash } from 'node:crypto'
 import { AWAY_SENDER } from '@podium/commands'
 import { createLogger } from '@podium/logger'
 import {
   type AwayPolicy,
-  IssueIdField,
   isMachinePathWithinRoot,
   OVERSEER_ROLE,
   type SessionId,
-  SessionIdField,
   type UserId,
   usageLimitStop,
 } from '@podium/model'
 import type { InteractionAnswer } from '@podium/protocol'
 import type { LedgerWriter } from '@podium/sync'
-import { z } from 'zod'
 import type { ApiServices } from '../../api-services'
 import { derivedMessageId, derivedSessionId } from '../../message-ids'
 import type { SessionRow, SessionStore } from '../../store'
@@ -54,42 +59,56 @@ import type { InteractionRow } from '../../store/interactions'
 import type { OverseerEntryRow, OverseerRunRow } from '../../store/overseer'
 import type { IssueRow, OfferRecord } from '../../store/types'
 import { SESSION_ANSWER_KIND } from '../interactions/answer-submit'
-import type { JobKindRef, JobRunContext } from '../jobs/kinds'
+import type { JobRunContext } from '../jobs/kinds'
 import { scheduleJob } from '../jobs/schedule'
 import { endMonitorsOf } from '../monitors/delivery'
 import { returnKeptWords, sendKeptWords, takeNote } from '../overseer/person'
+import { noOverseerWorks, overseerWorks } from '../overseer/push'
+import { createInterruptCommand } from '../sessions/interrupt-command'
 import { spawnThroughLaunchRecord } from '../sessions/launch-submit'
 import { AWAY_ACTOR, AWAY_PREFERENCE, AWAY_UNTIL_PREFERENCE, isAwayNow } from './actor'
 import {
   handoverFromLog,
+  type OverseerWords,
   overseerPrompt,
   promptsBody,
   RETURNED_BODY,
   reportBody,
+  stuckBody,
   TIME_IS_UP_BODY,
   type Waiting,
+  wordsBody,
 } from './overseer-text'
+import { awayPolicyFrom } from './policy'
 import {
   ANSWER_ATTEMPTS,
   type AwayPrompt,
   answeredText,
   answersSent,
-  awayPolicyOf,
   decisionOn,
   firstLine,
   holdPrompt,
   isOwnSession,
   offerMessageId,
   openPrompts,
-  ownDecisionOn,
+  ownAnswer,
+  ownPromptText,
   promptLines,
   specOf,
 } from './prompts'
 import { recommendedAction, recommendedAnswer } from './recommended'
+import { diagnose, RESCUE_TAKES_MS } from './supervise'
+import {
+  AWAY_WATCH_JOB,
+  type AwayWatch,
+  type RunWatch,
+  type Trouble,
+  type TroubleKind,
+} from './watch-state'
 
 const log = createLogger('server:away')
 
-export { AWAY_PREFERENCE, RETURNED_BODY }
+export { AWAY_PREFERENCE, AWAY_WATCH_JOB, type AwayWatch, RETURNED_BODY }
 
 export const LOOK_EVERY_MS = 15_000
 /** A stop this short is an agent between two turns. */
@@ -126,52 +145,14 @@ const LOG_FOR_RESTART = 60
 export const START_TAKES_MS = 5 * 60_000
 /** How long a run waits for its handover after the person is back. */
 export const HANDOVER_TAKES_MS = 3 * 60_000
-/** What the person says to every overseer, and to the one of this time away. */
-const INSTRUCTIONS_PREFERENCES = ['away.thisTime.instructions', 'away.instructions'] as const
+/** An overseer that worked this long is well again: what stops it next is told anew. */
+export const WELL_AFTER_MS = 10 * 60_000
 /** The choices of one time away (`AwayThisTime`): gone when it is over. */
 export const THIS_TIME_PREFERENCES = [
   'away.thisTime.policy',
   'away.thisTime.instructions',
   AWAY_UNTIL_PREFERENCE,
 ] as const
-
-const Report = z.object({
-  /** The stop it was told about. */
-  stop: z.string().max(256),
-  at: z.number().int(),
-  count: z.number().int(),
-  repeated: z.literal(true).optional(),
-})
-
-export const AwayWatch = z.object({
-  /**
-   * LEGACY(remove-after: 2027-03): the overseer of a watch that was running when runs came
-   * (POD-154), a session on a task of its own. It is told of stops and of the person's return as
-   * before, and gets no successor; removing it leaves such a session unaware that they are back.
-   */
-  overseer: z
-    .object({
-      sessionId: SessionIdField,
-      issueId: IssueIdField,
-      starts: z.number().int(),
-      startedAt: z.number().int(),
-    })
-    .optional(),
-  /** Per session, the last report to the overseer. */
-  reports: z.record(Report).default({}),
-  /** Per prompt or offer the overseer decides: when it was told, and whether it was reminded. */
-  prompts: z
-    .record(z.object({ at: z.number().int(), reminded: z.literal(true).optional() }))
-    .default({}),
-})
-export type AwayWatch = z.infer<typeof AwayWatch>
-
-/** Without a payload (an imported workspace's), the look starts afresh. */
-export const AWAY_WATCH_JOB: JobKindRef<AwayWatch | undefined> = Object.freeze({
-  kind: 'away.watch',
-  lane: 'worker',
-  payload: AwayWatch.optional(),
-})
 
 /** What the watch needs of the workspace's services beyond the shared ones. */
 export interface AwayPorts {
@@ -317,8 +298,34 @@ export function dueReports(
  *  starting. */
 interface OverseerNow {
   readonly sessionId?: SessionId
-  readonly place?: { readonly machineId: SessionRow['machineId']; readonly cwd: string }
-  readonly gone?: true
+  readonly place?: Place
+  /** None can work for long, or at all: the reason a prompt left to it is held. */
+  readonly unable?: string
+  /** It was interrupted and may go on: nothing is told or forgotten meanwhile. */
+  readonly paused?: true
+}
+interface Place {
+  readonly machineId: SessionRow['machineId']
+  readonly cwd: string
+}
+
+/** What the look found of the run's overseer, and what it does about it. */
+interface Supervised {
+  readonly now: OverseerNow
+  readonly trouble?: Trouble
+  /** To interrupt, and to tell to go on. */
+  readonly rescue?: SessionRow
+  /** To stop: it did not go on. */
+  readonly stop?: SessionRow
+}
+
+/** What is new to say of an overseer that cannot work. */
+interface Announced {
+  readonly told?: NonNullable<RunWatch['told']>
+  readonly log?: Trouble
+  readonly push?: Trouble
+  /** One works again: the notice goes. */
+  readonly works?: true
 }
 
 interface Asked {
@@ -331,15 +338,69 @@ interface Asked {
 }
 const NOTHING_ASKED: Asked = { fresh: [], again: [], toHold: [], prompts: {} }
 
-/** An overseer's own prompt for something it may not do itself. */
-const REFUSED: InteractionAnswer = {
-  kind: 'permission',
-  decision: 'deny',
-  feedback: 'An overseer does not do this itself. Go on without it.',
-}
 const NOT_DELIVERED = 'The answer could not be delivered to the session.'
 const NOT_DECIDED = 'The overseer did not decide it in time.'
 const NO_OVERSEER = 'There was no overseer to decide it.'
+const NO_PLAN = 'The overseer’s plan is used up, so it could not decide it.'
+
+/** What Podium does about it, as the log and the notice go on after the reason. */
+const THEN: Readonly<Record<TroubleKind, string>> = {
+  stuck: 'Podium interrupted it, and starts another if that does not help.',
+  plan: 'Podium lets it go on when the plan resets.',
+  gone: 'What waits is kept for you.',
+}
+const troubleText = ({ why, kind }: Trouble): string =>
+  `No Overseer works now: ${why}. ${THEN[kind]}`
+
+/** What the log and the person hear of `trouble`: each kind once, until an overseer worked for a
+ *  while. A stuck one that goes on by the next look is not worth a push. */
+export function announce(
+  trouble: Trouble | undefined,
+  before: Trouble | undefined,
+  told: RunWatch['told'],
+  works: boolean,
+  now: number,
+): Announced {
+  if (trouble === undefined) {
+    if (told === undefined) return {}
+    const { ableSince, ...kinds } = told
+    if (!works) return { told: kinds }
+    if (ableSince === undefined) return { told: { ...told, ableSince: now }, works: true }
+    return now - ableSince >= WELL_AFTER_MS ? {} : { told }
+  }
+  const { logged, pushed } = told ?? { logged: [], pushed: [] }
+  const { kind } = trouble
+  const log = !logged.includes(kind)
+  const push =
+    !pushed.includes(kind) &&
+    (kind !== 'stuck' || (before?.kind === 'stuck' && pushed.length === 0))
+  return {
+    told: {
+      logged: log ? [...logged, kind] : logged,
+      pushed: push ? [...pushed, kind] : pushed,
+    },
+    ...(log ? { log: trouble } : {}),
+    ...(push ? { push: trouble } : {}),
+  }
+}
+
+/** The person's words of now, as they are stored. */
+const wordsOf = (chosen: ReadonlyMap<string, unknown>): OverseerWords => {
+  const text = (key: string): string => {
+    const value = chosen.get(key)
+    return typeof value === 'string' ? value.trim() : ''
+  }
+  return {
+    policy: awayPolicyFrom(chosen),
+    thisTime: text('away.thisTime.instructions'),
+    standing: text('away.instructions'),
+    until: text(AWAY_UNTIL_PREFERENCE),
+  }
+}
+const digestOf = ({ policy, thisTime, standing, until }: OverseerWords): string =>
+  createHash('sha256')
+    .update(JSON.stringify([Object.entries(policy).sort(), thisTime, standing, until]))
+    .digest('hex')
 
 const withWhy = (prompts: readonly AwayPrompt[], why: string) =>
   prompts.map((prompt) => ({ prompt, why }))
@@ -375,32 +436,41 @@ export class AwayLook {
       overseerId,
     )
 
-    const policy = await awayPolicyOf(this.store, this.userId)
+    const words = wordsOf(await this.store.settings.userPreferences.getFor(this.userId))
+    const { policy } = words
+    const watch: RunWatch | undefined =
+      run && (this.state.run?.runId === run.id ? this.state.run : { runId: run.id })
     const kept = run ? await this.store.overseer.openItems(run) : []
     const held = new Set(kept.map((item) => item.promptId))
     let accepted = 0
     /** What the overseer decides, what waits for the person, and why. */
     const forOverseer: AwayPrompt[] = []
     const toHold: { prompt: AwayPrompt; why: string }[] = []
+    /** The overseer's own prompts, which never wait for the person. */
+    const own = new Set<string>()
+    let unanswerable: string | undefined
     for (const prompt of prompts) {
-      if (held.has(prompt.id)) continue
       const { row } = prompt
+      if (row.id === overseerId && 'ask' in prompt) {
+        own.add(prompt.id)
+        const why = await this.answerOwn(prompt.ask, row, policy, run, now)
+        unanswerable ??= why
+        continue
+      }
+      if (held.has(prompt.id)) continue
       if ('ask' in prompt) {
         const { ask } = prompt
-        const own = row.id === overseerId
-        const { by, why } = own ? ownDecisionOn(row, ask, policy) : decisionOn(prompt, policy)
+        const { by, why } = decisionOn(prompt, policy)
         if (by === 'hold') toHold.push({ prompt, why: why ?? '' })
         else if (by === 'overseer') forOverseer.push(prompt)
         else {
           const step = await acceptStep(this.store, ask.id, now)
-          if (step.do === 'give-up') {
-            if (own) toHold.push({ prompt, why: NOT_DELIVERED })
-            else forOverseer.push(prompt)
-          } else if (step.do === 'answer' && accepted < ACCEPTED_PER_LOOK) {
+          if (step.do === 'give-up') forOverseer.push(prompt)
+          else if (step.do === 'answer' && accepted < ACCEPTED_PER_LOOK) {
             accepted++
             await this.guarded('answer a prompt', row.id, async () => {
-              const answer = by === 'refuse' ? REFUSED : recommendedAnswer(specOf(ask))
-              if (answer) await this.answer(ask, answer, step, row, run, now)
+              const answer = recommendedAnswer(specOf(ask))
+              if (answer) await this.answer(ask, answer, step, row, run, now, 'accepted')
             })
           }
         }
@@ -423,7 +493,7 @@ export class AwayLook {
       }
     }
     for (const item of kept)
-      if (item.promptId && !open.has(item.promptId))
+      if (item.promptId && (!open.has(item.promptId) || own.has(item.promptId)))
         await this.guarded('settle a held prompt', item.sessionId ?? '', async () => {
           await this.settle(item, now)
         })
@@ -451,7 +521,11 @@ export class AwayLook {
         return issue !== undefined && isOpenWork(issue)
       }),
     ]
-    const overseer = former ?? (run ? await this.overseer(run, running, now) : {})
+    const trouble = watch?.trouble?.sessionId === run?.sessionId ? watch?.trouble : undefined
+    const supervised: Supervised = run
+      ? await this.supervise(run, running, unanswerable, trouble, now)
+      : { now: {} }
+    const overseer = former ?? supervised.now
     const told = overseer.place
       ? { due: waiting.slice(0, SESSIONS_PER_REPORT), ...remember(waiting, now) }
       : overseer.sessionId
@@ -472,11 +546,30 @@ export class AwayLook {
         })
     const before = former
       ? this.state
-      : { reports: this.state.reports, prompts: this.state.prompts }
+      : {
+          reports: this.state.reports,
+          prompts: this.state.prompts,
+          ...(watch ? { run: watch } : {}),
+        }
     return await this.finish(before, async () => {
-      if (run && overseer.place)
-        await this.startOverseer(run, overseer.place, told.due, policy, now)
-      else if (overseer.sessionId) {
+      const announced = announce(
+        supervised.trouble,
+        trouble,
+        watch?.told,
+        supervised.now.sessionId !== undefined,
+        now,
+      )
+      let heard = watch?.words
+      const unheard = run ? await this.carryOut(run, supervised, announced, now) : []
+      if (run && overseer.place) {
+        const started = await this.startOverseer(run, overseer.place, told.due, words, unheard, now)
+        if (started) heard = { sessionId: started, digest: digestOf(words) }
+      } else if (overseer.sessionId) {
+        const digest = digestOf(words)
+        if (run && (heard?.sessionId !== overseer.sessionId || heard.digest !== digest)) {
+          await this.tellOverseer(overseer.sessionId, `words\u0000${now}`, wordsBody(words))
+          heard = { sessionId: overseer.sessionId, digest }
+        }
         if (told.due.length > 0)
           await this.tellOverseer(overseer.sessionId, `report\u0000${now}`, reportBody(told.due))
         if (asked.fresh.length + asked.again.length > 0)
@@ -492,6 +585,16 @@ export class AwayLook {
         ...(former ? { overseer: this.state.overseer } : {}),
         reports: told.reports,
         prompts: asked.prompts,
+        ...(run
+          ? {
+              run: {
+                runId: run.id,
+                ...(heard ? { words: heard } : {}),
+                ...(supervised.trouble ? { trouble: supervised.trouble } : {}),
+                ...(announced.told ? { told: announced.told } : {}),
+              },
+            }
+          : {}),
       }
     })
   }
@@ -514,7 +617,8 @@ export class AwayLook {
     prompts: readonly AwayPrompt[],
     now: number,
   ): Promise<Asked> {
-    if (overseer.gone) return { ...NOTHING_ASKED, toHold: withWhy(prompts, NO_OVERSEER) }
+    if (overseer.unable) return { ...NOTHING_ASKED, toHold: withWhy(prompts, overseer.unable) }
+    if (overseer.paused) return { ...NOTHING_ASKED, prompts: this.state.prompts }
     if (!overseer.sessionId) return NOTHING_ASKED
     const asked: Asked = { fresh: [], again: [], toHold: [], prompts: {} }
     const later: AwayPrompt[] = []
@@ -570,6 +674,27 @@ export class AwayLook {
     }
   }
 
+  /** A prompt of the overseer's own: allowed once or refused. Why it cannot be answered, if so. */
+  private async answerOwn(
+    ask: InteractionRow,
+    row: SessionRow,
+    policy: AwayPolicy,
+    run: OverseerRunRow | undefined,
+    now: number,
+  ): Promise<string | undefined> {
+    const own = ownAnswer(row, ask, policy)
+    if (own === undefined) return `it asks what Podium cannot answer (${ownPromptText(row, ask)})`
+    const step = await acceptStep(this.store, ask.id, now)
+    if (step.do === 'give-up')
+      return `Podium’s answer does not reach it (${ownPromptText(row, ask)})`
+    if (step.do === 'answer')
+      await this.guarded('answer the overseer’s own prompt', row.id, async () => {
+        const kind = own.refused ? 'noted' : 'accepted'
+        await this.answer(ask, own.answer, step, row, run, now, kind)
+      })
+    return undefined
+  }
+
   private async answer(
     ask: InteractionRow,
     answer: InteractionAnswer,
@@ -577,6 +702,7 @@ export class AwayLook {
     row: SessionRow,
     run: OverseerRunRow | undefined,
     now: number,
+    kind: 'accepted' | 'noted',
   ): Promise<void> {
     await this.services.effects.createInUnit(this.services.away.writer, {
       id: step.effectId,
@@ -588,14 +714,7 @@ export class AwayLook {
     })
     // Sent again after a failure, it is the same acceptance.
     if (run && step.attempt === 0)
-      await this.log(
-        run,
-        now,
-        row,
-        answeredText(specOf(ask), answer),
-        ask.id,
-        answer === REFUSED ? 'noted' : 'accepted',
-      )
+      await this.log(run, now, row, answeredText(specOf(ask), answer), ask.id, kind)
   }
 
   /** Podium's own line in the run's log, in the transaction of what it says. */
@@ -648,7 +767,7 @@ export class AwayLook {
   /** The one of a watch that began before runs (see {@link AwayWatch}), while it lives. */
   private async formerOverseer(
     now: number,
-  ): Promise<{ sessionId?: SessionId; place?: undefined; gone?: undefined } | undefined> {
+  ): Promise<(Pick<OverseerNow, 'sessionId'> & { place?: undefined }) | undefined> {
     const former = this.state.overseer
     if (!former) return undefined
     const row = await this.store.sessions.getSession(former.sessionId)
@@ -670,19 +789,140 @@ export class AwayLook {
     })
   }
 
-  private async overseer(
+  /** Whether the run's overseer is able to work, and what to do when it is not. `before`: what the
+   *  last look found of this same session. */
+  private async supervise(
+    run: OverseerRunRow,
+    running: readonly SessionRow[],
+    unanswerable: string | undefined,
+    before: Trouble | undefined,
+    now: number,
+  ): Promise<Supervised> {
+    const { sessionId } = run
+    if (sessionId === null) return await this.another(run, running, now)
+    if (before?.kind === 'gone' && run.starts >= OVERSEER_STARTS)
+      return { now: { unable: NO_OVERSEER }, trouble: before }
+    const stored = await this.store.sessions.getSession(sessionId)
+    if (stored === undefined && this.isStarting(run, now)) return { now: {} }
+    const row = stored && this.isMine(stored) ? stored : undefined
+    const found =
+      row &&
+      (await diagnose({
+        store: this.store,
+        services: this.services,
+        row,
+        unanswerable,
+        before,
+        now,
+      }))
+    if (found?.kind === 'plan')
+      return {
+        now: { unable: NO_PLAN },
+        trouble: { ...found, sessionId, at: before?.kind === 'plan' ? before.at : now },
+      }
+    if (row === undefined || row.status === 'exited') return await this.another(run, running, now)
+    if (found === undefined) return { now: { sessionId } }
+    if (before?.kind !== 'stuck')
+      return {
+        now: { paused: true },
+        trouble: { ...found, sessionId, at: now },
+        rescue: row,
+      }
+    if (now - before.at < RESCUE_TAKES_MS) return { now: { paused: true }, trouble: before }
+    const next = await this.another(run, running, now)
+    // With no machine to start one on, the stuck one stays: it may yet go on.
+    return next.offline
+      ? { now: { paused: true }, trouble: before }
+      : { now: next.now, stop: row, ...(next.trouble ? { trouble: next.trouble } : {}) }
+  }
+
+  /** The next start of the run, or none: three have been, or there is nowhere to start one. */
+  private async another(
     run: OverseerRunRow,
     running: readonly SessionRow[],
     now: number,
-  ): Promise<OverseerNow> {
-    if (run.sessionId) {
-      const row = await this.store.sessions.getSession(run.sessionId)
-      if (row === undefined && this.isStarting(run, now)) return {}
-      if (row && row.status !== 'exited' && this.isMine(row)) return { sessionId: run.sessionId }
-      if (run.starts >= OVERSEER_STARTS) return { gone: true }
-    }
+  ): Promise<Supervised & { readonly offline?: true }> {
+    const gone = (why: string): Supervised => ({
+      now: { unable: NO_OVERSEER },
+      trouble: { kind: 'gone', sessionId: run.sessionId, why, at: now },
+    })
+    if (run.starts >= OVERSEER_STARTS)
+      return gone(`Podium started ${OVERSEER_STARTS} this time and none works any more`)
     const place = await this.overseerPlace(running)
-    return place ? { place } : { gone: true }
+    if (place === undefined) return gone('Podium knows no project folder to start one in')
+    if (place !== 'offline') return { now: { place } }
+    // A machine that is only connecting, as after a server restart, is no reason to call the person.
+    return now - Date.parse(run.startedAt) < START_TAKES_MS
+      ? { now: {}, offline: true }
+      : {
+          ...gone('no machine with a project of yours is connected; Podium starts one when one is'),
+          offline: true,
+        }
+  }
+
+  /** What the look decided about an overseer that cannot work, in its last write. The answer: what
+   *  the person wrote to one that is stopped now and never read it. */
+  private async carryOut(
+    run: OverseerRunRow,
+    { rescue, stop, trouble }: Supervised,
+    { log: logged, push, works }: Announced,
+    now: number,
+  ): Promise<readonly string[]> {
+    if (logged)
+      await this.store.overseer.append(
+        run,
+        { kind: 'noted', body: troubleText(logged), sessionId: logged.sessionId },
+        new Date(now).toISOString(),
+      )
+    if (push)
+      await noOverseerWorks(this.store, this.userId, {
+        sessionId: push.sessionId,
+        why: `${push.why.charAt(0).toUpperCase()}${push.why.slice(1)}. ${THEN[push.kind]}`,
+      })
+    if (works) await overseerWorks(this.store, this.userId)
+    let unheard: string[] = []
+    if (stop) {
+      if (trouble?.kind === 'gone') await endMonitorsOf(this.services.monitors.delivery, stop.id)
+      // What waits for it ends here: a message left open would wake it again.
+      unheard = (await this.store.messages.listOpenBoundTo([stop.id]))
+        .filter((message) => message.fromKind === 'operator')
+        .map((message) => message.body)
+      await this.services.away.writer.commit({
+        write: async (scope) =>
+          await this.services.messages.failMessagesToRemovedSessions(scope, [stop.id]),
+      })
+      await this.store.sync.deleteQueuedMessagesForSession(stop.id)
+      await this.wish(stop.id, 'stopped')
+    }
+    if (rescue && trouble) {
+      const turn = rescue.agentState?.turnStartedAt
+      // A turn that failed is over: an interrupt could only meet the next one.
+      if (
+        rescue.status === 'live' &&
+        !rescue.handoffTargetMachineId &&
+        rescue.agentState?.phase !== 'errored'
+      )
+        await createInterruptCommand(this.store, {
+          sessionId: rescue.id,
+          machineId: rescue.machineId,
+          onBehalfOf: this.userId,
+          now,
+          ...(turn ? { turn } : {}),
+        })
+      await this.tellOverseer(rescue.id, `stuck\u0000${now}`, stuckBody(trouble.why))
+    }
+    return unheard
+  }
+
+  /** Stop or park a session, as Podium. */
+  private async wish(sessionId: SessionId, desired: 'stopped' | 'hibernated'): Promise<void> {
+    await this.services.away.writer.commit({
+      write: async (scope) =>
+        await this.services.sessionRows.wish(scope, sessionId, desired, {
+          user: null,
+          agent: null,
+        }),
+    })
   }
 
   private isStarting(run: OverseerRunRow, now: number): boolean {
@@ -691,8 +931,14 @@ export class AwayLook {
 
   /** The project of the session used last, at its root: the overseer edits nothing, and a folder
    *  of another task's worktree would make it part of that task. */
-  private async overseerPlace(running: readonly SessionRow[]) {
-    const repos = await this.store.repos.listRepos()
+  private async overseerPlace(
+    running: readonly SessionRow[],
+  ): Promise<Place | 'offline' | undefined> {
+    const known = await this.store.repos.listRepos()
+    if (known.length === 0) return undefined
+    // A start on a machine that is away would wait for it, and count.
+    const connected = await this.services.machines.connectedSet()
+    const repos = known.filter((repo) => connected.has(repo.machineId))
     const byUse = [...running].sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt))
     for (const row of byUse) {
       const root = repos
@@ -702,26 +948,26 @@ export class AwayLook {
       if (root) return { machineId: row.machineId, cwd: root.path }
     }
     const first = repos[0]
-    return first && { machineId: first.machineId, cwd: first.path }
+    return first ? { machineId: first.machineId, cwd: first.path } : 'offline'
   }
 
   private async startOverseer(
     run: OverseerRunRow,
-    place: { machineId: SessionRow['machineId']; cwd: string },
+    place: Place,
     waiting: readonly Stopped[],
-    policy: AwayPolicy,
+    words: OverseerWords,
+    unheard: readonly string[],
     now: number,
-  ): Promise<void> {
+  ): Promise<SessionId | undefined> {
     const start = run.starts + 1
     const sessionId = derivedSessionId(`away-overseer\u0000${run.id}\u0000${start}`)
-    const chosen = await this.store.settings.userPreferences.getFor(this.userId)
     // First the run: one that ended since the look read it starts nothing.
     const started = await this.store.overseer.startSession(
       run.id,
       sessionId,
       new Date(now).toISOString(),
     )
-    if (started === undefined) return
+    if (started === undefined) return undefined
     // The one it replaces is gone for good, and its monitors with it.
     if (run.sessionId) await endMonitorsOf(this.services.monitors.delivery, run.sessionId)
     await spawnThroughLaunchRecord(this.services.effects, this.services.away.writer, {
@@ -734,15 +980,14 @@ export class AwayLook {
       name: 'Overseer',
       initialPrompt: overseerPrompt({
         waiting,
-        policy,
-        instructions: INSTRUCTIONS_PREFERENCES.map((key) => chosen.get(key))
-          .filter((text) => typeof text === 'string')
-          .join('\n\n'),
+        words,
+        unheard,
         handover: (await this.store.overseer.lastHandover(this.userId))?.handover ?? undefined,
         log: start > 1 ? await this.store.overseer.entries(run, LOG_FOR_RESTART) : [],
         start,
       }),
     })
+    return sessionId
   }
 
   private async tellOverseer(sessionId: SessionId, about: string, body: string): Promise<void> {
@@ -842,9 +1087,15 @@ export class AwayLook {
     const session = run.sessionId ? await this.store.sessions.getSession(run.sessionId) : undefined
     const asked = run.handoverAskedAt
     if (asked === null) await this.store.overseer.askHandover(run.id, new Date(now).toISOString())
+    if (asked === null) await overseerWorks(this.store, this.userId)
     // Its start is on the way: it is parked when it is there. It has done nothing to hand over.
     if (session === undefined && this.isStarting(run, now)) return false
-    const canAnswer = session !== undefined && session.status !== 'exited' && this.isMine(session)
+    const canAnswer =
+      session !== undefined &&
+      session.status !== 'exited' &&
+      this.isMine(session) &&
+      // Stopped for good because it hung: it would only be woken again.
+      this.state.run?.trouble?.kind !== 'gone'
     if (canAnswer && run.handover === null) {
       if (asked === null) {
         await this.tellOverseer(
@@ -875,13 +1126,8 @@ export class AwayLook {
     if (run.sessionId) await endMonitorsOf(this.services.monitors.delivery, run.sessionId)
     const session = run.sessionId ? await this.store.sessions.getSession(run.sessionId) : undefined
     if (session === undefined || session.status === 'exited') return
-    await this.services.away.writer.commit({
-      write: async (scope) =>
-        await this.services.sessionRows.wish(scope, session.id, 'hibernated', {
-          user: null,
-          agent: null,
-        }),
-    })
+    if (session.lifecycle?.desired === 'stopped') return
+    await this.wish(session.id, 'hibernated')
   }
 }
 

@@ -205,6 +205,8 @@ interface LaunchInput {
   readonly issueId?: IssueId
   /** The credential a `session.launch` chose; null is its harness's own login. */
   readonly credentialId?: CredentialId | null
+  /** The overseer's start, which the server makes: no agent of the person's (POD-247). */
+  readonly role?: string
   // `issue.start`: the create's fields (the description only while queued here).
   readonly sessionId?: SessionId
   readonly repoPath?: string
@@ -232,6 +234,8 @@ function launchOf(
   input: LaunchInput,
 ): Pick<Launch, 'effectId' | 'kind' | 'sessionId' | 'issueId' | 'input'> | undefined {
   if (effect.kind === SESSION_LAUNCH_KIND && effect.target?.kind === 'session') {
+    // Its session is in no list, so its start is not either, waiting or failed.
+    if (input.role !== undefined) return undefined
     return {
       effectId: effect.id,
       kind: SESSION_LAUNCH_KIND,

@@ -76,6 +76,16 @@ It runs your default agent, but it is not a task: it has no number and is not in
 Overseer, which is given your standing instructions (Settings → Overseer), those for this time, and what
 the last one left. If it ends, Podium starts another, three in all.
 
+Change your instructions, who decides, or the end while you are away, on the page or with
+`podium away on --instructions "…"`, and Podium tells the Overseer the new ones in full within 15
+seconds. They replace the old ones. Who decides applies at once, before the Overseer has read it.
+
+**When it hangs.** Podium watches the Overseer too. It is stuck when its last turn failed, when it asks
+something Podium cannot answer, or when messages wait for it and it does nothing for 10 minutes. Podium
+interrupts it once and tells it to go on. If it is still stuck after 2 minutes, Podium stops it and
+starts another, which counts as one of the three. A long turn that shows activity is not stuck. When its
+plan is used up, Podium waits and lets it go on after the reset, without a new start.
+
 The server enforces what it may do:
 
 | It can | It cannot |
@@ -88,7 +98,8 @@ The server enforces what it may do:
 
 It is also told not to edit code, merge, push, publish or spend money itself. That is an instruction,
 not a barrier: it is an agent with a terminal. Podium does refuse its own tool prompts for steps that
-are hard to undo.
+are hard to undo. It answers all of the Overseer's own prompts, allowed once or refused: none of them
+waits for you.
 
 ## Answer without coming back
 
@@ -131,8 +142,10 @@ item itself: open the app and go to **Overseer**, or tap the notice in the inbox
 While the Overseer works, the usual phone notifications about your agents, that one finished or waits
 for you, are not sent, and not sent later either. Only what is blocked is: at most once every 15
 minutes, with everything new in one notification. Turn that off with **Tell me when work is blocked on
-me** in Settings → Overseer. If no Overseer is at work, because it has not started yet, failed or ended, the
-usual notifications come as you set them.
+me** in Settings → Overseer. If no Overseer is at work, because it has not started yet, is stuck, waits for
+its plan or ended, the usual notifications come as you set them. The log then says that no Overseer works
+and why, and one notification tells you, under the same switch. A stuck one that goes on by the next look, within
+about 15 seconds, sends none.
 
 ## The handover
 

@@ -72,7 +72,11 @@ export const permission = (inputSummary: string) => ({
 
 export async function awayFixture() {
   const store = await openTestStore(':memory:')
-  const reg = await SessionRegistry.create(store, undefined, { instanceId: 'default' })
+  const reg = await SessionRegistry.create(store, undefined, {
+    instanceId: 'default',
+    // A test that moves the clock moves the server's too.
+    now: () => Date.now(),
+  })
   registries.push(reg)
   const me = await firstAdminMemberId(store)
   const machineId = store.hostMachine!.id
@@ -311,6 +315,7 @@ export async function awayFixture() {
       sessionId: SessionId,
       id = 'ixn_1',
       spec: { kind: string; payload: Record<string, unknown> } = QUESTION,
+      answerable: 'structured' | 'keystroke-emulated' = 'structured',
     ) => {
       await commit(
         async () =>
@@ -319,7 +324,7 @@ export async function awayFixture() {
             sessionId,
             ...(spec as Pick<InteractionAskSpec, 'kind' | 'payload'>),
             source: 'protocol',
-            answerable: 'structured',
+            answerable,
             fingerprint: `runtime:${id}`,
             askedAt: LONG_AGO,
           }),

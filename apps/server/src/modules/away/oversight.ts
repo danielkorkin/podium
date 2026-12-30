@@ -10,6 +10,7 @@
 import { OVERSEER_ROLE, type SessionId, type UserId, usageLimitStop } from '@podium/model'
 import type { SessionStore } from '../../store'
 import { isAwayNow } from './actor'
+import { troubleOf } from './watch-state'
 
 interface OversightReads {
   readonly users: Pick<SessionStore['users'], 'get'>
@@ -38,7 +39,8 @@ export async function overseesNow(
  * DOES AN OVERSEER LOOK AFTER THIS PERSON'S AGENTS NOW (POD-163)? Then the pushes about an agent's
  * turn (it finished, it waits for you) are held: the overseer hears of it, and only what is blocked
  * on the person is pushed. False whenever nobody would hear of it: the overseer has not started, has
- * ended, stands on an error or a used-up plan, or it was asked for its handover.
+ * ended, was asked for its handover, or is not ABLE to work: it stands on an error or a used-up
+ * plan, or the last look found it stuck or given up (`supervise.ts`, POD-247).
  */
 export async function overseerHoldsPushes(store: SessionStore, person: UserId): Promise<boolean> {
   const run = await store.overseer.openRun(person)
@@ -56,6 +58,7 @@ export async function overseerHoldsPushes(store: SessionStore, person: UserId): 
       sessionId: session.id,
       role: session.role,
       ownerUserId: session.ownerUserId,
-    }))
+    })) &&
+    (await troubleOf(store, person, run.id)) === undefined
   )
 }

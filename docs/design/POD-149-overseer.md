@@ -36,7 +36,11 @@ person, held by a unique index. The `away.watch` job keeps working from rows and
 
 - *Start:* turning away mode on opens the run and launches the session with: its role text, the
   person's standing instructions, the last run's handover, the policy, and the current situation.
-- *Failure:* restarted up to three times in the same run, given the log so far.
+- *Failure:* three starts in the same run, each given the log so far. Podium supervises the overseer
+  (POD-247, `modules/away/supervise.ts`): one that ended is replaced; a stuck one (its turn failed, it
+  asks what Podium cannot answer, or messages wait and nothing happened for ten minutes) is interrupted
+  once, told to go on, and replaced when it is still stuck two minutes later. A used-up plan takes no
+  start: it waits for the reset.
 - *End:* turning away mode off asks for the handover (`podium overseer handover`), waits up to three
   minutes, then closes the run and parks the session. Without one, Podium writes the handover from
   the log and marks it so.
@@ -147,8 +151,9 @@ why only the person can do it, suggested answers, and the prompt it stands for i
   every 15 minutes; items in between are combined. Can be turned off. While an overseer works for the
   person, the ordinary phone pushes about their agents (one finished, one waits for them) are not
   sent: the overseer hears of it instead. This is decided when a push would go out, for that person
-  only, and what was held is not sent later. In-app notices and unread marks stay. With no overseer at
-  work (none open, asked for its handover, failed or ended) the pushes go out as the person set them.
+  only, and what was held is not sent later. In-app notices and unread marks stay. With no overseer
+  able to work (none open, asked for its handover, stuck, without a plan or given up) the pushes go out
+  as the person set them, and one log line and one notice say that none works and why.
   A monitor they set to push, and notices that are not about an agent's turn, always do.
 - *Answering a prompt's item* answers that prompt as the person. Answering any other goes to the
   overseer as the person's own words. Away mode stays on either way.
@@ -232,3 +237,11 @@ appears in no task list.
   minute and only while a monitor needs it. Podium holds no GitHub credential.
 - `machine.low` covers disk and memory (POD-160). Neither is stored, so the machine is asked every five
   minutes. A Mac's memory is left out: its reading always looks full.
+- The overseer's own prompts never become items (POD-247). Podium allows them once or refuses them; one
+  it cannot answer, such as a permission dialog drawn by Claude's own terminal, makes the overseer stuck.
+- What the overseer was last told of the person's instructions, policy and end is kept as a digest in the
+  `away.watch` job's payload, with what keeps it from working (`modules/away/watch-state.ts`). So both
+  survive a restart and need no table. When the digest differs, the next look sends the new words in full.
+- A message that waits for a turn to end is only in the message ledger, not in the session's queue: the
+  ten silent minutes are judged from the ledger (`listOpenBoundTo`).
+- The overseer's `session.launch` record publishes its role, and no client paints a launch with one.

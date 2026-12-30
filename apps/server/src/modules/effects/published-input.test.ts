@@ -80,6 +80,17 @@ const cases: { kind: PublishingEffectKind; input: Record<string, unknown>; expec
     },
   },
   {
+    // The overseer's start says so (POD-247), and nothing else of what the server decided.
+    kind: 'session.launch',
+    input: { cwd: '/r', spawnAgent: { ownerUserId: 'mem_1', spawnedBy: 'user', role: 'overseer' } },
+    expected: { cwd: '/r', role: 'overseer' },
+  },
+  {
+    kind: 'session.launch',
+    input: { cwd: '/r', spawnAgent: { ownerUserId: 'mem_1', spawnedBy: 'user' } },
+    expected: { cwd: '/r' },
+  },
+  {
     // Its harness's own login is a choice too: null, carried as null.
     kind: 'session.launch',
     input: { agentKind: 'codex', cwd: '/repo', credentialId: null },

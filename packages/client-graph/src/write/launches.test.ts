@@ -295,6 +295,21 @@ describe('a draft-agent start as a launch effect (POD-6408)', () => {
     p.tx.dispose()
   })
 
+  it('never paints the overseer’s start, waiting or failed (POD-247)', () => {
+    for (const status of ['pending', 'running', 'succeeded', 'failed'] as const) {
+      const record = launchRecord(status, status === 'failed' ? 'no machine' : undefined)
+      const input = { agentKind: 'claude-code', cwd: '/r' }
+      const ordinary = pool({ effects: [{ ...record, input } as EffectRecordWire] })
+      const overseer = pool({
+        effects: [{ ...record, input: { ...input, role: 'overseer' } } as EffectRecordWire],
+      })
+      if (status !== 'succeeded') expect(ordinary.shown('sessions', SESSION)).toBeDefined()
+      expect(overseer.shown('sessions', SESSION)).toBeUndefined()
+      expect(overseer.shown('sessionUserStates', SESSION)).toBeUndefined()
+      expect(overseer.errors).toEqual([])
+    }
+  })
+
   it('does not replay a succeeded historical launch while its session is cold', () => {
     const p = pool({ effects: [launchRecord('succeeded')] })
     try {

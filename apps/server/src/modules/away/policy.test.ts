@@ -233,7 +233,7 @@ describe('the policy', () => {
 describe('the overseer’s own prompt', () => {
   it('is accepted for one podium command, refused when hard to undo, never its own to decide', () => {
     const strict = AwayPolicy.parse({ permissions: 'hold' })
-    const by = (command: string, policy = strict) => decideOwnPrompt(shell(command), policy).by
+    const by = (command: string, policy = strict) => decideOwnPrompt(shell(command), policy)
     expect(by('podium session send s1 "Merge is fine; go on"')).toBe('accept')
     for (const command of [
       'podium stop',
@@ -250,6 +250,14 @@ describe('the overseer’s own prompt', () => {
     expect(by('git push', defaults)).toBe('refuse')
     expect(by('git log', defaults)).toBe('accept')
     expect(by('git log', AwayPolicy.parse({ permissions: 'overseer' }))).toBe('accept')
-    expect(decideOwnPrompt(question('What now?'), defaults).by).toBe('hold')
+    // It never waits for the person, whatever it asks.
+    for (const ask of [
+      question('What now?'),
+      question('Which store?', 'Redis'),
+      spec('plan-approval', { plan: 'Build it' }),
+      spec('login', { provider: 'x', reason: 'expired' }),
+      spec('permission', { toolName: 'Bash', canAlwaysAllow: false }),
+    ])
+      expect([ask.kind, decideOwnPrompt(ask, defaults)]).toEqual([ask.kind, 'refuse'])
   })
 })

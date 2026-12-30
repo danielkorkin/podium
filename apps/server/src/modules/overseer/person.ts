@@ -26,6 +26,7 @@ import type { OverseerEntryRow, OverseerRunRow } from '../../store/overseer'
 import { isAwayNow } from '../away/actor'
 import { answerFrom, choicesOfSpec } from '../away/prompts'
 import { overseerEntryWireOf } from '../away/records'
+import { troubleOf } from '../away/watch-state'
 import { SESSION_ANSWER_KIND } from '../interactions/answer-submit'
 import { resolveAnswerText } from '../interactions/answers'
 import { unsupportedAnswerReason } from '../interactions/service'
@@ -73,9 +74,11 @@ async function listener(store: SessionStore, run: OverseerRunRow): Promise<Sessi
   if (run.sessionId === null || run.handoverAskedAt !== null || run.endedAt !== null)
     return undefined
   const session = await store.sessions.getSession(run.sessionId)
-  return session && session.status !== 'exited' && !session.archived && !session.deletedAt
-    ? session.id
-    : undefined
+  if (!session || session.status === 'exited' || session.archived || session.deletedAt)
+    return undefined
+  // The last one hung and was stopped: words would only wake it.
+  const trouble = await troubleOf(store, run.ownerUserId, run.id)
+  return trouble?.kind === 'gone' ? undefined : session.id
 }
 
 const noteOf = async (store: SessionStore, user: UserId): Promise<string> => {

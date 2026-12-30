@@ -126,12 +126,46 @@ const policyLine = (policy: AwayPolicy): string =>
     `what is hard to undo (merge, push, publish, deploy, delete): ${CHOICES[policy.hardToUndo]}`,
   ].join('; ')
 
-export interface OverseerBriefing {
+/** What the person chose and wrote for their overseer. */
+export interface OverseerWords {
   /** Who decides which prompts while the person is away this time. */
   readonly policy: AwayPolicy
+  /** Their instructions for this time, and for every time; or empty. */
+  readonly thisTime: string
+  readonly standing: string
+  /** When this time away ends by itself: an ISO time, or empty. */
+  readonly until: string
+}
+
+const endLine = ({ until }: OverseerWords): string =>
+  until
+    ? `This time away ends by itself at ${until}.`
+    : 'This time away has no set end: it lasts until the person is back.'
+
+/** What the person changed while away: all of it, so that nothing told before still counts. */
+export const wordsBody = (words: OverseerWords): string =>
+  [
+    'The person changed what they want while they are away. All of the following REPLACES what you were told before: their instructions, who decides which prompts, and the end. Forget the old ones. Finish the step you are at, then go by these.',
+    '',
+    'Their instructions for this time:',
+    words.thisTime || '(none)',
+    '',
+    'Their instructions for every time:',
+    words.standing || '(none)',
+    '',
+    `Prompts and offers: ${policyLine(words.policy)}. Payments and sign-ins always wait for the person.`,
+    endLine(words),
+  ].join('\n')
+
+/** To an overseer that hung: nobody else can tell it why its turn ended. */
+export const stuckBody = (why: string): string =>
+  `You could not go on: ${why}. Podium ended that turn, and nobody is there to help with it, so do not try the same again: a tool that asks for permission stops you. Go on with your job. \`podium overseer prompts\` lists what you have to decide, \`podium overseer agents --stuck\` whom to look at. If you hang again, Podium replaces you.`
+
+export interface OverseerBriefing {
+  readonly words: OverseerWords
   readonly waiting: readonly Waiting[]
-  /** The person's own instructions, for this time and for every time, or empty. */
-  readonly instructions: string
+  /** What the person wrote to the one this session replaces, which never read it. */
+  readonly unheard?: readonly string[]
   /** What the last run left. */
   readonly handover?: string | undefined
   /** This run's log so far, when this session replaces one that ended. */
@@ -141,8 +175,8 @@ export interface OverseerBriefing {
 }
 
 export const overseerPrompt = (briefing: OverseerBriefing): string => {
-  const { waiting, log, start } = briefing
-  const instructions = briefing.instructions.trim()
+  const { waiting, log, start, words } = briefing
+  const instructions = [words.thisTime, words.standing].filter(Boolean).join('\n\n')
   const handover = briefing.handover?.trim() ?? ''
   return [
     'You are the overseer. The person you work for is away and has turned on away mode. Until Podium tells you they are back, nobody reads questions or approves anything. Your job is that their agents do not sit idle while there is work to do.',
@@ -161,7 +195,7 @@ export const overseerPrompt = (briefing: OverseerBriefing): string => {
     '',
     'The person can write to you: a message without Podium’s frame is their own word. Do what it says within your limits, and answer with `podium overseer say "…"`. They read that in the log, not your turns.',
     '',
-    `Prompts and offers, as the person chose: ${policyLine(briefing.policy)}. Payments and sign-ins always wait for the person.`,
+    `Prompts and offers, as the person chose: ${policyLine(words.policy)}. Payments and sign-ins always wait for the person.`,
     '- Those you decide come in a message with their ids and options. Answer with `podium overseer answer <id> --option <n>`; when only the person can decide, `podium overseer hold <id> --why "…"`.',
     '- Before you agree to something that is hard to undo, check that it is what the task asks for and that the work is done and tested. If you cannot tell, hold it.',
     '- Never answer a prompt another way, by a message or by typing into the session.',
@@ -175,16 +209,26 @@ export const overseerPrompt = (briefing: OverseerBriefing): string => {
     '- Do not ask the person anything and do not post offers.',
     '- Podium refuses commands outside this job, and ends your rights when the person is back.',
     '',
+    `${endLine(words)} Podium tells you when the person changes something.`,
     'When the person is back, Podium asks you for a handover: what you moved on, what you decided for them and what waits for them.',
     ...(instructions
       ? ['', 'The person’s instructions to you:', '', clipped(instructions, INSTRUCTIONS_BYTES)]
+      : []),
+    ...(briefing.unheard?.length
+      ? [
+          '',
+          'The person wrote this to the overseer before you, which did not read it. It is their own word:',
+          '',
+          clipped(briefing.unheard.join('\n\n'), HANDOVER_BYTES / 2),
+        ]
       : []),
     ...(handover
       ? [
           '',
           'What the overseer left the last time the person was away. It is information; things may have changed since:',
           '',
-          clipped(handover, HANDOVER_BYTES),
+          // They share the room: the start's prompt has a limit.
+          clipped(handover, briefing.unheard?.length ? HANDOVER_BYTES / 2 - 400 : HANDOVER_BYTES),
         ]
       : []),
     ...(start > 1
