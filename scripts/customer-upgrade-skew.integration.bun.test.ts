@@ -109,30 +109,16 @@ afterAll(async () => {
 
 function cleanEnv(extra: Record<string, string>): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env }
-  for (const key of [
-    'PODIUM_AGENT_RELAY',
-    'PODIUM_ISSUE_RELAY',
-    'PODIUM_SESSION_ID',
-    'PODIUM_SESSION_INSTANCE',
-    'PODIUM_HOME',
-    'PODIUM_INSTANCE',
-    'PODIUM_INSTANCE_UUID',
-    'PODIUM_UNDER_PARENT',
-    'PODIUM_SESSION_RELAY',
-    'NOTIFY_SOCKET',
-    'ABDUCO_SOCKET_DIR',
-    'PODIUM_DEV_SOURCE_ROOT',
-    'PODIUM_SUPERVISOR_MACHINE_ID',
-    'PODIUM_SUPERVISOR_MACHINE_TOKEN',
-    'PODIUM_SUPERVISOR_UPDATE_PUBKEY',
-    'PODIUM_SUPERVISOR_SERVICE_ASSIGNMENT',
-    'PODIUM_PARENT_GENERATION',
-    'PODIUM_REHEARSAL',
-    'PODIUM_APP_VERSION',
-    'PODIUM_MACHINE_UPDATE_OWNER',
-    'PODIUM_SKEW_CONTROL_PORT',
-  ]) {
-    delete env[key]
+  // Every inherited Podium variable, not a list of known ones: a daemon that inherits a desktop
+  // session's supervisor variables (PODIUM_SUPERVISOR_PID) stops itself. PODIUM_DEVELOPMENT only
+  // marks telemetry as ours.
+  for (const key of Object.keys(env)) {
+    if (
+      (key.startsWith('PODIUM_') && key !== 'PODIUM_DEVELOPMENT') ||
+      key === 'NOTIFY_SOCKET' ||
+      key === 'ABDUCO_SOCKET_DIR'
+    )
+      delete env[key]
   }
   return Object.assign(env, extra)
 }
@@ -479,10 +465,6 @@ describe('customer upgrade skew lane', () => {
   }, 120_000)
 
   it('new daemon + old server: a refused protocol preserves service and the release credential', async () => {
-    // The old server (wire 2) does not gate the daemon HELLO on version, so a
-    // current daemon that dials `/daemon` with no `?v=` is admitted. The design's
-    // first branch: it connects, the old server returns no binding
-    // confirmations, recovery is SKIPPED (never quarantine), and service holds.
     const server = await bootServer(oldServerCli, OLD_SERVER, 'old-server')
     const pairing = (await server.api.machines.pairingCode.mutate()) as { code: string }
     // Upgrade a genuinely enrolled release credential. Fresh current enrollment
@@ -540,12 +522,12 @@ describe('customer upgrade skew lane', () => {
       identity,
     )
 
-    // The current daemon asks the server's live directory before dialing; an
-    // old server has none, so the daemon refuses to bare-dial and backs off.
-    // That refusal must preserve the old service and credential, rather than
-    // quarantine or silently enroll another row.
+    // An old server has no live directory, so a self-hosted daemon dials its plain
+    // address (POD-9187). This server's wire is below the daemon's floor, so the server
+    // then refuses the handshake. That refusal must preserve the old service and credential,
+    // rather than quarantine or silently enroll another row.
     await waitFor(
-      async () => daemon.log().includes('the server is older than this daemon') || undefined,
+      async () => daemon.log().includes('protocol mismatch') || undefined,
       () => daemon.log(),
     )
     expect(await server.reachable()).toBe(true)

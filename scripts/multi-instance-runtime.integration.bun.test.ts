@@ -2025,7 +2025,11 @@ exec "$CANARY_REAL_CLI" "$@"
             `${label} restarted target`,
           )
           await waitForTransfer(
-            () => daemonReady(target, sourceUrl),
+            // The source checks the target as soon as it connects, so the move may already be
+            // committed by the time this looks at the short-lived link.
+            () =>
+              daemonReady(target, sourceUrl) ||
+              read(source, '.server-transfer/journal.json').state === 'committed',
             `${label} target recovery daemon reconnected to sealed source`,
           )
           await expect(
@@ -2035,11 +2039,8 @@ exec "$CANARY_REAL_CLI" "$@"
               startNow: false,
             }),
           ).rejects.toThrow()
-          const recovered = await sourceApi.operations.settleAsk.mutate({
-            id: started.operationId,
-            actionId: 'server-move-recovery',
-          })
-          expect(recovered.handled).toBe(true)
+          // Nobody answers the recovery ask: the target's connection makes the source check it and
+          // finish the move by itself (POD-9224). The finalization below proves that it did.
         }
         await waitForTransfer(
           () => {
