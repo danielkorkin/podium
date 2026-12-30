@@ -37418,12 +37418,30 @@
       "file": "packages/client-core/src/spawn-agent.ts",
       "holder": "draftLaunchEffect/input",
       "rule": "spread",
-      "tokens": "91507048cf3a0aa918473b05a097d720856787d6fe7750a41761252d79ee985e",
+      "tokens": "8ab2f40bac70a6159fbb5e6fc6c177d5787b6f865de6e8f9a2047ee6fecf75b3",
       "gate": [],
       "origin": [
-        "5e448fcc4540006b9fe521d30cd8dc111f9410440c06dc4381e838949f20a745"
+        "051da2722e712b83965a63f4fef79484fb9f3a380c7dd5ea50f5b04863e0f40d"
       ],
-      "fingerprint": "f9399ee6ec226ccbff3ed055a52b7935bf2f9c915a2c53d871e94256f4296b65",
+      "fingerprint": "4ea6653485b47ea9a1622089510ccaec9292151c7e109605ae234066fe087f42",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-5530",
+      "trigger": "Invocation of draftLaunchEffect",
+      "bound": "No proven named-demand or cardinality cap for this collection path.",
+      "reason": "spread carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Moved from createDraftAgent by POD-6408 (the same launch spec, now a session.launch effect input). Predecessors: 0f6f2a9f3e55eab22fd1625874a9d804d9182d4a12bdea56d47c99c9f067aa21, 64999e19f2c06980f0a7386417b52c8a27b892dfd9675c08b09b1d03ffa78f54, 844bbf0ba91508302edadce91665efcd240ce7f935c3642aff4a33b8849de3ad, 98494e50b9d3c3ba596b7c6a593ed1770cef5b53a4112211d9ac940559a065f2, db808fb7eb1896c45a144d9140220c81ba9163f104f85250c0358820bb9890e6, f163983bb70d549b052befa36b33dc3dfa3ed4a7b1aaad3e5eb1831c3cd964d3, f568288e889356ef2f0b4fa6275f7b61e7177961970e0820430598c536ecdf7e. Predecessor c740114ce0ab6fde80d17ce190f961e77fad376123a73ae28e20070e5a6a4a25. POD-6904: the launch carries the chosen credential (credential management §9), one more conditional field in this input; the collection bound and classification are unchanged. Predecessor 114a7ffcbca39738a95b0ba32f25527bac67b88b13909483d1e8be9c1a6ffd34. POD-59: the launch says when nobody picked its agent, one more conditional field in this input; the collection bound and classification are unchanged. POD-120: the launch carries the plan mode, one more conditional field in this input; the collection bound and classification are unchanged. Predecessor b98d014b6b592411d8cb3a7185918d9144dc2d90765e86f279b8885fe20b329f.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/spawn-agent.ts",
+      "holder": "draftLaunchEffect/input",
+      "rule": "spread",
+      "tokens": "d951be76e189ea640c61c75fcd0e6668526e758dce38b8c2a60a0c34a5850b8f",
+      "gate": [],
+      "origin": [
+        "051da2722e712b83965a63f4fef79484fb9f3a380c7dd5ea50f5b04863e0f40d"
+      ],
+      "fingerprint": "74e4b410df6814176b36e51d65e7a0c49b3e3234179247ca9f329eefd186cd98",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
@@ -37439,9 +37457,9 @@
       "tokens": "9d568caf5a90b51bebc99904094887220fe92b47cb9082ef9b1c6cb75a567483",
       "gate": [],
       "origin": [
-        "5e448fcc4540006b9fe521d30cd8dc111f9410440c06dc4381e838949f20a745"
+        "051da2722e712b83965a63f4fef79484fb9f3a380c7dd5ea50f5b04863e0f40d"
       ],
-      "fingerprint": "e59f1e304f0e0c06f872eacb276da924e4c11a9b4361d800ab37806296107c5c",
+      "fingerprint": "af7aef060ea8a015697ae50a7a2cdd8303a511a987e7a99db7a4a800360516ca",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
@@ -37454,12 +37472,12 @@
       "file": "packages/client-core/src/spawn-agent.ts",
       "holder": "draftLaunchEffect/input",
       "rule": "spread",
-      "tokens": "8ab2f40bac70a6159fbb5e6fc6c177d5787b6f865de6e8f9a2047ee6fecf75b3",
+      "tokens": "d2d05d1c37ef45cf369f926cb04c72847d22b56a30d5092ea278f52d41786d17",
       "gate": [],
       "origin": [
-        "5e448fcc4540006b9fe521d30cd8dc111f9410440c06dc4381e838949f20a745"
+        "051da2722e712b83965a63f4fef79484fb9f3a380c7dd5ea50f5b04863e0f40d"
       ],
-      "fingerprint": "40395cde124e9ff82c0c00791740390ca38ffd37923462ee8e324ea7ff7d8d21",
+      "fingerprint": "b3b8035f2f3ec121b988000594818b757e1b1d89405a40dcebe76097ff9614ab",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
@@ -37472,12 +37490,12 @@
       "file": "packages/client-core/src/spawn-agent.ts",
       "holder": "draftLaunchEffect/input",
       "rule": "spread",
-      "tokens": "d2d05d1c37ef45cf369f926cb04c72847d22b56a30d5092ea278f52d41786d17",
+      "tokens": "91507048cf3a0aa918473b05a097d720856787d6fe7750a41761252d79ee985e",
       "gate": [],
       "origin": [
-        "5e448fcc4540006b9fe521d30cd8dc111f9410440c06dc4381e838949f20a745"
+        "051da2722e712b83965a63f4fef79484fb9f3a380c7dd5ea50f5b04863e0f40d"
       ],
-      "fingerprint": "14d5587056a2be1175fac6e8ac2dcfd5b0c661748783ad0c0be3f54f1e3012dd",
+      "fingerprint": "c23cdb8a7de4d4b2403091e59e56adfdc1dfb07f65929f92edca62f5e947963e",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
@@ -37490,12 +37508,12 @@
       "file": "packages/client-core/src/spawn-agent.ts",
       "holder": "draftLaunchEffect/input",
       "rule": "spread",
-      "tokens": "6c6f73f46c2ed9761c6445db21c60df66f68cf696b7557c267fba9d81acc2970",
+      "tokens": "13ef17782b6405cf4b9b35419df4cd34bf4a649ee723ae92cf63b01ff4197cee",
       "gate": [],
       "origin": [
-        "5e448fcc4540006b9fe521d30cd8dc111f9410440c06dc4381e838949f20a745"
+        "051da2722e712b83965a63f4fef79484fb9f3a380c7dd5ea50f5b04863e0f40d"
       ],
-      "fingerprint": "48c40e91214873fd722991a40c7462dddd9bac351b5c14df0888bda94ea00b63",
+      "fingerprint": "c4a49cc3f375c121d8a42946668551d4d8b81f18b4b532612d1af6a603350ea7",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
@@ -37508,12 +37526,12 @@
       "file": "packages/client-core/src/spawn-agent.ts",
       "holder": "draftLaunchEffect/input",
       "rule": "spread",
-      "tokens": "d951be76e189ea640c61c75fcd0e6668526e758dce38b8c2a60a0c34a5850b8f",
+      "tokens": "c36f044d6c976258d93d4a4e5cfc3a13c0a64dad9affc0927804ba3cc3ac606d",
       "gate": [],
       "origin": [
-        "5e448fcc4540006b9fe521d30cd8dc111f9410440c06dc4381e838949f20a745"
+        "051da2722e712b83965a63f4fef79484fb9f3a380c7dd5ea50f5b04863e0f40d"
       ],
-      "fingerprint": "34d70d6a90057a68ab07b2649596bdcbe3f737279150857db4e8fc435c3a3c02",
+      "fingerprint": "e48c935b24935f9b03b7f088f6a03dc19390f8312bea3eade8665dea2586cd46",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
@@ -39275,14 +39293,14 @@
       "file": "apps/web/src/features/chat/use-attachments.ts",
       "holder": "useAttachments/setAttachments/useCallback:callback",
       "rule": "helper-consumer",
-      "tokens": "2e574cf86c4c96b98ce611cb6de3585de2ab8f0db276b40907dc3ad0357b1af7",
+      "tokens": "b7d781530119446e9fbc3748f6af440d7a45d87bc9438febf00e79fc128d1c13",
       "gate": [
         "exit:then:7cbb3dda517cef0e15b2d03a79992e0e0d57e616f846209524ab02e1f842c176"
       ],
       "origin": [
         "494d02408d3f43bbe39eb7b846caf08035e78594479151a517b34221eeefc3ee"
       ],
-      "fingerprint": "ec94081af4802d87527f4a544ae0225b735a67c139b50188be732de9b8b29ee3",
+      "fingerprint": "dc58d43047525e5e2ff8c3abc1bb7103b331111ecdf79eb415062c4648407028",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-2607",
@@ -42554,12 +42572,12 @@
       "file": "packages/client-core/src/spawn-agent.ts",
       "holder": "draftLaunchEffect/input",
       "rule": "spread",
-      "tokens": "c36f044d6c976258d93d4a4e5cfc3a13c0a64dad9affc0927804ba3cc3ac606d",
+      "tokens": "6c6f73f46c2ed9761c6445db21c60df66f68cf696b7557c267fba9d81acc2970",
       "gate": [],
       "origin": [
-        "5e448fcc4540006b9fe521d30cd8dc111f9410440c06dc4381e838949f20a745"
+        "051da2722e712b83965a63f4fef79484fb9f3a380c7dd5ea50f5b04863e0f40d"
       ],
-      "fingerprint": "ce004a6d1396d8782d167f8d62b08aa47a67fc5d17eee9b902fb4a7f8bfd8b00",
+      "fingerprint": "f07d67ba11773855244696e8af3ef9b5e751b8fd4e1ee973a91b4e11ec7c184c",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
@@ -45580,160 +45598,14 @@
     },
     {
       "file": "packages/client-core/src/spawn-agent.ts",
-      "holder": "draftLaunchEffect/input",
-      "rule": "spread",
-      "tokens": "9d568caf5a90b51bebc99904094887220fe92b47cb9082ef9b1c6cb75a567483",
-      "gate": [],
-      "origin": [
-        "daec6d608f56d824343c4e8f3c683eea0f9d0630b3afab53424fb9a821ed2763"
-      ],
-      "fingerprint": "0175e67bcfd37e8ec7e0f1223d1da38ba49384c4d033e9b080d7c75350c386d1",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of draftLaunchEffect",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "spread carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Moved from createDraftAgent by POD-6408 (the same launch spec, now a session.launch effect input). Predecessors: 0f6f2a9f3e55eab22fd1625874a9d804d9182d4a12bdea56d47c99c9f067aa21, 64999e19f2c06980f0a7386417b52c8a27b892dfd9675c08b09b1d03ffa78f54, 844bbf0ba91508302edadce91665efcd240ce7f935c3642aff4a33b8849de3ad, 98494e50b9d3c3ba596b7c6a593ed1770cef5b53a4112211d9ac940559a065f2, db808fb7eb1896c45a144d9140220c81ba9163f104f85250c0358820bb9890e6, f163983bb70d549b052befa36b33dc3dfa3ed4a7b1aaad3e5eb1831c3cd964d3, f568288e889356ef2f0b4fa6275f7b61e7177961970e0820430598c536ecdf7e. Predecessor c740114ce0ab6fde80d17ce190f961e77fad376123a73ae28e20070e5a6a4a25. POD-6904: the launch carries the chosen credential (credential management §9), one more conditional field in this input; the collection bound and classification are unchanged. Predecessor 114a7ffcbca39738a95b0ba32f25527bac67b88b13909483d1e8be9c1a6ffd34. POD-59: the launch says when nobody picked its agent, one more conditional field in this input; the collection bound and classification are unchanged.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
-      "file": "packages/client-core/src/spawn-agent.ts",
-      "holder": "draftLaunchEffect/input",
-      "rule": "spread",
-      "tokens": "13ef17782b6405cf4b9b35419df4cd34bf4a649ee723ae92cf63b01ff4197cee",
-      "gate": [],
-      "origin": [
-        "daec6d608f56d824343c4e8f3c683eea0f9d0630b3afab53424fb9a821ed2763"
-      ],
-      "fingerprint": "1fd1a294a665d47ff78a16dbeec450642a2cc549312cc137bdc2d66e19b348c9",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of draftLaunchEffect",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "spread carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Moved from createDraftAgent by POD-6408 (the same launch spec, now a session.launch effect input). Predecessors: 0f6f2a9f3e55eab22fd1625874a9d804d9182d4a12bdea56d47c99c9f067aa21, 64999e19f2c06980f0a7386417b52c8a27b892dfd9675c08b09b1d03ffa78f54, 844bbf0ba91508302edadce91665efcd240ce7f935c3642aff4a33b8849de3ad, 98494e50b9d3c3ba596b7c6a593ed1770cef5b53a4112211d9ac940559a065f2, db808fb7eb1896c45a144d9140220c81ba9163f104f85250c0358820bb9890e6, f163983bb70d549b052befa36b33dc3dfa3ed4a7b1aaad3e5eb1831c3cd964d3, f568288e889356ef2f0b4fa6275f7b61e7177961970e0820430598c536ecdf7e. Predecessor c6bbbaff49de6401eac2286c82fbdf68f834d87f7402a83fda60d1690b3a41d6. POD-6904: the launch carries the chosen credential (credential management §9), one more conditional field in this input; the collection bound and classification are unchanged. Predecessor 196c15dcfe95fae46ab0ebc7104ad71e76293b67161360907f0f8144ed514c97. POD-59: the launch says when nobody picked its agent, one more conditional field in this input; the collection bound and classification are unchanged.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
-      "file": "packages/client-core/src/spawn-agent.ts",
-      "holder": "draftLaunchEffect/input",
-      "rule": "spread",
-      "tokens": "91507048cf3a0aa918473b05a097d720856787d6fe7750a41761252d79ee985e",
-      "gate": [],
-      "origin": [
-        "daec6d608f56d824343c4e8f3c683eea0f9d0630b3afab53424fb9a821ed2763"
-      ],
-      "fingerprint": "60d20c5164d95524c81c9af389a78920e60b6771818fb062057760562652b93a",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of draftLaunchEffect",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "spread carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Moved from createDraftAgent by POD-6408 (the same launch spec, now a session.launch effect input). Predecessors: 0f6f2a9f3e55eab22fd1625874a9d804d9182d4a12bdea56d47c99c9f067aa21, 64999e19f2c06980f0a7386417b52c8a27b892dfd9675c08b09b1d03ffa78f54, 844bbf0ba91508302edadce91665efcd240ce7f935c3642aff4a33b8849de3ad, 98494e50b9d3c3ba596b7c6a593ed1770cef5b53a4112211d9ac940559a065f2, db808fb7eb1896c45a144d9140220c81ba9163f104f85250c0358820bb9890e6, f163983bb70d549b052befa36b33dc3dfa3ed4a7b1aaad3e5eb1831c3cd964d3, f568288e889356ef2f0b4fa6275f7b61e7177961970e0820430598c536ecdf7e. Predecessor af0c9517f2618635abb8dcf42d41f71cb909a82c44be1981567d09bec72f1cd2. POD-6904: the launch carries the chosen credential (credential management §9), one more conditional field in this input; the collection bound and classification are unchanged. Predecessor 4f0ef11be76a3be4b829715adab9041d0b32eaabfe289533175e903ddd441e16. POD-59: the launch says when nobody picked its agent, one more conditional field in this input; the collection bound and classification are unchanged.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
-      "file": "packages/client-core/src/spawn-agent.ts",
-      "holder": "draftLaunchEffect/input",
-      "rule": "spread",
-      "tokens": "d2d05d1c37ef45cf369f926cb04c72847d22b56a30d5092ea278f52d41786d17",
-      "gate": [],
-      "origin": [
-        "daec6d608f56d824343c4e8f3c683eea0f9d0630b3afab53424fb9a821ed2763"
-      ],
-      "fingerprint": "63f05b92cf5e0f89daf822c07e6816f7a395a90629eb844c8aed99cd87981711",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of draftLaunchEffect",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "spread carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Moved from createDraftAgent by POD-6408 (the same launch spec, now a session.launch effect input). Predecessors: 0f6f2a9f3e55eab22fd1625874a9d804d9182d4a12bdea56d47c99c9f067aa21, 64999e19f2c06980f0a7386417b52c8a27b892dfd9675c08b09b1d03ffa78f54, 844bbf0ba91508302edadce91665efcd240ce7f935c3642aff4a33b8849de3ad, 98494e50b9d3c3ba596b7c6a593ed1770cef5b53a4112211d9ac940559a065f2, db808fb7eb1896c45a144d9140220c81ba9163f104f85250c0358820bb9890e6, f163983bb70d549b052befa36b33dc3dfa3ed4a7b1aaad3e5eb1831c3cd964d3, f568288e889356ef2f0b4fa6275f7b61e7177961970e0820430598c536ecdf7e. Predecessor cd5010126514b6f063005d75dbb6205ee05c39004110ac2c28ac924c6b1446f6. POD-6904: the launch carries the chosen credential (credential management §9), one more conditional field in this input; the collection bound and classification are unchanged. Predecessor 51d0f71e39072b53b290c46f40c0e39833ec9988cf2b40954449f5b81462b82f. POD-59: the launch says when nobody picked its agent, one more conditional field in this input; the collection bound and classification are unchanged.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
-      "file": "packages/client-core/src/spawn-agent.ts",
-      "holder": "draftLaunchEffect/input",
-      "rule": "spread",
-      "tokens": "8ab2f40bac70a6159fbb5e6fc6c177d5787b6f865de6e8f9a2047ee6fecf75b3",
-      "gate": [],
-      "origin": [
-        "daec6d608f56d824343c4e8f3c683eea0f9d0630b3afab53424fb9a821ed2763"
-      ],
-      "fingerprint": "6b0bc224eba7f824e60bc64a78a90b576da27bd6025de81af6aeb7370409b7f6",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of draftLaunchEffect",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "spread carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Added by POD-6904: the chosen credential (an id or null) rides the session.launch input like the driver override beside it. Predecessor 58c5d64e089c9468d2ce23b01dba9e7b90b045108421f4ee4cc3ecd2401814ec. POD-59: the launch says when nobody picked its agent, one more conditional field in this input; the collection bound and classification are unchanged.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
-      "file": "packages/client-core/src/spawn-agent.ts",
-      "holder": "draftLaunchEffect/input",
-      "rule": "spread",
-      "tokens": "6c6f73f46c2ed9761c6445db21c60df66f68cf696b7557c267fba9d81acc2970",
-      "gate": [],
-      "origin": [
-        "daec6d608f56d824343c4e8f3c683eea0f9d0630b3afab53424fb9a821ed2763"
-      ],
-      "fingerprint": "731672251adc9d800e60829139c216d1dc44099368af505baf91cc4766b51740",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of draftLaunchEffect",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "spread carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Moved from createDraftAgent by POD-6408 (the same launch spec, now a session.launch effect input). Predecessors: 0f6f2a9f3e55eab22fd1625874a9d804d9182d4a12bdea56d47c99c9f067aa21, 64999e19f2c06980f0a7386417b52c8a27b892dfd9675c08b09b1d03ffa78f54, 844bbf0ba91508302edadce91665efcd240ce7f935c3642aff4a33b8849de3ad, 98494e50b9d3c3ba596b7c6a593ed1770cef5b53a4112211d9ac940559a065f2, db808fb7eb1896c45a144d9140220c81ba9163f104f85250c0358820bb9890e6, f163983bb70d549b052befa36b33dc3dfa3ed4a7b1aaad3e5eb1831c3cd964d3, f568288e889356ef2f0b4fa6275f7b61e7177961970e0820430598c536ecdf7e. Predecessor 93175f76f015524f389d0030ddc127c35c904483acc338349bfe2fdb2a050c03. POD-6904: the launch carries the chosen credential (credential management §9), one more conditional field in this input; the collection bound and classification are unchanged. Predecessor 6ad79b113c018db26de67bea87ca9cb490dc6bab1f0c99a243ae5d42ec0a87aa. POD-59: the launch says when nobody picked its agent, one more conditional field in this input; the collection bound and classification are unchanged.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
-      "file": "packages/client-core/src/spawn-agent.ts",
-      "holder": "draftLaunchEffect/input",
-      "rule": "spread",
-      "tokens": "d951be76e189ea640c61c75fcd0e6668526e758dce38b8c2a60a0c34a5850b8f",
-      "gate": [],
-      "origin": [
-        "daec6d608f56d824343c4e8f3c683eea0f9d0630b3afab53424fb9a821ed2763"
-      ],
-      "fingerprint": "b03b999299d8a6b5b4a66f449b536072232a9b661daa307dfab654ea1a2c8e1c",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of draftLaunchEffect",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "spread carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Moved from createDraftAgent by POD-6408 (the same launch spec, now a session.launch effect input). Predecessors: 0f6f2a9f3e55eab22fd1625874a9d804d9182d4a12bdea56d47c99c9f067aa21, 64999e19f2c06980f0a7386417b52c8a27b892dfd9675c08b09b1d03ffa78f54, 844bbf0ba91508302edadce91665efcd240ce7f935c3642aff4a33b8849de3ad, 98494e50b9d3c3ba596b7c6a593ed1770cef5b53a4112211d9ac940559a065f2, db808fb7eb1896c45a144d9140220c81ba9163f104f85250c0358820bb9890e6, f163983bb70d549b052befa36b33dc3dfa3ed4a7b1aaad3e5eb1831c3cd964d3, f568288e889356ef2f0b4fa6275f7b61e7177961970e0820430598c536ecdf7e. Predecessor 59ff77482e33e510d3d0b8915d827ee9debb29bf1ee794860f5281fd42b2d0dd. POD-6904: the launch carries the chosen credential (credential management §9), one more conditional field in this input; the collection bound and classification are unchanged. Predecessor fc3990f84eba37e4cc0f4efb5e51996d6a1a4f0dd73a2d08b69de2ac0d24933f. POD-59: the launch says when nobody picked its agent, one more conditional field in this input; the collection bound and classification are unchanged.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
-      "file": "apps/web/src/features/chat/use-attachments.ts",
-      "holder": "useAttachments/setAttachments/useCallback:callback",
-      "rule": "helper-consumer",
-      "tokens": "75a00ca5f2af2d485c594b848a39be38a15cb50f7da944cb487dd6d8804c6aea",
-      "gate": [
-        "exit:then:7cbb3dda517cef0e15b2d03a79992e0e0d57e616f846209524ab02e1f842c176"
-      ],
-      "origin": [
-        "494d02408d3f43bbe39eb7b846caf08035e78594479151a517b34221eeefc3ee"
-      ],
-      "fingerprint": "7151557cffb8197bcc68ebbc520baf7fe9da07b9ebf1d5330e8f23a17625674a",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-2607",
-      "trigger": "Invocation of useAttachments/setAttachments/useCallback:callback while reading or editing the current composer attachment list.",
-      "bound": "Current composer attachments only; no proven cardinality cap or named-demand bound is claimed.",
-      "reason": "The draft-backed attachment hook makes this composer-local chip operation traceable by the conservative collection census. Predecessor hook evidence: 3b65b2cae512d7d505fbc3d70b0f0d9c6beef9597fe23fcaa0908f64d0b41893. This records the operation, not a performance repair. Predecessor: 1eb3b696a7fc05374c90e683dc91ade89632e5d739729fcaaf5dd989f2190d27. Shared previewUri removes per-render conversion; classification and bound are unchanged. Predecessor: c9d1dcf9c3c5f23e30c8684c445b9b370acc9450c195d6bf29b8536c49945fb9. Predecessor e205221ddc86fe97ed7e566d20f12aada5581b7b4a316b5b727a2e5d64ea4a17. POD-59: the draft this chip operation reads also keeps whether the person picked the agent; the collection bound and classification are unchanged. POD-68 adds one scalar draft field (returnedFrom); the operation and bound are unchanged. Predecessor: f65ce82f1a25ec63fa42b0d4764729cebb19a90cf2ad87e9d853868fb4a1dcef.",
-      "guard": "Exact fingerprint and multiplicity only. Attachment recovery is covered by NewIssueScreen.selectors.test.tsx, ColdStartComposer.test.tsx and first-task-draft.test.ts; these are correctness guards and do not establish bounded work."
-    },
-    {
-      "file": "packages/client-core/src/spawn-agent.ts",
       "holder": "draftLaunchEffect/input/draftIssue",
       "rule": "spread",
       "tokens": "f309083de3128796aed973a03a94a8d0f2dc01dc189cc652697c92a018a1a8c0",
       "gate": [],
       "origin": [
-        "daec6d608f56d824343c4e8f3c683eea0f9d0630b3afab53424fb9a821ed2763"
+        "051da2722e712b83965a63f4fef79484fb9f3a380c7dd5ea50f5b04863e0f40d"
       ],
-      "fingerprint": "84603ab06eed5a32dc295d454e13242df6d13569b245a7dd5e0f4208ce7509b6",
+      "fingerprint": "92d5740f69b0616e068cf77961286cb25ca1066be77b12aa07f487fc50d494b0",
       "count": 1,
       "classification": "bounded local work",
       "owner": "POD-214",
