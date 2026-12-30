@@ -159,7 +159,8 @@ const only =
 
 /** Folders that hold code. In others a search through hidden files finds a `.env`. */
 const CODE_FOLDER = /(?:^|\/)(?:src|lib|tests?|docs|scripts|components)(?:\/|$)/
-const ofCode = matching(new RegExp(`^(?:!.*|[\\w./*-]*\\*\\.${CODE})$`))
+const ofCode: Check = (word, place) =>
+  matching(new RegExp(`^(?:!.*|[\\w./*-]*\\*\\.${CODE})$`))(word, place)
 
 const SEARCH = { '-A': count, '-B': count, '-C': count, '-m': count, '-e': text }
 
@@ -176,31 +177,33 @@ const search =
     return place(isGiven ? names : names.slice(1), args, at) && 'looks'
   }
 
-const grep = search(
-  { letters: 'rnilLcvowEFhHsq', values: { ...SEARCH, '--include': ofCode } },
-  (places, args, at) => {
-    if (!args.some(({ text }) => /^-[A-Za-z]*r/.test(text)))
-      return places.every((it) => reads(it, at))
-    // Every one of them, or the last would open what the first closes.
-    const included = args.filter(({ text }) => /^--include(?:=|$)/.test(text))
-    return (
-      places.every((it) => inProject(it, at)) &&
-      (included.length > 0 ||
-        (places.length > 0 &&
-          places.every(({ text }) => !/^\/|\.\./.test(text) && CODE_FOLDER.test(text))))
-    )
-  },
-)
+const grep: Rule = (args, place) =>
+  search(
+    { letters: 'rnilLcvowEFhHsq', values: { ...SEARCH, '--include': ofCode } },
+    (places, args, at) => {
+      if (!args.some(({ text }) => /^-[A-Za-z]*r/.test(text)))
+        return places.every((it) => reads(it, at))
+      // Every one of them, or the last would open what the first closes.
+      const included = args.filter(({ text }) => /^--include(?:=|$)/.test(text))
+      return (
+        places.every((it) => inProject(it, at)) &&
+        (included.length > 0 ||
+          (places.length > 0 &&
+            places.every(({ text }) => !/^\/|\.\./.test(text) && CODE_FOLDER.test(text))))
+      )
+    },
+  )(args, place)
 
 /** It leaves out hidden files and what git ignores. */
-const rg = search(
-  {
-    letters: 'nilcwFSvoUN',
-    words: '--files',
-    values: { ...SEARCH, '-g': ofCode, '--glob': ofCode, '-t': matching(/^\w+$/) },
-  },
-  (places, _, at) => places.every((it) => inProject(it, at)),
-)
+const rg: Rule = (args, place) =>
+  search(
+    {
+      letters: 'nilcwFSvoUN',
+      words: '--files',
+      values: { ...SEARCH, '-g': ofCode, '--glob': ofCode, '-t': matching(/^\w+$/) },
+    },
+    (places, _, at) => places.every((it) => inProject(it, at)),
+  )(args, place)
 
 /** `cp` and `mv` of one file to one place. Into a folder it keeps its own last name. */
 const put =
@@ -243,20 +246,21 @@ const test: Rule = ([operator, path, more], place) =>
 
 /** One look at a server on this machine. Other addresses are for the agent's own web tools. */
 const LOCAL = /^(?:http:\/\/)?(?:localhost|127\.0\.0\.1)(?::\d+)?(?:\/[\w./?=&%+:,-]*)?$/
-const curl = known(
-  'looks',
-  {
-    letters: 'sSfiI',
-    values: {
-      '-m': count,
-      '--max-time': count,
-      '-o': matching(/^\/dev\/null$/),
-      '-w': matching(/^%\{http_code\}(?:\\n)?$/),
+const curl: Rule = (args, place) =>
+  known(
+    'looks',
+    {
+      letters: 'sSfiI',
+      values: {
+        '-m': count,
+        '--max-time': count,
+        '-o': matching(/^\/dev\/null$/),
+        '-w': matching(/^%\{http_code\}(?:\\n)?$/),
+      },
     },
-  },
-  matching(LOCAL),
-  1,
-)
+    matching(LOCAL),
+    1,
+  )(args, place)
 
 // ---------------------------------------------------------------------------
 // git and gh
@@ -293,7 +297,7 @@ const HISTORY: Options = {
   },
   number: true,
 }
-const history = known('looks', HISTORY, gitName)
+const history: Rule = (args, place) => known('looks', HISTORY, gitName)(args, place)
 const BRANCH = /^\w[\w./-]*$/
 
 const commit: Rule = (args, place) => {
@@ -393,7 +397,7 @@ const TOOL: Options = {
 }
 /** `@file` would bring more options. */
 const isFile: Check = (word, place) => !word.text.startsWith('@') && inProject(word, place)
-const tool = known('runs', TOOL, isFile)
+const tool: Rule = (args, place) => known('runs', TOOL, isFile)(args, place)
 const JS_TOOLS = 'tsc vitest jest eslint prettier biome'.split(' ')
 
 const turbo: Rule = ([verb, ...args], place) =>
@@ -449,40 +453,43 @@ const runsTool: Rule = ([name, ...args], place) =>
     ? turbo(args, place)
     : JS_TOOLS.includes(name?.text ?? '') && tool(args, place)
 
-const pytest = known(
-  'runs',
-  { letters: 'qxvs', values: { '-k': text, '--tb': matching(/^[a-z]+$/) } },
-  // `tests/a.py::name` is one test of that file.
-  (word, place) => isFile({ ...word, text: word.text.replace(/(?:::\w+)+$/, '') }, place),
-)
+const pytest: Rule = (args, place) =>
+  known(
+    'runs',
+    { letters: 'qxvs', values: { '-k': text, '--tb': matching(/^[a-z]+$/) } },
+    // `tests/a.py::name` is one test of that file.
+    (word, place) => isFile({ ...word, text: word.text.replace(/(?:::\w+)+$/, '') }, place),
+  )(args, place)
 
 const verbs =
   (pattern: RegExp, rule: Rule): Rule =>
   ([verb, ...args], place) =>
     pattern.test(verb?.text ?? '') && rule(args, place)
 
-const cargo = verbs(
-  /^(?:build|check|test|clippy|fmt)$/,
-  known(
-    'runs',
-    {
-      words: '--release --all --workspace --all-targets --all-features --lib --quiet --check',
-      values: { '-p': inProject },
-    },
-    inProject,
-  ),
-)
-const go = verbs(
-  /^(?:build|test|vet|fmt)$/,
-  known(
-    'runs',
-    { words: '-v -race -short', values: { '-run': text, '-count': count } },
-    // Without the dot it is a module's address.
-    (word, place) =>
-      word.text.startsWith('.') &&
-      inProject({ ...word, text: word.text.replace(/\/\.\.\.$/, '') }, place),
-  ),
-)
+const cargo: Rule = (args, place) =>
+  verbs(
+    /^(?:build|check|test|clippy|fmt)$/,
+    known(
+      'runs',
+      {
+        words: '--release --all --workspace --all-targets --all-features --lib --quiet --check',
+        values: { '-p': inProject },
+      },
+      inProject,
+    ),
+  )(args, place)
+const go: Rule = (args, place) =>
+  verbs(
+    /^(?:build|test|vet|fmt)$/,
+    known(
+      'runs',
+      { words: '-v -race -short', values: { '-run': text, '-count': count } },
+      // Without the dot it is a module's address.
+      (word, place) =>
+        word.text.startsWith('.') &&
+        inProject({ ...word, text: word.text.replace(/\/\.\.\.$/, '') }, place),
+    ),
+  )(args, place)
 
 // ---------------------------------------------------------------------------
 // podium
