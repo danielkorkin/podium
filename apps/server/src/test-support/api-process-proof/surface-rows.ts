@@ -708,7 +708,7 @@ async function answerOf(response: Response): Promise<ApiAloneAnswer> {
 
 /** One HTTP request of an edge row. */
 interface EdgeRequest {
-  readonly method: 'GET' | 'POST' | 'PUT' | 'DELETE'
+  readonly method: 'GET' | 'POST' | 'PUT'
   /** The path and query; built from the fixtures. */
   readonly path: (fixtures: ApiAloneFixtures) => string
   readonly body?: (fixtures: ApiAloneFixtures) => unknown
@@ -853,15 +853,6 @@ export const EDGE_REQUESTS: Readonly<Record<string, EdgeRequest>> = {
   'http:POST /auth/client-sessions/revoke': post('/auth/client-sessions/revoke', () => ({
     id: 'api-process-proof-no-such-sign-in',
   })),
-  // Not set up in the copied workspace, so a registration is refused.
-  'http:POST /auth/push-device': post('/auth/push-device', () => ({
-    bundleId: 'com.example.podium',
-    environment: 'sandbox',
-  })),
-  'http:DELETE /auth/push-device': {
-    method: 'DELETE',
-    path: () => '/auth/push-device',
-  },
   'http:POST /auth/mobile-pair/start': post('/auth/mobile-pair/start', () => ({})),
   'http:POST /auth/mobile-pair/approve': post('/auth/mobile-pair/approve', () => ({
     code: 'api-process-proof-no-such-code',

@@ -9,12 +9,9 @@ import { HeaderInsetContext } from '../navigation/header-inset'
 import {
   headerSubtitleOptions,
   nativeSubtitleAvailable,
-  solidHeaderOptions,
-  solidLargeHeaderOptions,
   transparentDetailHeader,
 } from '../navigation/native-stack'
 import { color, font, mono, sans, space } from '../theme/theme'
-import { useLiveInk } from '../theme/use-live-ink'
 import { Icon } from './Icon'
 import { type AppIcon, ChevronLeft, ChevronRight } from './icons'
 import { MenuSheet } from './MenuSheet'
@@ -106,10 +103,6 @@ export function Screen({
     useWorkspaceRefreshSubtitle() ?? (refreshing ? UPDATING_SUBTITLE : undefined)
   const subtitle = large ? (refreshSubtitle ?? normalSubtitle) : normalSubtitle
   const insets = useSafeAreaInsets()
-  // Exact for this mode. iOS 26 turns the bar dark while something dark scrolls under it, and a
-  // dynamic title followed it: white on our light bar. The tab lists with a large title
-  // have nothing dark in them and stay dynamic.
-  const titleInk = useLiveInk(color.text)
   // Root tabs already float a transparent bar (the large title path); pushed
   // screens get the same on iOS so no opaque band sits over the content.
   const transparentBar = !noHeader && transparentDetailHeader
@@ -172,14 +165,13 @@ export function Screen({
           headerLargeTitleShadowVisible: false,
           headerShadowVisible: false,
           headerTransparent: transparentBar,
-          ...(large ? solidLargeHeaderOptions : solidHeaderOptions),
           headerBackButtonDisplayMode: backButtonDisplayMode,
           // Always set: stack options merge, so an omitted key would keep a
           // title set while the screen showed another page.
           headerBackTitle: backTitle,
           // Explicitly clear the override when paging back to the chat.
           headerBackVisible: logicalBack || nativeDismiss ? false : undefined,
-          headerTitleStyle: { color: large ? color.text : titleInk },
+          headerTitleStyle: { color: color.text },
           headerLargeTitleStyle: { color: color.text },
           ...headerSubtitleOptions(subtitleInBar ? subtitleText : undefined, { large }),
           ...(titleButton
@@ -383,8 +375,6 @@ function HeaderTitleButton({
   subtitle?: string | undefined
   onPress: () => void
 }) {
-  const titleInk = useLiveInk(color.text)
-  const subtitleInk = useLiveInk(color.textDim)
   return (
     <PressableScale
       accessibilityRole="button"
@@ -395,18 +385,14 @@ function HeaderTitleButton({
       style={styles.titleButton}
     >
       <View style={styles.titleRow}>
-        <Text
-          style={[styles.titleText, { color: titleInk }]}
-          numberOfLines={1}
-          maxFontSizeMultiplier={TITLE_MAX_SCALE}
-        >
+        <Text style={styles.titleText} numberOfLines={1} maxFontSizeMultiplier={TITLE_MAX_SCALE}>
           {title}
         </Text>
         <Icon as={ChevronRight} size={11} color={color.textFaint} />
       </View>
       {subtitle ? (
         <Text
-          style={[styles.titleSubtitle, { color: subtitleInk }]}
+          style={styles.titleSubtitle}
           numberOfLines={1}
           maxFontSizeMultiplier={TITLE_MAX_SCALE}
         >

@@ -15,18 +15,16 @@ vi.mock('./platform-colors', () => import('./platform-colors.native'))
 import { alpha } from './mix'
 import { color } from './theme'
 
-it('makes every color follow the appearance, even in module-level styles', () => {
-  for (const [name, token] of Object.entries(color)) {
-    // Fills with one color in both appearances: gold and its dark text, Claude, a sent message.
-    if (typeof token !== 'object' || Array.isArray(token)) {
-      expect(name).toMatch(
-        /^on[A-Z]|^accent(Text|Gradient)?$|^needsYou$|^claude$|^userBubbleGradient$|^scrim|^shadow|^clear$/,
-      )
-      continue
-    }
-    expect((token as unknown as { dynamic: Record<string, string> }).dynamic, name).toHaveProperty(
-      'light',
-    )
+it('keeps semantic inks and surfaces dynamic even in module-level styles', () => {
+  for (const [token, name] of [
+    [color.text, 'label'],
+    [color.textDim, 'secondaryLabel'],
+    [color.bg, 'systemBackground'],
+    [color.surface, 'secondarySystemBackground'],
+    [color.border, 'separator'],
+  ] as const) {
+    expect(token).toEqual({ semantic: [name] })
+    expect(alpha(token, 0.5)).toBe(token)
   }
   expect(native.Appearance.getColorScheme).not.toHaveBeenCalled()
 })

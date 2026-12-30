@@ -1,12 +1,27 @@
-import { render, screen } from '@testing-library/react'
-import { expect, it } from 'vitest'
-import { BootSplash } from './BootSplash'
+import { render } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-it('says what is loading, with a bar only when the amount is known', () => {
-  const view = render(<BootSplash />)
-  expect(screen.getByText('Loading')).toBeTruthy()
-  expect(screen.queryByRole('progressbar')).toBeNull()
-  view.rerender(<BootSplash label="Loading workspace" detail="1 of 4 items" progress={0.25} />)
-  expect(screen.getByText('1 of 4 items')).toBeTruthy()
-  expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('25')
+vi.mock('./AsciiWordmark', () => ({ AsciiWordmark: () => null }))
+
+const { BootSplash } = await import('./BootSplash')
+
+describe('BootSplash', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('keeps a static ellipsis without a React timer loop', () => {
+    const view = render(<BootSplash />)
+
+    expect(view.getByText('LOADING...')).toBeTruthy()
+    expect(vi.getTimerCount()).toBe(0)
+
+    vi.advanceTimersByTime(5_000)
+    expect(view.getByText('LOADING...')).toBeTruthy()
+    expect(vi.getTimerCount()).toBe(0)
+  })
 })

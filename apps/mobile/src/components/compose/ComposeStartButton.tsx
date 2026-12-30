@@ -5,6 +5,7 @@ import { Icon } from '../Icon'
 import { ArrowUp } from '../icons'
 import { PressableScale } from '../PressableScale'
 import { ComposeMenu, type ComposeMenuItem } from './ComposeMenu'
+import { Send } from './compose-symbols'
 
 export interface ComposeSheetHeaderProps {
   hasPrompt: boolean
@@ -59,7 +60,7 @@ export function ComposeStartButton(props: ComposeSheetHeaderProps) {
             style={styles.round}
           >
             <Icon
-              as={ArrowUp}
+              as={Send}
               size={22}
               color={
                 tinted

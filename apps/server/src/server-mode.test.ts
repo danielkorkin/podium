@@ -28,7 +28,6 @@ describe('serverCapabilities', () => {
       serverTransfer: true,
       installationNamesWorkspace: true,
       legacyPlaintextSecrets: true,
-      applePush: true,
     })
     expect(serverCapabilities({ mode: 'self-hosted' })).toEqual(serverCapabilities())
   })
@@ -51,7 +50,6 @@ describe('serverCapabilities', () => {
       serverTransfer: true,
       installationNamesWorkspace: true,
       legacyPlaintextSecrets: true,
-      applePush: true,
     })
   })
 

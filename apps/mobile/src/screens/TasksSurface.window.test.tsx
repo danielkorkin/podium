@@ -387,11 +387,8 @@ it.each([
       view.getAllByText(issueDisplayRef(device.pool.issueObject('parent'))).length,
     ).toBeGreaterThan(0)
     await act(() => device.untilIdle())
-    expect(device.requested()).toEqual(
-      offline
-        ? []
-        : [{ collection: 'issueProjection.tree', args: { root: 'parent' }, part: 'main' }],
-    )
+    // Closed branches are counted from their stubs, so progress opens no tree.
+    expect(device.requested()).toEqual([])
     for (const kind of BODY_KINDS)
       for (const id of ['parent', 'child', 'leaf'])
         expect(device.liveHolds(bodyOf(kind, id))).toBe(0)
@@ -907,11 +904,7 @@ it('Tasks aligns nested separators, pads scalable content and keeps cell traits 
         .map((modifier: { value: { size: number } }) => modifier.value.size),
     )
   expect(monoSizes()).toEqual([11, 12])
-  expect(state.actions.map((action) => action.label)).toEqual([
-    'Filter and display',
-    'Settings',
-    'New task',
-  ])
+  expect(state.actions.map((action) => action.label)).toEqual(['Filter and display', 'New task'])
   const swipeOwner = slot.firstElementChild
   const listMounts = state.listMount.mock.calls.length
   state.fontScale = 2

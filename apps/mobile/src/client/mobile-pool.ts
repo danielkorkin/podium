@@ -124,16 +124,6 @@ export function createMobilePool(dev: boolean): MobilePool {
           startupTiming.mark('pool.session-context.start')
           await attachMobileSessionContext(runtime, pool)
           startupTiming.mark('pool.session-context.end')
-          // Reads nothing until a screen shows an automation.
-          const [{ AutomationSource }, { AUTOMATION_ENTITIES }] = await Promise.all([
-            import('@podium/client-graph/automation-source'),
-            import('@podium/client-graph/automation-schema'),
-          ])
-          await pool.sources.ensure(
-            'automations',
-            AUTOMATION_ENTITIES,
-            () => new AutomationSource(runtime.replica),
-          )
         },
       },
     ],

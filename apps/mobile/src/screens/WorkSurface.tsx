@@ -7,13 +7,13 @@ import type {
   PhoneWorklist,
   PhoneWorkSection,
 } from '@podium/client-graph/worklist/phone'
-import { useFocusEffect, useRouter } from 'expo-router'
+import { useFocusEffect } from 'expo-router'
 import { useCallback, useEffect, useId, useMemo, useRef } from 'react'
 import { SectionList, StyleSheet, Text, View } from 'react-native'
 import { useMobilePoolProjection } from '../client/mobile-pool'
 import { UPDATING_SUBTITLE } from '../client/workspace-refresh'
 import { Icon } from '../components/Icon'
-import { ChevronDown, ChevronRight, Plus, Settings } from '../components/icons'
+import { ChevronDown, ChevronRight, Plus } from '../components/icons'
 import { DRAG_DISMISS_MODE, KeyboardDragBoundary } from '../components/KeyboardDragBoundary'
 import { BootstrapCrossfade, WorkSkeleton } from '../components/LaunchPlaceholders'
 import { ListSearchField, SegmentedControl } from '../components/list-controls'
@@ -23,7 +23,7 @@ import { NewWorkButton, useOpenNewWork } from '../components/NewWorkButton'
 import { NoticeBell } from '../components/NoticeBell'
 import { PressableScale } from '../components/PressableScale'
 import { PullToRefreshBoundary } from '../components/PullToRefreshBoundary'
-import { HeaderButton, Screen } from '../components/Screen'
+import { Screen } from '../components/Screen'
 import { useMinimizeTabBarOnScroll } from '../hooks/useMinimizeTabBarOnScroll'
 import { quietProjectsLabel, workSubtitle } from '../lib/work-row-copy'
 import { color, font, gutter, mono, sans, space } from '../theme/theme'
@@ -37,7 +37,6 @@ const readWorkingCount = (pool: MobxPool) => headerView(pool).workingCount()
 /** Web keeps the desktop row grammar; iOS resolves WorkSurface.ios instead. */
 export const WorkSurface = observer(function WorkSurface(props: WorkSurfaceProps) {
   const { phone, collapsed, onToggle, pendingNav, refresh, bottomInset } = props
-  const router = useRouter()
   const searching = Boolean(phone.needle)
   const quiet = phone.quietSections
   const listSections = phone.listSections
@@ -133,10 +132,6 @@ export const WorkSurface = observer(function WorkSurface(props: WorkSurfaceProps
         <>
           {/* My notices (POD-6881): the count, and the way to the inbox. */}
           <NoticeBell />
-          {/* The web tab bar has no Settings tab; this is the only way in. */}
-          <HeaderButton size={34} label="Settings" onPress={() => router.push('/settings')}>
-            <Icon as={Settings} size={17} color={color.textDim} />
-          </HeaderButton>
           <NewWorkButton size={34} />
         </>
       }

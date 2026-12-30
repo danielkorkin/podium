@@ -150,7 +150,6 @@ import { ParkingFactsRepository } from './store/parking-facts'
 import { PendingUploadsRepository } from './store/pending-uploads'
 import { PersonMemoryRepository } from './store/person-memory'
 import { ProjectCommandsRepository } from './store/project-commands'
-import { PushDevicesRepository } from './store/push-devices'
 import { QueuedInputRepository } from './store/queued-input'
 import { QuotaHistoryRepository } from './store/quota-history'
 import { ReadWatermarksRepository } from './store/read-watermarks'
@@ -175,7 +174,6 @@ import { TranscriptCostsRepository } from './store/transcript-costs'
 import { UserDockShellRepository, UserLayoutRepository } from './store/user-layout'
 import { UsersRepository } from './store/users'
 import { wakeUpPollOf } from './store/wake-up-reads'
-import { WorkSummaryReads } from './store/work-summary'
 import { WorkflowsRepository } from './store/workflows'
 import {
   inProcessWakeUpTransport,
@@ -1687,9 +1685,6 @@ export class SessionStore {
   readonly workflows: WorkflowsRepository
   readonly agentProfiles: AgentProfilesRepository
   readonly savedPrompts: SavedPromptsRepository
-  /** Apple push registrations (POD-177), and the rows of a person's Live Activity. */
-  readonly pushDevices: PushDevicesRepository
-  readonly workSummary: WorkSummaryReads
   /** The outside assistants members connected (POD-9275). */
   readonly assistantConnections: AssistantConnectionsRepository
   /** Where a connection's alerts go (POD-9406). */
@@ -1929,8 +1924,6 @@ export class SessionStore {
     this.workflows = new WorkflowsRepository(this.queries)
     this.agentProfiles = new AgentProfilesRepository(this.queries)
     this.savedPrompts = new SavedPromptsRepository(this.queries)
-    this.pushDevices = new PushDevicesRepository(this.queries)
-    this.workSummary = new WorkSummaryReads(this.queries)
     this.assistantConnections = new AssistantConnectionsRepository(this.queries)
     this.assistantAlerts = new AssistantAlertsRepository(this.queries)
     this.locks = new LocksRepository(this.queries)
@@ -1980,7 +1973,6 @@ export class SessionStore {
   async removeMemberData(id: UserId, accountDeleted: boolean): Promise<void> {
     await this.personMemory.deleteOwner(id)
     await this.ruleCorrections.deleteOwner(id)
-    await this.pushDevices.removeMember(id)
     if (accountDeleted) {
       await this.notices.deleteRecipient(id)
       await this.database.memberWindowPresence.remove(this.workspaceId, id)

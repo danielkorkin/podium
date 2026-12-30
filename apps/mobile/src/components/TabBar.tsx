@@ -23,14 +23,13 @@ import { emitTabReselect } from '../lib/tab-reselect'
 import { alpha } from '../theme/mix'
 import { color, font, sans } from '../theme/theme'
 import { Icon } from './Icon'
-import { ChartBar, Folder, KanbanSquare, Rows3, Search } from './icons'
+import { Activity, KanbanSquare, Rows3, Settings } from './icons'
 
 const ICONS: Record<string, typeof Rows3> = {
   work: Rows3,
   issues: KanbanSquare,
-  projects: Folder,
-  usage: ChartBar,
-  search: Search,
+  pulse: Activity,
+  settings: Settings,
 }
 
 /** Gap between the capsule and the screen edges it floats over. */

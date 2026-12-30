@@ -260,9 +260,6 @@ export const TABLE_RETENTION: Readonly<Record<string, TableRetention>> = {
   workflow_revisions: bounded('Revisions of the workflows people write by hand.'),
   workflow_bindings: bounded('One binding per workflow target, set by hand.'),
   agent_profiles: bounded('Agent profiles people define by hand.'),
-  push_devices: bounded(
-    'One row per iPhone sign-in that takes pushes (POD-177); sign-out deletes it, and a send deletes the rows of sign-ins that ended.',
-  ),
   saved_prompts: bounded(
     'Prompts people write by hand, at most 200 a person and 200 a project (MAX_SAVED_PROMPTS).',
   ),

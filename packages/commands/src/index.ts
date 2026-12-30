@@ -24,16 +24,6 @@
 
 export { AgentProfileRef } from './agent-profiles/contracts'
 export {
-  APPLE_PUSH_CONTRACT_NAMES,
-  APPLE_PUSH_CONTRACTS,
-  type ApplePushConfigureInput,
-  type ApplePushContractName,
-  applePushClearContract,
-  applePushConfigureContract,
-  applePushConfigureInput,
-  applePushSendTestContract,
-} from './apple-push/contracts'
-export {
   ASSISTANT_CONNECTION_CONTRACT_NAMES,
   ASSISTANT_CONNECTION_CONTRACTS,
   type AssistantConnectionContractName,

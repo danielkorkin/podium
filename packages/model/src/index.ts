@@ -34,8 +34,6 @@ export * from './annotations/capability-snapshot'
 export * from './annotations/matrix'
 export * from './annotations/ownership'
 export * from './annotations/resolution'
-// Apple push (POD-177): the Live Activity's content and what the phone registers.
-export * from './apple-push'
 export * from './artifact-upload'
 export * from './authz/issue-actions'
 // Authorization policy — the single enforcement function.

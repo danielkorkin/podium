@@ -2,7 +2,7 @@ import { here } from '@podium/client-graph/lookup'
 import { settled } from '@podium/client-graph/mission-view'
 import { LOADING } from '@podium/client-graph/worklist/rollup'
 import { issueStatusOf } from '@podium/model'
-import { type SessionWord, type TaskWord } from '@podium/model/browser'
+import type { SessionWord, TaskWord } from '@podium/model/browser'
 import { observer } from 'mobx-react-lite'
 import type { ReactNode } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
@@ -160,7 +160,7 @@ export const DeckTaskRow = observer(function DeckTaskRow({
             onPress={() => task.deck.toggleFold(task.id)}
           >
             <TouchSlop hitSlop={DISCLOSURE_SLOP} />
-            <Icon as={open ? ChevronDown : ChevronRight} size={13} color={color.textFaint} />
+            <Icon as={open ? ChevronDown : ChevronRight} size={18} color={color.textDim} />
           </Pressable>
         ) : null}
       </Pressable>

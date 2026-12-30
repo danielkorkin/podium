@@ -23,8 +23,8 @@ export function Glass({ shape = 'control', tintColor, style, children }: GlassPr
 const styles = StyleSheet.create({
   fill: {
     overflow: 'hidden',
-    backgroundColor: color.glass,
+    backgroundColor: color.surface,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.glassEdge,
+    borderColor: color.hairlineBar,
   },
 })

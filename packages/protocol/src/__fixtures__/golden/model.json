@@ -1588,133 +1588,6 @@
       "encoded": "{\"harness\":\"harness\",\"name\":\"name\"}"
     },
     {
-      "schema": "AllWorkNeedKind",
-      "variant": "minimal",
-      "wire": "question",
-      "parseAdded": {},
-      "parseChanged": {},
-      "parseDropped": {},
-      "encoded": "\"question\""
-    },
-    {
-      "schema": "AllWorkNeedKind",
-      "variant": "full",
-      "wire": "question",
-      "parseAdded": {},
-      "parseChanged": {},
-      "parseDropped": {},
-      "encoded": "\"question\""
-    },
-    {
-      "schema": "AllWorkProps",
-      "variant": "minimal",
-      "wire": {
-        "v": 1,
-        "serverId": "serverId",
-        "working": 1,
-        "waiting": 1,
-        "needs": null,
-        "top": null,
-        "updatedAt": "updatedAt"
-      },
-      "parseAdded": {},
-      "parseChanged": {},
-      "parseDropped": {},
-      "encoded": "{\"v\":1,\"serverId\":\"serverId\",\"working\":1,\"waiting\":1,\"needs\":null,\"top\":null,\"updatedAt\":\"updatedAt\"}"
-    },
-    {
-      "schema": "AllWorkProps",
-      "variant": "full",
-      "wire": {
-        "v": 1,
-        "serverId": "serverId",
-        "working": 1,
-        "waiting": 1,
-        "needs": {
-          "sessionId": "needs.sessionId",
-          "issueId": "needs.issueId",
-          "title": "needs.title",
-          "kind": "question",
-          "text": "needs.text",
-          "since": "needs.since"
-        },
-        "top": {
-          "issueId": "top.issueId",
-          "ref": "top.ref",
-          "title": "top.title",
-          "done": 1,
-          "waiting": 1,
-          "working": 1,
-          "total": 1
-        },
-        "updatedAt": "updatedAt"
-      },
-      "parseAdded": {},
-      "parseChanged": {},
-      "parseDropped": {},
-      "encoded": "{\"v\":1,\"serverId\":\"serverId\",\"working\":1,\"waiting\":1,\"needs\":{\"sessionId\":\"needs.sessionId\",\"issueId\":\"needs.issueId\",\"title\":\"needs.title\",\"kind\":\"question\",\"text\":\"needs.text\",\"since\":\"needs.since\"},\"top\":{\"issueId\":\"top.issueId\",\"ref\":\"top.ref\",\"title\":\"top.title\",\"done\":1,\"waiting\":1,\"working\":1,\"total\":1},\"updatedAt\":\"updatedAt\"}"
-    },
-    {
-      "schema": "AppleAlertTarget",
-      "variant": "minimal",
-      "wire": {
-        "serverId": "serverId"
-      },
-      "parseAdded": {},
-      "parseChanged": {},
-      "parseDropped": {},
-      "encoded": "{\"serverId\":\"serverId\"}"
-    },
-    {
-      "schema": "AppleAlertTarget",
-      "variant": "full",
-      "wire": {
-        "serverId": "serverId",
-        "sessionId": "sessionId",
-        "noticeId": "noticeId"
-      },
-      "parseAdded": {},
-      "parseChanged": {},
-      "parseDropped": {},
-      "encoded": "{\"serverId\":\"serverId\",\"sessionId\":\"sessionId\",\"noticeId\":\"noticeId\"}"
-    },
-    {
-      "schema": "AppleBundleId",
-      "variant": "minimal",
-      "wire": "com.example.app",
-      "parseAdded": {},
-      "parseChanged": {},
-      "parseDropped": {},
-      "encoded": "\"com.example.app\""
-    },
-    {
-      "schema": "AppleBundleId",
-      "variant": "full",
-      "wire": "com.example.app",
-      "parseAdded": {},
-      "parseChanged": {},
-      "parseDropped": {},
-      "encoded": "\"com.example.app\""
-    },
-    {
-      "schema": "ApplePushEnvironment",
-      "variant": "minimal",
-      "wire": "sandbox",
-      "parseAdded": {},
-      "parseChanged": {},
-      "parseDropped": {},
-      "encoded": "\"sandbox\""
-    },
-    {
-      "schema": "ApplePushEnvironment",
-      "variant": "full",
-      "wire": "sandbox",
-      "parseAdded": {},
-      "parseChanged": {},
-      "parseDropped": {},
-      "encoded": "\"sandbox\""
-    },
-    {
       "schema": "ArtifactId",
       "variant": "minimal",
       "wire": "x",
@@ -14878,24 +14751,6 @@
       "encoded": "{\"by\":\"by\",\"since\":\"since\",\"tries\":1,\"sentCommit\":\"sentCommit\",\"stopped\":\"tries\"}"
     },
     {
-      "schema": "PushDeviceRefusal",
-      "variant": "minimal",
-      "wire": "not-configured",
-      "parseAdded": {},
-      "parseChanged": {},
-      "parseDropped": {},
-      "encoded": "\"not-configured\""
-    },
-    {
-      "schema": "PushDeviceRefusal",
-      "variant": "full",
-      "wire": "not-configured",
-      "parseAdded": {},
-      "parseChanged": {},
-      "parseDropped": {},
-      "encoded": "\"not-configured\""
-    },
-    {
       "schema": "QuotaWindowHistoryWire",
       "variant": "minimal",
       "wire": {
@@ -14979,38 +14834,6 @@
       "parseChanged": {},
       "parseDropped": {},
       "encoded": "{\"key\":\"key\",\"label\":\"label\",\"usedPercent\":1,\"resetsAt\":\"resetsAt\",\"windowMinutes\":1,\"scopeModel\":\"scopeModel\",\"pool\":\"pool\"}"
-    },
-    {
-      "schema": "RegisterPushDeviceRequest",
-      "variant": "minimal",
-      "wire": {
-        "bundleId": "com.example.app",
-        "environment": "sandbox"
-      },
-      "parseAdded": {},
-      "parseChanged": {},
-      "parseDropped": {},
-      "encoded": "{\"bundleId\":\"com.example.app\",\"environment\":\"sandbox\"}"
-    },
-    {
-      "schema": "RegisterPushDeviceRequest",
-      "variant": "full",
-      "wire": {
-        "bundleId": "com.example.app",
-        "environment": "sandbox",
-        "deviceToken": "abababababababababababababababababababababababababababababababab",
-        "startToken": "abababababababababababababababababababababababababababababababab",
-        "activity": {
-          "id": "activity.id",
-          "token": "abababababababababababababababababababababababababababababababab",
-          "startedAt": "2026-01-02T03:04:05.000Z"
-        },
-        "private": true
-      },
-      "parseAdded": {},
-      "parseChanged": {},
-      "parseDropped": {},
-      "encoded": "{\"bundleId\":\"com.example.app\",\"environment\":\"sandbox\",\"deviceToken\":\"abababababababababababababababababababababababababababababababab\",\"startToken\":\"abababababababababababababababababababababababababababababababab\",\"activity\":{\"id\":\"activity.id\",\"token\":\"abababababababababababababababababababababababababababababababab\",\"startedAt\":\"2026-01-02T03:04:05.000Z\"},\"private\":true}"
     },
     {
       "schema": "ReplicatedProvenance",

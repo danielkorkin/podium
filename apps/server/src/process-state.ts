@@ -104,24 +104,6 @@ const WEAK_STORE = 'a SessionStore (one per workspace), weakly'
 /** What the scan finds (rule a of the check script). */
 export const PROCESS_STATE: readonly ProcessStateEntry[] = [
   nothing(
-    `${S}modules/apple-push/apns-client.ts`,
-    'apnsClient',
-    "Apple's host and a digest of the signing key",
-    'open connections to Apple and one signed token; it is handed the key at every send and holds no member, session or device',
-  ),
-  nothing(
-    `${S}modules/apple-push/activity-job.ts`,
-    'appleActivityJob',
-    CODE,
-    'a job kind, declared at load like every other',
-  ),
-  nothing(
-    `${S}modules/apple-push/alert-retry-job.ts`,
-    'appleAlertRetryJob',
-    CODE,
-    'a job kind, declared at load like every other',
-  ),
-  nothing(
     `${S}request-origin.ts`,
     'OWN_ORIGIN_ONLY',
     'none',

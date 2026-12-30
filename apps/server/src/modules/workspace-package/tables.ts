@@ -13,7 +13,6 @@
  */
 
 import { ENVELOPE_PREFIX } from '@podium/runtime/vault-envelope'
-import { APPLE_PUSH_CONFIG_KEY, APPLE_PUSH_SIGNING_KEY } from '../../store/apple-push-keys'
 import { CHAT_COPY_PROGRESS_KEY } from '../../store/chat-items'
 import {
   type ManifestEntry,
@@ -145,11 +144,6 @@ export const EXPORT_RULES: Readonly<Record<WorkspaceTableName, ExportRule>> = {
   quota_windows: ROWS,
   recap_watermarks: ROWS,
   repo_draft_seq: ROWS,
-  push_devices: {
-    kind: 'live',
-    reason:
-      "the push tokens of the SOURCE server's phones, under its sign-ins; each phone registers again with the new home (POD-177)",
-  },
   repo_prefixes: ROWS,
   repos: ROWS,
   rule_correction_sessions: ROWS,
@@ -326,16 +320,13 @@ export const PLAINTEXT_CHECKS: Readonly<
 /**
  * Rows of an exported table the package leaves out: the importer's own progress row, the
  * cursor of the copy into `chat_items` (POD-9054), whose event ids are the source's, and the
- * update key rotation of an earlier move in (POD-9045), which names this server's key, and the
- * Apple push configuration (POD-177): it signs for the phones of the server it was entered on.
+ * update key rotation of an earlier move in (POD-9045), which names this server's key.
  */
 export function leftOut(table: string, row: Readonly<Record<string, unknown>>): boolean {
-  if (table === 'workspace_secrets') return row.key === APPLE_PUSH_SIGNING_KEY
   return (
     table === 'workspace_meta' &&
     (row.key === IMPORT_STATE_KEY ||
       row.key === CHAT_COPY_PROGRESS_KEY ||
-      row.key === APPLE_PUSH_CONFIG_KEY ||
       row.key === MOVE_ROTATION_KEY)
   )
 }

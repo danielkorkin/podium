@@ -9,14 +9,12 @@ import { AgentOutcomeHaptics } from '../components/AgentOutcomeHaptics'
 import { CancelledStarts } from '../components/CancelledStarts'
 import { KeyboardRoot } from '../components/KeyboardRoot'
 import { PodiumLinkHost } from '../components/PodiumLinkHost'
-import { UndoBarHost } from '../components/UndoBarHost'
 import { VisualViewportRoot } from '../components/VisualViewportRoot'
 import { WebAlertHost } from '../components/WebAlertHost'
 import { ReducedMotionProvider } from '../hooks/ReducedMotionProvider'
 import { useReduceMotion } from '../hooks/useReduceMotion'
 import { installBlurOnNavigate } from '../lib/blur-on-navigate'
 import { startupTiming } from '../lib/startup-timing'
-import { KeepPlace } from '../navigation/KeepPlace'
 import { color } from '../theme/theme'
 import { AgentOnboardingGate } from './AgentOnboardingGate'
 import { AuthGate } from './AuthGate'
@@ -78,12 +76,8 @@ function ConnectedApp({ children }: { children: ReactNode }) {
         <AgentOutcomeHaptics />
         <PodiumLinkHost />
         <CancelledStarts />
-        <UndoBarHost />
         <LaunchReadyView>
-          <AgentOnboardingGate>
-            {children}
-            <KeepPlace />
-          </AgentOnboardingGate>
+          <AgentOnboardingGate>{children}</AgentOnboardingGate>
         </LaunchReadyView>
         {/* Over every route, where the router and the store both exist: a
             message that did not arrive is said on whatever screen is up. */}

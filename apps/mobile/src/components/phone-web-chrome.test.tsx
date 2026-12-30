@@ -45,13 +45,12 @@ it('keeps the New Task header below the status bar, with icons the web can draw'
       onCancel={() => {}}
       onStart={() => {}}
       onSave={() => {}}
+      topInset={62}
     />,
   )
-  expect(getComputedStyle(screen.getByTestId('compose-header')).marginTop).toBe('62px')
-  expect(drawn).toEqual([
-    expect.objectContaining({ web: 'close' }),
-    expect.objectContaining({ web: 'arrow_upward' }),
-  ])
+  expect(getComputedStyle(screen.getByTestId('compose-header')).paddingTop).toBe('68px')
+  // Start is at the foot of the sheet (ComposeActions).
+  expect(drawn).toEqual([expect.objectContaining({ web: 'close' })])
 })
 
 it('keeps the Start Agent header below the status bar', () => {

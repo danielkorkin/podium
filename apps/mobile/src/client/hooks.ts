@@ -126,8 +126,7 @@ function useLiveValue<T>(read: (live: LiveStore) => T): T {
   return value
 }
 
-/** The replica is still reading this device's saved rows: an absent row means nothing yet. */
-export function poolBooting(pool: MobxPool): boolean {
+function poolBooting(pool: MobxPool): boolean {
   if (demoEnabled()) return false
   const reader = omitGone(pool.row('mobileSessionReader', 'reader'))
   return !reader || typeof reader === 'symbol' || reader.booting()

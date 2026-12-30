@@ -16,7 +16,6 @@ import {
   sessionSwitchAgentEffect,
   setUpWorktreeEffect,
 } from '../spawn-agent'
-import { createEffectOnce } from '../submit-once'
 import type { CommandDeps } from './context'
 import { reportCommandFailure } from './failures'
 import type { SessionsCommands } from './sessions-types'
@@ -176,13 +175,16 @@ export function createSessionsCommands<TApi extends PodiumClientApi>(
     // record, created at once and never queued. An answer is online-only: one
     // that reached the server later would land on whatever menu is up by then,
     // so offline it fails here, and the record's own deadline covers the rest.
-    // A caller that may have to repeat it passes its own id (the phone's undo hold).
-    answer: async (sessionId, answer, effectId) =>
-      await createEffectOnce(
+    answer: async (sessionId, answer) => {
+      const id = `eff_${randomUUID()}`
+      await submitNow(
         api,
-        sessionAnswerEffect({ effectId: effectId ?? `eff_${randomUUID()}`, sessionId, answer }),
+        'effects.create',
+        sessionAnswerEffect({ effectId: id, sessionId, answer }),
         { action: 'answer the question' },
-      ),
+      )
+      return id
+    },
     archive: async (sessionId, archived) => {
       const write = editRecord(
         { kind: 'session', id: sessionId },

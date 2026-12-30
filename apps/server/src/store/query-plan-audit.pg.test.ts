@@ -149,7 +149,6 @@ const SMALL_TABLES: ReadonlyMap<string, string> = new Map([
   ['maintenance_commands', 'The maintenance ledger, held to a fixed size by pruneOldestCommands.'],
   ['repos', 'One row per repository checkout per machine.'],
   ['repo_prefixes', 'One row per repository.'],
-  ['push_devices', 'One row per iPhone that takes pushes; deleted with its sign-in (POD-177).'],
   ['server_secrets', 'A fixed set of server keys.'],
   ['settings_audit_events', 'One row per settings change, which people make by hand.'],
   ['users', 'One row per member of the team.'],
@@ -358,10 +357,6 @@ const ALLOWLIST: ReadonlyMap<string, string> = new Map([
   [
     'apps/server/src/store/collections.ts:collectionRows [|session.asking#ids#]',
     'Reads idx_sessions_asking, the partial index containing only sessions that wait for the user. Postgres proves its boolean predicate from the literal asks_user = true and omits that redundant key from Index Cond, leaving workspace_id alone. The asking-shape test below requires this exact index; the read never walks session history (POD-7123).',
-  ],
-  [
-    'apps/server/src/store/work-summary.ts:askingSessionsOfOwner',
-    "One person's sessions that wait for them (POD-177), through idx_sessions_asking as above; the owner is a filter on those few rows. The asking-shape test below requires this exact index.",
   ],
   [
     'apps/server/src/store/sessions.ts:anySession',
@@ -2742,11 +2737,6 @@ describe.runIf(ENGINE === 'pg')('every Postgres query is served by an index (POD
         entry.sql.includes('r.asks_user = true'),
     )
     expect(asking.length).toBeGreaterThan(0)
-    const summary = audited.filter(
-      (entry) => entry.key === 'apps/server/src/store/work-summary.ts:askingSessionsOfOwner',
-    )
-    expect(summary).toHaveLength(1)
-    asking.push(...summary)
     for (const entry of asking) {
       expect(indexesInPlan(entry.plan), String(entry.shape)).toContain('idx_sessions_asking')
       expect(entry.sql).not.toMatch(

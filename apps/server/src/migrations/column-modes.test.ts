@@ -32,6 +32,10 @@ import * as schema from './schema'
 
 /** The 0/1 integer columns, `<table>.<column>`. */
 const BOOLEAN_COLUMNS = [
+  'agent_branches.ask_again',
+  // The phone assistant's alerts and what it may see (POD-9100).
+  'assistant_connections.alerts_on',
+  'assistant_connections.all_tasks',
   'automations.enabled',
   // Blob deletion can name a directory prefix (POD-8454).
   'blob_deletions.is_prefix',
@@ -39,6 +43,9 @@ const BOOLEAN_COLUMNS = [
   'checkout_lost.root',
   'checkouts.locked',
   'checkouts.prunable',
+  // A cloud machine's end: its work was saved, or it may go without that.
+  'cloud_machines.delete_unsaved',
+  'cloud_machines.work_saved',
   // A saved credential sign-in tracks renewal and creation of its login home.
   'credential_sign_in_attempts.home_created',
   'credential_sign_in_attempts.renews',
@@ -67,10 +74,8 @@ const BOOLEAN_COLUMNS = [
   'memory_facts.pinned',
   'memory_facts.said_by_person',
   'messages.expects_response',
-  // An iPhone that gets no readable text, and a burst of work that had its card (POD-177).
-  'push_devices.burst_used',
-  'push_devices.private',
   'quota_windows.partial',
+  'sandbox_saves.present',
   // The saved terminal activity: active and busy (POD-7679, POD-8050).
   'session_activity.active',
   'session_activity.busy',
@@ -91,6 +96,14 @@ const BOOLEAN_COLUMNS = [
   'subscriptions.deliver_nudge',
   'subscriptions.enabled',
 ].sort()
+
+/** Their migrations wrote `DEFAULT false` or `true`, so a SQL literal here would be the drift. */
+const JS_DEFAULTS = [
+  'agent_branches.ask_again',
+  'cloud_machines.delete_unsaved',
+  'cloud_machines.work_saved',
+  'sandbox_saves.present',
+]
 
 interface DeclaredColumn {
   readonly key: string
@@ -138,6 +151,7 @@ describe('the schema column modes', () => {
       .filter((column) => column.columnType === 'SQLiteBoolean' && column.hasDefault)
       .filter((column) => typeof column.defaultValue === 'boolean')
       .map((column) => column.key)
-    expect(offenders).toEqual([])
+      .sort()
+    expect(offenders).toEqual(JS_DEFAULTS)
   })
 })

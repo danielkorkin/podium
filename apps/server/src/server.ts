@@ -257,7 +257,6 @@ import { pluginJobs } from './plugin-jobs'
 import { pluginHooksFor } from './plugins'
 import { privateResourceAccess } from './private-resources'
 import { openProcessLogWriters } from './process-log-writers'
-import { forgetPushDevice, registerPushDeviceRoute } from './push-device-route'
 import { fileFrameAncestors } from './raw-file-headers'
 import {
   authReadinessBoundary,
@@ -2540,15 +2539,6 @@ async function bootServer(
       return ended
     }
   }
-  // A phone's push registration ends with its own sign-in, so once for each, never coalesced.
-  const endSignInOf = (data: DataComposition): DataComposition['signInEnded'] => {
-    const announce = signInEndedFor(data)
-    return async (id, accountId) => {
-      const announced = announce(id, accountId)
-      await forgetPushDevice(data.store, id)
-      await announced
-    }
-  }
   registerAuthRoute(app, (request) => {
     const data = workspaceOf<DataComposition>(request)
     return {
@@ -2566,7 +2556,7 @@ async function bootServer(
       isLocalRequest: isHostLocal,
       // Browser sign-in precedes the public readiness gate.
       readiness: () => ({ ...readiness(), server: publicServerInfo(capabilities) }),
-      onDeviceSignInEnded: endSignInOf(data),
+      onDeviceSignInEnded: signInEndedFor(data),
       onLogin: (event) => data.events.emit('auth.login', event),
       ...(installation?.signInCarryOver ? { carryOver: installation.signInCarryOver } : {}),
     }
@@ -2576,7 +2566,7 @@ async function bootServer(
     return {
       users: data.store.users,
       identity: data.identity.workspace,
-      onDeviceSignInEnded: endSignInOf(data),
+      onDeviceSignInEnded: signInEndedFor(data),
       onInvited: (memberId) =>
         data.store.database.wakeUps.publishMemberAccess(data.id, asUserId(memberId)),
       ...(secondPort
@@ -2642,14 +2632,9 @@ async function bootServer(
       memberOfRequest,
       audit: data.store.settingsAudit,
       originPolicy,
-      onDeviceSignInEnded: endSignInOf(data),
+      onDeviceSignInEnded: signInEndedFor(data),
     }
   })
-  registerPushDeviceRoute(app, (request) => ({
-    store: workspaceOf<DataComposition>(request).store,
-    memberOfRequest,
-    originPolicy,
-  }))
   registerMobilePairingRoutes(app, (request) => {
     const data = workspaceOf<DataComposition>(request)
     return {
@@ -2674,7 +2659,7 @@ async function bootServer(
         identity: api.identity.workspace,
         onDeviceSignInEnded: (id, accountId) => {
           serverProcess.sockets.revokeClientCredential(id)
-          return forgetPushDevice(api.store, id).then(() => api.signInEnded(id, accountId))
+          return api.signInEnded(id, accountId)
         },
       })
     : undefined

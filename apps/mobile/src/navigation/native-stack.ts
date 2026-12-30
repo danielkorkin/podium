@@ -1,6 +1,6 @@
 import type { NativeStackNavigationOptions } from 'expo-router'
 import { Platform } from 'react-native'
-import { color, radius } from '../theme/theme'
+import { color } from '../theme/theme'
 
 /**
  * Titles read in the system label colour. `headerTintColor` (the accent) tints
@@ -20,25 +20,9 @@ export const systemHeaderOptions: Pick<NativeStackNavigationOptions, 'unstable_n
 }
 
 /**
- * THE SOLID HEADER. Content still runs under the bar and pays its inset, but the bar has the
- * screen's color, so a title never shows through another title. Every header gets it.
- */
-export const solidHeaderOptions: NativeStackNavigationOptions = {
-  headerStyle: { backgroundColor: color.bg as string },
-  headerLargeStyle: { backgroundColor: color.bg as string },
-}
-
-/**
- * The solid header with a large title. iOS 26 draws the large title in the content, behind the
- * bar, so at rest the bar must be clear or it hides the title. Scrolled, it is solid as well.
- */
-export const solidLargeHeaderOptions: NativeStackNavigationOptions = {
-  ...solidHeaderOptions,
-  headerLargeStyle: { backgroundColor: 'transparent' },
-}
-
-/**
- * Root tab stacks: a large title that collapses into the inline bar.
+ * Root tab stacks: a large title that collapses into the inline bar. No header
+ * background or blur is set, so content scrolls under a transparent bar and
+ * iOS 26 draws its scroll edge effect.
  */
 export const tabStackOptions: NativeStackNavigationOptions = {
   ...systemHeaderOptions,
@@ -49,7 +33,6 @@ export const tabStackOptions: NativeStackNavigationOptions = {
   headerBackButtonDisplayMode: 'minimal',
   headerTitleStyle: titleColor,
   headerLargeTitleStyle: titleColor,
-  ...solidLargeHeaderOptions,
   contentStyle: { backgroundColor: color.bg },
 }
 
@@ -71,7 +54,6 @@ export const detailStackOptions: NativeStackNavigationOptions = {
   headerBackButtonDisplayMode: 'minimal',
   headerTitleStyle: titleColor,
   headerTransparent: transparentDetailHeader,
-  ...solidHeaderOptions,
 }
 
 /**
@@ -96,11 +78,3 @@ export function headerSubtitleOptions(
 
 export const nativeSubtitleAvailable =
   Platform.OS === 'ios' && Number.parseInt(String(Platform.Version), 10) >= 26
-
-/** A native sheet: a short task over the screen it came from, with the sheet color and corners. */
-export const sheetOptions: NativeStackNavigationOptions = {
-  presentation: 'formSheet',
-  sheetCornerRadius: radius.sheet,
-  sheetGrabberVisible: true,
-  contentStyle: { backgroundColor: color.sheet },
-}

@@ -76,8 +76,6 @@ import { RefreshOffer } from '../components/RefreshOffer'
 import { RevealSwipeActions } from '../components/RevealSwipeActions.ios'
 import { Screen } from '../components/Screen'
 import { StorageNoticeAlert } from '../components/StorageNoticeAlert'
-import type { ScreenAction, ScreenMenuItem } from '../components/screen-actions'
-import { useSettingsAction } from '../components/settings-action'
 import { ANY, useProjectFacet } from '../components/task-filter-facets'
 import { WorkspaceContinuityNotice } from '../components/WorkspaceContinuityNotice'
 import { useAgeNow } from '../lib/clock-hooks'
@@ -85,7 +83,6 @@ import { listOrderRevision } from '../lib/list-order-revision'
 import { useRowPrime } from '../lib/use-row-prime'
 import { sectionAnimationValue, useSettledOrder } from '../lib/use-settled-order'
 import { VisibleContent } from '../lib/visible-content'
-import { liquidGlass } from '../theme/glass'
 import { color } from '../theme/theme'
 import {
   subTaskMenuLabel,
@@ -192,15 +189,13 @@ export const TasksSurface = observer(function TasksSurface(props: TasksSurfacePr
     onFilter: (filter) => board?.setFilter(filter),
   })
   const filtered = props.chips.length > 0
-  const settings = useSettingsAction()
-  const actions: (ScreenAction & ScreenMenuItem)[] = [
+  const actions = [
     {
       label: filtered ? `Filter and display, ${props.chips.length} active` : 'Filter and display',
       icon: Filter,
       onPress: props.onFilters,
     },
-    ...settings,
-    ...(liquidGlass ? [] : [{ label: 'New task', icon: Plus, onPress: props.onNewTask }]),
+    { label: 'New task', icon: Plus, onPress: props.onNewTask },
   ]
 
   return (
@@ -278,7 +273,10 @@ export const TasksSurface = observer(function TasksSurface(props: TasksSurfacePr
                       <Spacer />
                       <Image
                         systemName="xmark.circle.fill"
-                        modifiers={[foregroundStyle(paper.tertiary), accessibilityHidden()]}
+                        modifiers={[
+                          foregroundStyle({ type: 'hierarchical', style: 'tertiary' }),
+                          accessibilityHidden(),
+                        ]}
                       />
                     </HStack>
                   </Button>
@@ -369,7 +367,10 @@ export const TasksSurface = observer(function TasksSurface(props: TasksSurfacePr
                   {board?.query.trim() || filtered ? 'No matching tasks' : 'No tasks'}
                 </Text>
                 <Text
-                  modifiers={[font({ textStyle: 'subheadline' }), foregroundStyle(paper.secondary)]}
+                  modifiers={[
+                    font({ textStyle: 'subheadline' }),
+                    foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
+                  ]}
                 >
                   {board?.query.trim() || filtered
                     ? 'Try another title or ID, or clear a filter.'
@@ -495,7 +496,10 @@ const TaskRow = taskObserver(function TaskRow({
     <Text
       modifiers={[
         font({ textStyle: 'body', weight: unread ? 'semibold' : 'regular' }),
-        foregroundStyle(finished ? paper.secondary : paper.ink),
+        foregroundStyle({
+          type: 'hierarchical',
+          style: finished ? 'secondary' : 'primary',
+        }),
         lineLimit(lines),
         frame({ maxWidth: Infinity, alignment: 'leading' }),
       ]}
@@ -509,7 +513,7 @@ const TaskRow = taskObserver(function TaskRow({
         // Expo ignores size for a system textStyle font. RN's content-size
         // multiplier retains the 11pt base and system mono face.
         font({ size: 11 * fontScale, design: 'monospaced' }),
-        foregroundStyle(paper.tertiary),
+        foregroundStyle({ type: 'hierarchical', style: 'tertiary' }),
         lineLimit(1),
       ]}
     >
@@ -704,7 +708,11 @@ const TaskSearchHit = observer(function TaskSearchHit({
   )
 })
 
-const figureModifiers = [foregroundStyle(paper.tertiary), monospacedDigit(), lineLimit(1)]
+const figureModifiers = [
+  foregroundStyle({ type: 'hierarchical', style: 'tertiary' }),
+  monospacedDigit(),
+  lineLimit(1),
+]
 
 const TaskFigure = observer(function TaskFigure({
   issue,

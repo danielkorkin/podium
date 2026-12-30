@@ -164,7 +164,6 @@ const SMALL_TABLES: ReadonlyMap<string, string> = new Map([
   ],
   ['repos', 'One row per repository checkout per machine.'],
   ['repo_prefixes', 'One row per repository.'],
-  ['push_devices', 'One row per iPhone that takes pushes; deleted with its sign-in (POD-177).'],
   ['server_secrets', 'A fixed set of server keys.'],
   ['settings_audit_events', 'One row per settings change, which people make by hand.'],
   ['users', 'One row per member of the team.'],

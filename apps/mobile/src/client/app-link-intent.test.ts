@@ -42,13 +42,6 @@ describe('gate-owned app links', () => {
     expect(isGateOwnedAppLink('podium://pairing-help')).toBe(false)
   })
 
-  it('opens a tab from a cold and a warm link', () => {
-    for (const initial of [true, false]) {
-      expect(redirectSystemPath({ path: 'podium:///usage', initial })).toBe('/usage')
-      expect(redirectSystemPath({ path: 'podium://settings', initial })).toBe('/settings')
-    }
-  })
-
   it('leaves non-native routes unchanged', () => {
     for (const path of ['/issues/POD-1', 'https://podium.example/issues/POD-1', '/work']) {
       expect(redirectSystemPath({ path, initial: false })).toBe(path)
