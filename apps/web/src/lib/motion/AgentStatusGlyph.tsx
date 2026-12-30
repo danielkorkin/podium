@@ -1,11 +1,6 @@
 import type { SessionView } from '@podium/client-core/session-values'
 import { motionPhase } from '@podium/client-core/values'
-import {
-  NEEDS_YOU_LABEL,
-  type NeedsYouReason,
-  needsYouCountLabel,
-  needsYouLabel,
-} from '@podium/model/browser'
+import { type NeedsYouReason, needsYouCountLabel, needsYouLabel } from '@podium/model/browser'
 
 import type { JSX } from 'react'
 import { cn } from '@/lib/utils'
@@ -24,7 +19,7 @@ export function AgentStatusGlyph({
   variant?: 'tab' | 'row'
   /** Optional waiting count for the row pill; absent renders the pill unnumbered. */
   count?: number
-  /** Why it needs you, from the shared rule: a failed agent's tab dot is red. */
+  /** Why it needs you, from the shared rule: a failed agent's mark is red. */
   reason?: NeedsYouReason | null
   className?: string
 }): JSX.Element | null {
@@ -40,12 +35,16 @@ export function AgentStatusGlyph({
     return (
       <span
         role="img"
-        aria-label={count ? needsYouCountLabel(count) : NEEDS_YOU_LABEL}
+        aria-label={count ? needsYouCountLabel(count) : needsYouLabel(reason)}
+        data-reason={reason ?? undefined}
         className={cn(
           'inline-flex h-[13px] min-w-[13px] flex-none items-center justify-center rounded-full px-[3px] font-mono shell-type-micro font-bold',
           className,
         )}
-        style={{ background: 'var(--motion-waiting)', color: 'var(--motion-waiting-ink)' }}
+        style={{
+          background: reason === 'failed' ? 'var(--destructive)' : 'var(--motion-waiting)',
+          color: 'var(--motion-waiting-ink)',
+        }}
       >
         {count ?? ''}
       </span>

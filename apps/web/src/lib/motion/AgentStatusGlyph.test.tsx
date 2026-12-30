@@ -53,6 +53,15 @@ describe('AgentStatusGlyph — tab variant', () => {
     expect(mark('answer').style.background).toBe('var(--motion-waiting)')
   })
 
+  it('marks a failed agent red in a list row too', () => {
+    const { container } = render(
+      <AgentStatusGlyph session={waiting} variant="row" reason="failed" />,
+    )
+    const mark = container.firstElementChild as HTMLElement
+    expect(mark.style.background).toBe('var(--destructive)')
+    expect(mark.getAttribute('aria-label')).toBe('Needs you · failed')
+  })
+
   it('working wears the mark — the same one the chat it opens ends on', () => {
     const { container } = render(<AgentStatusGlyph session={working} variant="tab" />)
     const mark = container.querySelector('.pod-mark') as HTMLElement

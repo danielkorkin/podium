@@ -144,7 +144,7 @@ describe('residency', () => {
   })
 
   it('breaks down working vs idle vs waiting for the tooltip', () => {
-    const phase = (p: 'working' | 'idle' | 'needs_user') => ({
+    const phase = (p: 'working' | 'idle' | 'needs_user' | 'errored') => ({
       phase: p,
       since: '2026-08-01T00:00:00.000Z',
       nativeSubagentCount: 0,
@@ -153,11 +153,13 @@ describe('residency', () => {
       session({ sessionId: 'w', agentState: phase('working') }),
       session({ sessionId: 'i', agentState: phase('idle') }),
       session({ sessionId: 'n', agentState: phase('needs_user') }),
+      // A failed agent needs you too, as it does everywhere else.
+      session({ sessionId: 'f', agentState: phase('errored') }),
     ]
     expect(residencyBreakdown(sessions, asMachineId('m1'))).toEqual({
       working: 1,
       idle: 1,
-      waiting: 1,
+      waiting: 2,
       other: 0,
     })
   })

@@ -29,7 +29,7 @@ function contribution(member: HostSession): Contribution | null {
         ? 'working'
         : phase === 'idle' || phase === 'ended'
           ? 'idle'
-          : phase === 'needs_user'
+          : phase === 'needs_user' || phase === 'errored'
             ? 'waiting'
             : 'other',
     idle:

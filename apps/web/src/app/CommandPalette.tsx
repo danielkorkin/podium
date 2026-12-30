@@ -1,6 +1,7 @@
 import type { SpawnTarget } from '@podium/client-core'
 import { useCommands } from '@podium/client-core/react'
 import { useServerCapabilities } from '@podium/client-core/react/server-capabilities'
+import type { SessionView } from '@podium/client-core/session-values'
 import type { IssueNavigationModel } from '@podium/client-core/values'
 import {
   issueReferenceModel,
@@ -8,7 +9,7 @@ import {
   panelLabel,
   resolveDefaultAgent,
 } from '@podium/client-core/values'
-import { LOADING } from '@podium/client-graph'
+import { LOADING, type MobxPool } from '@podium/client-graph'
 import {
   commandIssueReference,
   commandIssueSearchRef,
@@ -17,7 +18,7 @@ import { issueSearch } from '@podium/client-graph/issue-search'
 import { here } from '@podium/client-graph/lookup'
 import { IssueModel } from '@podium/client-graph/models'
 import { projectCheckout, projectGitHubEntries } from '@podium/client-graph/project-github'
-import { needsYou } from '@podium/client-graph/worklist/needs-you'
+import { agentNeedsYou, needsYou } from '@podium/client-graph/worklist/needs-you'
 import { machinePathBasename } from '@podium/model'
 import type { AgentKind, IssueId, SessionId } from '@podium/model/browser'
 import {
@@ -63,7 +64,7 @@ import {
 } from 'lucide-react'
 import { observer } from 'mobx-react-lite'
 import type { JSX } from 'react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { openAddProject, TOGGLE_FLIGHT_DECK_EVENT } from '@/app/desktop-menu'
 import { IssueReference } from '@/components/IssueReference'
@@ -95,6 +96,7 @@ import { useUpdates } from '@/features/updates/updates-panel-context'
 import { useNewTask } from '@/features/worklist/new-task'
 import { agentIconFor } from '@/lib/agent-tone'
 import { useConfirm } from '@/lib/hooks/use-confirm'
+import { useReturnFocus } from '@/lib/hooks/use-return-focus'
 import { useSessionGuard } from '@/lib/hooks/use-session-guard'
 import { AgentStatusGlyph, WorkingMark } from '@/lib/motion'
 import { useMyAwayMode, useMyCodingHarness } from '@/lib/my-preferences'
@@ -137,7 +139,7 @@ import {
   rightPanelAllowed,
 } from './shell-state'
 import type { IssueViewModel, MainView } from './store'
-import { useWorklistPool } from './store-worklist-pool'
+import { useWorklistPool, useWorklistPoolProjection } from './store-worklist-pool'
 import type { Trpc } from './trpc'
 
 type PaletteIssue = Pick<
@@ -255,12 +257,23 @@ function isIndexedCommand(command: PaletteCandidate): boolean {
   )
 }
 
+/** The agent's mark in its row: red when it failed, by the rule every screen shares. */
+function PaletteAgentMark({ session }: { session: SessionView }): JSX.Element {
+  const id = session.sessionId
+  const reason = useWorklistPoolProjection(
+    useCallback((pool: MobxPool) => agentNeedsYou(pool, id), [id]),
+    null,
+  )
+  return <AgentStatusGlyph session={session} variant="row" reason={reason} />
+}
+
 function PaletteDialog(
   props: Omit<
     Parameters<typeof PaletteDialogBody>[0],
     'data' | 'sessions' | 'selectedSessions' | 'recent' | 'openedDefaultAgent'
   >,
 ): JSX.Element {
+  useReturnFocus()
   const snapshot = useCommandPaletteSnapshot()
   const data = snapshot?.data
   if (!snapshot || !data || data === LOADING)
@@ -296,8 +309,8 @@ const PaletteDialogBody = observer(function PaletteDialogBody({
   openedDefaultAgent,
 }: {
   data: Exclude<ReturnType<typeof useCommandPaletteData>, typeof LOADING | undefined>
-  sessions: import('@podium/client-core/session-values').SessionView[]
-  selectedSessions: import('@podium/client-core/session-values').SessionView[]
+  sessions: SessionView[]
+  selectedSessions: SessionView[]
   recent: import('@podium/client-graph/command-launch-views').RecentCommand[]
   openedDefaultAgent: AgentKind
   onClose: () => void
@@ -1248,7 +1261,7 @@ const PaletteRow = observer(function PaletteRow({
           </span>
         </>
       )}
-      {session && <AgentStatusGlyph session={session} variant="row" />}
+      {session && <PaletteAgentMark session={session} />}
       {cmd.worktree ? (
         <span className="cmdk-row-hint">
           <CommandPlaceHint worktree={cmd.worktree} />

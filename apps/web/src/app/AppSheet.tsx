@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import type { JSX, ReactNode } from 'react'
 import { useEffect, useRef } from 'react'
+import { useReturnFocus } from '@/lib/hooks/use-return-focus'
 import { cn } from '@/lib/utils'
 
 /**
@@ -38,6 +39,7 @@ export function AppSheet({
   testId?: string
 }): JSX.Element {
   const sheetRef = useRef<HTMLDivElement | null>(null)
+  useReturnFocus()
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {

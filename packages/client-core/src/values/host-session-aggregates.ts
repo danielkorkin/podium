@@ -29,7 +29,7 @@ function build(material: readonly Material[]) {
     const { phase } = s
     if (phase === 'working' || phase === 'compacting') aggregate.phases.working++
     else if (phase === 'idle' || phase === 'ended') aggregate.phases.idle++
-    else if (phase === 'needs_user') aggregate.phases.waiting++
+    else if (phase === 'needs_user' || phase === 'errored') aggregate.phases.waiting++
     else aggregate.phases.other++
     if (s.status !== 'live' || (phase !== 'idle' && phase !== 'ended' && phase !== 'needs_user')) continue
     aggregate.idleSplit.idle++

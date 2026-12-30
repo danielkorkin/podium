@@ -697,7 +697,7 @@ export function placeReclaimable(
   return { here, unplaceable }
 }
 
-/** Phase breakdown for an AGT tooltip (working ≠ resident). */
+/** Phase breakdown for an AGT tooltip (working ≠ resident). A failed agent needs you too. */
 export function residencyBreakdown(
   sessions: readonly SessionView[],
   machineId: MachineId | undefined,
@@ -710,7 +710,7 @@ export function residencyBreakdown(
     const phase = s.agentState?.phase
     if (phase === 'working' || phase === 'compacting') working += 1
     else if (phase === 'idle' || phase === 'ended') idle += 1
-    else if (phase === 'needs_user') waiting += 1
+    else if (phase === 'needs_user' || phase === 'errored') waiting += 1
     else other += 1
   }
   return { working, idle, waiting, other }

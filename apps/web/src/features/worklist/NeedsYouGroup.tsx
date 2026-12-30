@@ -157,6 +157,8 @@ const NeedRow = observer(function NeedRow({
   const ui = useUi()
   const openAgent = useUiValue('paneA')
   const openTask = useUiValue('selectedIssueId')
+  const taskPage = useUiValue('openIssueId')
+  const view = useUiValue('view')
   const open = useCallback(() => openNeed(need, ui), [need, ui])
   const { title } = pool.issueObject(need.issueId)
   const agent =
@@ -164,7 +166,13 @@ const NeedRow = observer(function NeedRow({
       ? sessionDisplayName(pool.sessionObject(need.sessionId) as unknown as SessionView)
       : null
   const question = needsYouQuestion(pool, need)
-  const here = need.sessionId === null ? openTask === need.issueId : openAgent === need.sessionId
+  // On the Tasks page the open task is the one on screen, not the agent left behind in Work.
+  const here =
+    view === 'issues'
+      ? taskPage === need.issueId
+      : need.sessionId === null
+        ? openTask === need.issueId
+        : openAgent === need.sessionId
   return (
     <button
       type="button"
