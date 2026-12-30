@@ -351,12 +351,14 @@ export const POLICY_RELATION_READERS: readonly PolicyRelationReader[] = [
       '@lazy get mark(): TaskRowMark {',
     ),
   ),
-  ...reader(
-    'BoardTask.childIds',
-    ['issue.treeChildren'],
-    CHILDREN,
-    'mobile-tasks.ts',
-    '@lazy({ equals: compareShallow }) get childIds(): readonly string[] {',
+  ...['BoardTask.childIds', 'BoardTask@*.childIds'].flatMap((name) =>
+    reader(
+      name,
+      ['issue.treeChildren'],
+      CHILDREN,
+      'mobile-tasks.ts',
+      '@lazy({ equals: compareShallow }) get childIds(): readonly string[] {',
+    ),
   ),
   ...reader(
     'observerTaskRow',

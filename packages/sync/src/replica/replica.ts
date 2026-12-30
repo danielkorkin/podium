@@ -4109,10 +4109,17 @@ export class Replica implements DeviceCollectionReads {
               if (!signal.aborted) this.certifyKindReload(reload, members, answer)
             })
           } else if (insideLoad) this.completeComesWith(members)
-          else if (stale === undefined)
-            await this.serial(() => {
-              if (!signal.aborted) this.completeComesWith(members)
-            })
+          else if (stale === undefined) {
+            // While a load waits for its chunks to be durable, the answer
+            // installed at once (POD-7168), so what it brought is noted at once
+            // too. Noted behind the load, the load's end finds every record
+            // without its comes-with and asks the server for all of it again.
+            if (this.tail?.generation === this.walkGeneration) this.completeComesWith(members)
+            else
+              await this.serial(() => {
+                if (!signal.aborted) this.completeComesWith(members)
+              })
+          }
         }
       } finally {
         for (const request of fresh) {

@@ -7,13 +7,12 @@ import { asMutationId } from '@podium/model'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createPoolTransactions } from './transactions'
 
-/** Commands with no row to paint: replicated per-user rows reconciled by a
- *  read (pins, tab order, layout, personal settings) and the plain chat send.
+/** Commands with no row to paint for this input: the plain chat send, and an
+ *  effect without a command name, such as a start.
  *  ADR 3 D6: absence is valid; they still show as pending. */
 const PAINTS_NOTHING = new Set([
-  // Effect records paint from their own data (PoolLaunches, POD-6408).
+  // Starts paint from their own data (PoolLaunches, POD-6408).
   'effectCreate',
-  'effectDismiss',
   'sendText',
 ])
 
