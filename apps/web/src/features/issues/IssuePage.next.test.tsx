@@ -108,6 +108,18 @@ describe('the block under the title', () => {
     expect(screen.queryByTestId('issue-now')).toBeNull()
   })
 
+  it('shows the command to allow, and whose it is under it', () => {
+    const ask = asks('permission')
+    const need = { kind: 'permission', summary: 'rm -rf ios/build && pod install' }
+    show(
+      [{ id: 'i-1', stage: 'in_progress' }],
+      [agent('Reviewer', 'i-1', { agentState: { ...ask.agentState, need } })],
+    )
+    const [, text, detail] = block().getByTestId('issue-ask').querySelectorAll('p')
+    expect(text?.textContent).toBe('rm -rf ios/build && pod install')
+    expect(detail?.textContent).toBe('Reviewer')
+  })
+
   it('puts the offer first, and who made it under it', () => {
     show(
       [{ id: 'i-1', stage: 'in_progress' }],

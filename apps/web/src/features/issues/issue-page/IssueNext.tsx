@@ -13,6 +13,7 @@ import { useUiValue } from '@podium/client-core/react'
 import type { SessionView } from '@podium/client-core/session-values'
 import { LOADING } from '@podium/client-graph/loading'
 import { type NeedsYouEntry, NO_NEEDS, needsYou } from '@podium/client-graph/worklist/needs-you'
+import { needsYouQuestion } from '@podium/client-graph/worklist/needs-you-question'
 import {
   asSessionId,
   type IssueId,
@@ -187,12 +188,14 @@ const AskRow = observer(function AskRow({
 }): JSX.Element {
   const resolve = useIssueEdgeResolver()
   const agent = useAgent(entry.sessionId)
+  const question = useQuestion(entry)
   const below =
     entry.issueId === issue.id ? undefined : edgeIssue(resolve(entry.issueId as IssueId))
   const variant = first ? 'default' : 'outline'
   const belowText = below ? `${issueDisplayRef(below)} ${below.title}` : undefined
-  const text = agent ? (agent.offer ?? agent.name) : (belowText ?? TASK_ASK[entry.reason])
-  const detail = [agent?.offer ? agent.name : undefined, agent ? belowText : undefined]
+  // The ask itself, in the sidebar's words, so it can be judged from here.
+  const text = question ?? agent ?? belowText ?? TASK_ASK[entry.reason]
+  const detail = [question ? agent : undefined, question || agent ? belowText : undefined]
     .filter(Boolean)
     .join(' · ')
   return (
@@ -234,24 +237,28 @@ const AskRow = observer(function AskRow({
   )
 })
 
-/** The waiting agent's name and the first line of its offer. Its row may still be on the way. */
-function useAgent(sessionId: string | null): { name: string; offer?: string } | undefined {
+/** A read that may still be on its way. */
+function arrived<T>(get: () => T): T | undefined {
+  try {
+    return get()
+  } catch (error) {
+    if (error !== LOADING) throw error
+    return undefined
+  }
+}
+
+/** The waiting agent's name; its row may still be on the way. */
+function useAgent(sessionId: string | null): string | undefined {
   const pool = useWorklistPool()
   if (!pool || sessionId === null) return undefined
-  const session = pool.sessionObject(sessionId)
-  const read = <T,>(get: () => T): T | undefined => {
-    try {
-      return get()
-    } catch (error) {
-      if (error !== LOADING) throw error
-      return undefined
-    }
-  }
-  const offer = read(() => session.offer?.message.split('\n')[0]?.trim())
-  return {
-    name: read(() => sessionDisplayName(session as unknown as SessionView)) ?? 'An agent',
-    ...(offer ? { offer } : {}),
-  }
+  const session = pool.sessionObject(sessionId) as unknown as SessionView
+  return arrived(() => sessionDisplayName(session)) ?? 'An agent'
+}
+
+/** What is asked, in the words every other screen shows for it. */
+function useQuestion(entry: NeedsYouEntry): string | undefined {
+  const pool = useWorklistPool()
+  return (pool && arrived(() => needsYouQuestion(pool, entry))) || undefined
 }
 
 /** Show the task on the flight deck: its top-level task selected, this one in focus. */
