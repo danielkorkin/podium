@@ -16,6 +16,7 @@ mod payload_startup;
 mod relaunch;
 mod updater;
 mod version;
+mod window_place;
 
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -2643,6 +2644,8 @@ fn main() {
                         .title("Podium ADE")
                         .inner_size(1200.0, 800.0)
                         .min_inner_size(900.0, 600.0)
+                        // Shown once it stands where it was, so it never jumps there.
+                        .visible(false)
                         // Redirects and script-assigned locations do not pass through the link
                         // shim. Reapply the transport policy at the webview boundary so a secure
                         // server cannot move this native-capable window onto plaintext remote
@@ -2812,10 +2815,14 @@ fn main() {
                         None => window_builder,
                     };
                     match window_builder.build() {
-                        Ok(_window) => {
+                        Ok(window) => {
                             #[cfg(target_os = "macos")]
-                            if let Err(error) = fullscreen_escape::install(&_window) {
+                            if let Err(error) = fullscreen_escape::install(&window) {
                                 log::error!("fullscreen Escape routing setup failed: {error}");
+                            }
+                            window_place::restore(&window);
+                            if let Err(error) = window.show().and_then(|()| window.set_focus()) {
+                                log::error!("could not show the window: {error}");
                             }
                         }
                         Err(error) => log::error!("window build failed: {error}"),
@@ -2862,6 +2869,15 @@ fn main() {
             _ => {}
         })
         .on_window_event(|window, event| {
+            match event {
+                tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) => {
+                    window_place::follow(window);
+                }
+                tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Focused(false) => {
+                    window_place::save(window);
+                }
+                _ => {}
+            }
             match event {
                 // macOS keeps the application alive when its only window closes and reopens it
                 // through the Dock. Windows and Linux take the platform-default close path,
@@ -2925,6 +2941,9 @@ fn main() {
             }
         }
         if let tauri::RunEvent::Exit = event {
+            if let Some(window) = app_handle.get_webview_window("main") {
+                window_place::save(&window.as_ref().window());
+            }
             // Set the shutting-down flag first so the monitor thread stops respawning.
             if let Some(sd) = app_handle.try_state::<Arc<AtomicBool>>() {
                 sd.store(true, Ordering::Release);
