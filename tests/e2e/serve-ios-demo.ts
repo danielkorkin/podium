@@ -17,7 +17,8 @@
  * (PORT + 1) with a certificate made on this computer and kept in `<root>-cert`. Trust it once in
  * the simulator: `xcrun simctl keychain <device> add-root-cert <root>-cert/cert.pem`. Then sign in
  * to `https://localhost:18971` as demo@example.com with `podium-demo`.
- * `PODIUM_IOS_DEMO_EMPTY=1` starts the same server with no tasks. The root is deleted and made
+ * `PODIUM_IOS_DEMO_EMPTY=1` starts the same server with no tasks. `PODIUM_IOS_DEMO_AWAY=1` starts it with
+ * away mode on and an Overseer's log; its stand-in never writes anything itself. The root is deleted and made
  * again at every start; SIGTERM stops the server, the daemon and the stand-in agents.
  */
 import { execFileSync } from 'node:child_process'
@@ -592,6 +593,49 @@ if (!EMPTY) {
     dedupeKey: 'demo-mention',
     createdAt: ago(55),
   } as Parameters<typeof store.notices.open>[0])
+}
+
+/** A synced row is written in a change-log commit, as the server writes it. */
+const synced = (write: () => Promise<void>) => registry.services.away.writer.commit({ write })
+if (!EMPTY) {
+  // A menu in a terminal: only its own session can answer it.
+  await synced(async () => {
+    await store.interactions.insert({
+      id: 'demo-permission',
+      sessionId: ids.chatAgent as never,
+      kind: 'permission',
+      payload: { toolName: 'Bash', summary: 'bun run build' },
+      source: 'hook',
+      answerable: 'keystroke-emulated',
+      fingerprint: 'demo-permission',
+      askedAt: ago(5),
+    } as unknown as Parameters<typeof store.interactions.insert>[0])
+  })
+}
+if (!EMPTY && process.env.PODIUM_IOS_DEMO_AWAY === '1') {
+  await synced(async () => {
+    const run = await store.overseer.openOrGetRun(owner, ago(200))
+    const log = (entry: Parameters<typeof store.overseer.append>[1], minutes: number) =>
+      store.overseer.append(run, entry, ago(minutes))
+    await log(
+      { kind: 'moved', body: 'Started the change queue again after its tests passed.' },
+      180,
+    )
+    await log({ kind: 'accepted', body: 'Took the recommended layout for the settings page.' }, 120)
+    await log({ kind: 'noted', body: 'Storage is done. Merging edits is the last part.' }, 60)
+    await log(
+      {
+        kind: 'blocked',
+        state: 'open',
+        body: 'What should happen to a note deleted on one device?',
+        why: 'The agent has no recommendation, and this changes what people keep.',
+        options: ['Keep the edit', 'Keep it deleted'],
+        issueId: ids.mission as never,
+      },
+      20,
+    )
+    await store.settings.userPreferences.set(owner, 'away.enabled', true, ago(200))
+  })
 }
 
 // ── HTTPS in front of it: as a home reverse proxy would be ───────────────────────────────────
