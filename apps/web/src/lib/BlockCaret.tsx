@@ -114,7 +114,7 @@ export function BlockCaret({
     <span
       ref={caretRef}
       aria-hidden="true"
-      className="pointer-events-none absolute z-[1] w-2 bg-primary [animation:cursor-blink_1.1s_step-end_infinite]"
+      className="pointer-events-none absolute z-[1] w-2 bg-primary [animation:cursor-blink_1.1s_step-end_infinite] motion-reduce:[animation:none]"
       style={{ left: pos.left, top: pos.top, height: pos.height }}
     />
   )

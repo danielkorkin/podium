@@ -3108,8 +3108,6 @@ html[data-setup-only="true"] [data-testid="update-panel"] {
     opacity: 0;
   }
 }
-/* Cold-start splash (AppShell LoadingScreen): the wordmark as ASCII art
-   (AsciiLoader) over the themed background. */
 /* One pass of light over the wordmark at start. The mask rests on its solid part,
    so without the animation the wordmark is simply there. */
 .wordmark-pass {
@@ -3128,6 +3126,7 @@ html[data-setup-only="true"] [data-testid="update-panel"] {
     animation: none;
   }
 }
+/* Cold-start splash (AppShell LoadingScreen): the wordmark over the themed background. */
 .app-loading {
   /* Same subtraction as .desktop-shell: #root has already padded this down. */
   height: calc(
