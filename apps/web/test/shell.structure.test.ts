@@ -42,7 +42,7 @@ describe('web shell structure', () => {
   //
   // These two cases used to grep `SidebarUnified.tsx` alone. That file has since
   // been decomposed — `sidebarSections` moved behind the published worklist
-  // slice, `openAddProject` into `new-task-row.tsx`, the group label into
+  // slice, `openAddProject` into the sidebar's own file, the group label into
   // `work-folds.tsx` — so the greps went red while the CONTRACT they guard was
   // intact and, worse, would have gone GREEN again on a file that had lost the
   // behaviour and kept the word. A source-scan whose subject is one file
@@ -54,7 +54,6 @@ describe('web shell structure', () => {
     [
       ...[
         'features/worklist/SidebarUnified.tsx',
-        'features/worklist/new-task-row.tsx',
         'features/worklist/work-folds.tsx',
         'features/worklist/pool-sidebar.tsx',
         'features/worklist/use-pool-unified-work.ts',

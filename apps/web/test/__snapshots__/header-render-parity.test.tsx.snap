@@ -2,14 +2,14 @@
 
 exports[`old and pool header rendering > preserves the working sentence, roster names, refs, order and machine numbers after addressed changes > working roster and machines 1`] = `
 {
-  "bytes": 12198,
-  "sha256": "f1611693f11bc67b375cf7a2f12223e90f6dc65679448ce1419bb5f578013a12",
+  "bytes": 13354,
+  "sha256": "aa68f607e3dd0b865ea8eba693d2880e8c1baddbfde8391ac9ea61ac693b63c6",
 }
 `;
 
 exports[`old and pool header rendering > preserves visible names, labels and element order across both paths > header indicators 1`] = `
 {
-  "bytes": 5527,
-  "sha256": "c553481638500e083b6f7b7e59841c085a0e8560bc4542b1aa58030dbbf7725e",
+  "bytes": 6105,
+  "sha256": "445002e7d121c367b642a0444c4a56da2d8a2d00be61f3242e1cc54d3b4c19bb",
 }
 `;

@@ -217,8 +217,9 @@ describe('old and pool header rendering', () => {
   it('pool shows df disk usage and keeps an unknown disk distinct from empty', async () => {
     const header = await mount()
     const chip = header.container.querySelector('.header-machine-chip')!
+    // The meter carries its full word and its short mark; the density shows one of them.
     const disk = () => chip.querySelector('.header-machine-meters > .header-readout:nth-child(3)')!
-    expect(disk().textContent).toBe('DISK60%')
+    expect(disk().textContent).toBe('DiskDISK60%')
     expect(disk().querySelector<HTMLElement>('.header-meter > span')?.style.width).toBe('60%')
     expect(chip.getAttribute('aria-label')).toContain('disk')
 
@@ -227,7 +228,7 @@ describe('old and pool header rendering', () => {
       const { disk: _disk, ...unknown } = metrics[0]!
       header.fixture.publishHostMetrics([unknown, ...metrics.slice(1)])
     })
-    expect(disk().textContent).toBe('DISKN/A')
+    expect(disk().textContent).toBe('DiskDISKN/A')
     expect(disk().querySelector('.header-meter > span')).toBeNull()
     expect(chip.getAttribute('aria-label')).toContain('disk usage unavailable')
     await act(async () => {
@@ -240,7 +241,7 @@ describe('old and pool header rendering', () => {
         ...metrics.slice(1),
       ])
     })
-    expect(disk().textContent).toBe('DISK0%')
+    expect(disk().textContent).toBe('DiskDISK0%')
     expect(disk().querySelector<HTMLElement>('.header-meter > span')?.style.width).toBe('0%')
   }, 30000)
 })
