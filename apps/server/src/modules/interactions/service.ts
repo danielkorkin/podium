@@ -1616,6 +1616,12 @@ export class InteractionService {
   }
 }
 
+/** What a permission becomes when its hook no longer waits: the terminal's own dialog. */
+export const PERMISSION_IN_TERMINAL = {
+  answerable: 'keystroke-emulated',
+  source: 'hook',
+} as const satisfies Pick<InteractionRow, 'answerable' | 'source'>
+
 /**
  * WHY THIS ASK CANNOT BE ANSWERED YET, or `null` if it can.
  *
@@ -1698,20 +1704,6 @@ export function unsupportedAnswerReason(
 /** Whether Podium can answer this prompt, so that a person or the overseer may be offered answers. */
 export const podiumCanAnswer = (row: Parameters<typeof unsupportedAnswerReason>[0]): boolean =>
   unsupportedAnswerReason(row, { structuredDelivery: true }) === null
-
-/**
- * CAN PODIUM ANSWER THIS PROMPT (POD-248)? The one test of it: true for a question it can press, a
- * request a protocol holds open, and a tool permission whose hook waits for the answer. False:
- * only the session's terminal can, so it is held for the person.
- */
-export const podiumCanAnswer = (ask: Parameters<typeof unsupportedAnswerReason>[0]): boolean =>
-  unsupportedAnswerReason(ask, { structuredDelivery: true }) === null
-
-/** What a permission becomes when its hook no longer waits: the terminal's own dialog. */
-export const PERMISSION_IN_TERMINAL = {
-  answerable: 'keystroke-emulated',
-  source: 'hook',
-} as const satisfies Pick<InteractionRow, 'answerable' | 'source'>
 
 /**
  * The typed answer → the string the delivery gate takes.
