@@ -17,7 +17,9 @@ import {
   type TaskWordFacts,
   tallyTaskWords,
   taskHidden,
+  taskOwnAsks,
   taskWord,
+  taskWords,
   type WordTree,
 } from './state-word'
 
@@ -269,9 +271,29 @@ describe('taskWord (D6)', () => {
     expect(sessionWord(offer, { ...snoozed, issueClosed: true })).toBe('done')
   })
 
-  it('review alone is not Needs you: the offer posted with it is', () => {
-    expect(taskWord({ ...open, stage: 'review' }, { sessions: ['done'] })).toBe('idle')
-    expect(taskWord({ ...open, stage: 'review' }, { sessions: ['needs-you'] })).toBe('needs-you')
+  it('a review is Needs you, offer or not, unless its agent works or it is held', () => {
+    const review = { ...open, stage: 'review' }
+    const idle = { status: 'live', agentState: { phase: 'idle' } }
+    const both = (task: TaskWordFacts, ...seats: SeatWords[]) => {
+      const { word, delegated } = taskWords(task, { seats })
+      return [word, delegated]
+    }
+    expect(both(review)).toEqual(['needs-you', 'idle'])
+    expect(both(review, seatWords(idle))).toEqual(['needs-you', 'idle'])
+    expect(both({ ...review, blocked: true })).toEqual(['blocked', 'blocked'])
+    expect(both({ ...review, movedOn: true })).toEqual(['idle', 'idle'])
+    expect(both({ ...review, closedReason: 'done' })).toEqual(['done', 'done'])
+    const works = { status: 'live', agentState: { phase: 'working' } }
+    expect(both(review, seatWords(works))).toEqual(['working', 'working'])
+    const offers = { ...idle, offer: { message: 'x' } }
+    expect(both(review, seatWords(offers, { snoozed: true }))).toEqual(['idle', 'idle'])
+  })
+
+  it('a request parked in backlog counts while an agent sits on it', () => {
+    const parked = { ...open, stage: 'backlog', needsHuman: true }
+    expect(taskOwnAsks(parked)).toBe(false)
+    expect(taskOwnAsks({ ...parked, staffed: true })).toBe(true)
+    expect(taskOwnAsks({ ...parked, staffed: true, blocked: true })).toBe(false)
   })
 
   it('Not started: nothing taken up, nothing below', () => {

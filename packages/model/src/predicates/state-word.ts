@@ -160,26 +160,32 @@ export interface TaskWordFacts {
   readonly blocked?: boolean | null
   /** A task above it is under way ({@link epicUnderWayAbove}). Read only for a task in backlog. */
   readonly epicUnderWay?: boolean | null
+  /** An agent sits on it: present, whatever it is doing. Read only for a task in backlog. */
+  readonly staffed?: boolean | null
+  /** The work went on in another task (superseded, or a started spin-off). Read only in review. */
+  readonly movedOn?: boolean | null
 }
 
 /** What a task rolls up from: its own sessions' words and its direct
  *  sub-issues' task words (phases included; they pass their children's
  *  urgency through). */
 export interface TaskWordParts {
+  /** Its open review is the reader's ({@link taskReviewAsks}, {@link taskWords}). */
+  readonly review?: boolean
   readonly sessions?: Iterable<SessionWord>
   readonly children?: Iterable<TaskWord>
 }
 
 /**
  * The task's OWN request to a human, before its sessions: a decision-type issue
- * or the explicit needs-human flag. An open review is not one here: the offer
- * posted with it is (the deck's rule; the sidebar row differs, see
- * `seat-attention.ts`). A closed task asks nothing of its own, and neither does
- * a blocked one: until its blockers are done there is nothing to decide.
+ * or the explicit needs-human flag. An open review is a separate question
+ * ({@link taskReviewAsks}): a live coordinator above answers that one, never
+ * these. A closed task asks nothing of its own, and neither does a blocked one:
+ * until its blockers are done there is nothing to decide.
  *
  * Nobody starts a decision, so one still in backlog asks once an epic above it
- * is under way. Parked in backlog on its own it waits like any other task, and
- * a proposal is not accepted work yet.
+ * is under way, or while an agent sits on it. Parked in backlog with nobody on
+ * it, it waits like any other task, and a proposal is not accepted work yet.
  *
  * Every "Needs you" reads this one answer: the row's word, its filter, the
  * counts and the list (`needs-you.ts`), on the server and on each client.
@@ -187,7 +193,18 @@ export interface TaskWordParts {
 export function taskOwnAsks(task: TaskWordFacts): boolean {
   if (isFinished(task) || task.blocked === true || task.stage === 'proposed') return false
   if (task.type !== 'decision' && task.needsHuman !== true) return false
-  return task.stage !== 'backlog' || task.epicUnderWay === true
+  return task.stage !== 'backlog' || task.epicUnderWay === true || task.staffed === true
+}
+
+/**
+ * Its review waits for somebody: open, in review, unblocked, and the work did
+ * not go on elsewhere. Whether that reaches the reader depends on its agents and
+ * on a coordinator above, which {@link taskWords} reads.
+ */
+export function taskReviewAsks(task: TaskWordFacts): boolean {
+  return (
+    task.stage === 'review' && !isFinished(task) && task.blocked !== true && task.movedOn !== true
+  )
 }
 
 /** Stages that mean somebody already took the work up. */
@@ -224,7 +241,9 @@ export function epicUnderWayAbove<Id>(
  *    whether or not anyone closed the phase itself.
  *  - Error > Needs you > Working come from any session or sub-issue. The
  *    task's own requests ({@link taskOwnAsks}: an open decision, an explicit
- *    `needs-human` flag) are Needs you, under a live coordinator too.
+ *    `needs-human` flag) are Needs you, under a live coordinator too. Its open
+ *    review is too, unless its own agent still works or a coordinator above
+ *    takes it (`parts.review`).
  *  - A live Idle (an idle session, or a sub-issue that reads Idle) outranks
  *    Blocked. Blocked is an unmet dependency (own or a sub-issue's) with
  *    nothing running.
@@ -240,7 +259,7 @@ export function taskWord(task: TaskWordFacts, parts: TaskWordParts = {}): TaskWo
   let idle = false
   let blocked = task.blocked === true
   let started = STARTED_STAGES.has(task.stage)
-  if (taskOwnAsks(task)) asks = true
+  if (taskOwnAsks(task) || parts.review === true) asks = true
   let childCount = 0
   let childrenDone = true
   for (const word of parts.sessions ?? []) {
@@ -284,6 +303,8 @@ export interface SeatWords {
   readonly delegate: SessionWord
   /** It holds the task's coordinator seat. */
   readonly lead?: boolean
+  /** Snoozed with an offer on the table: the task's review waits with it. */
+  readonly offerSnoozed?: boolean
 }
 
 /**
@@ -325,6 +346,7 @@ export function seatWords(
     coordinator: role('coordinator'),
     delegate: role(roleAbove),
     lead,
+    ...(context.snoozed === true && session.offer ? { offerSnoozed: true } : {}),
   }
 }
 
@@ -347,6 +369,11 @@ export interface TaskWords {
  * session a delegate and every sub-task's delegated word. The task's own
  * requests (an unblocked decision, needs-human) stay in it: only a person can
  * answer those, whoever coordinates (POD-222, replacing POD-2171's rule).
+ *
+ * An open review ({@link taskReviewAsks}) asks on the task's own row, offer or
+ * no offer, unless one of its agents still works or the offer it waits with is
+ * snoozed. To a coordinator above it is that coordinator's, so the delegated
+ * word leaves it out.
  */
 export function taskWords(
   task: TaskWordFacts,
@@ -359,11 +386,14 @@ export function taskWords(
   const seats = [...(parts.seats ?? [])]
   const children = [...(parts.children ?? [])]
   const coordinated = parts.coordinated === true
+  const sessions = seats.map((seat) =>
+    coordinated ? (seat.lead ? seat.coordinator : seat.delegate) : seat.word,
+  )
+  const held = seats.some((seat) => seat.offerSnoozed === true && (!coordinated || seat.lead))
   return {
     word: taskWord(task, {
-      sessions: seats.map((seat) =>
-        coordinated ? (seat.lead ? seat.coordinator : seat.delegate) : seat.word,
-      ),
+      sessions,
+      review: taskReviewAsks(task) && !held && !sessions.includes('working'),
       children: children.map((child) => (coordinated ? child.delegated : child.word)),
     }),
     delegated: taskWord(task, {

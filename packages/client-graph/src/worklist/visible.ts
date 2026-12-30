@@ -253,6 +253,8 @@ export function standingOf(
   pinnedOf?: (id: string) => boolean,
   /** A task above is under way (`epicUnderWayAbove`): its decision keeps a row in backlog. */
   epicUnderWay: () => boolean = () => false,
+  /** An agent sits on it: so does that. */
+  staffed: () => boolean = () => false,
 ): Standing {
   // These are plain rule answers. A scalar caller reads only its question;
   // the WorklistIssue/IssueModel @lazy getter owns caching and observation.
@@ -277,7 +279,9 @@ export function standingOf(
     // The sessionless keep, before the clock (rows.ts:86-96). An awaiting
     // merge is kept by flatOf before it reaches this question.
     get sessionless() {
-      return this.activeHuman || rowOwnAsks(issue, epicUnderWay)
+      return this.activeHuman ||
+        issue.stage === 'review' ||
+        rowOwnAsks(issue, epicUnderWay, staffed)
         ? 'keep'
         : !this.finished
           ? 'drop'
@@ -334,9 +338,22 @@ function issueFactsOf(issue: SliceIssue, input: VisibleInputs): IssueFacts {
 }
 
 function directStandingOf(input: VisibleInputs, issue: SliceIssue): Standing {
-  return standingOf(issue, undefined, input.issueSessionFact, input.issuePinned, () =>
-    epicUnderWayAbove<string>(issue.parentId, (id) => input.issueRow(id)),
+  return standingOf(
+    issue,
+    undefined,
+    input.issueSessionFact,
+    input.issuePinned,
+    () => epicUnderWayAbove<string>(issue.parentId, (id) => input.issueRow(id)),
+    () => staffedPartOf(input, issue.id),
   )
+}
+
+/** An agent (not a plain terminal) sits on issue `id`: `TaskWordFacts.staffed`. */
+function staffedPartOf(input: VisibleInputs, id: string): boolean {
+  return input.seatList(id).some((sessionId) => {
+    const seat = input.session(sessionId).retention
+    return seat !== null && !seat.archived && !seat.exited && !seat.shell
+  })
 }
 
 /** The facts group of issue `id`; undefined when unknown. */
@@ -1362,7 +1379,9 @@ export function directVisibility(
       return once('nestBelow', () => nestBelowPartOf(input, id))
     },
     get ownFacts() {
-      return once('ownFacts', () => ownFactsPartOf(rollupInputs, id))
+      return once('ownFacts', () =>
+        ownFactsPartOf(rollupInputs, id, () => staffedPartOf(input, id)),
+      )
     },
     get formalParent() {
       return formalParentPartOf(parts)

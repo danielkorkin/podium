@@ -280,7 +280,7 @@ export class WorklistIssue implements HeldIssue, RowView {
         return issue.pinned
       },
     }
-    return standingOf(row, facts, undefined, undefined, () => issue.epicUnderWay)
+    return standingOf(row, facts, undefined, undefined, () => issue.epicUnderWay, () => issue.staffed)
   }
 
   private readOwn(): OwnPart | undefined {

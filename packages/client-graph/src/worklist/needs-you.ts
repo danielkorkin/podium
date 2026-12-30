@@ -29,8 +29,10 @@ import { rosterFacts, worklistView } from './view-model'
  *  - One need is one entry. A task in review whose agent holds the offer is that
  *    agent's entry, not two.
  *  - A decision or needs-a-person task counts by `taskOwnAsks`: unblocked, and
- *    under way itself or inside an epic that is. That keeps its row, so it is
- *    nested here even in backlog.
+ *    under way itself, inside an epic that is, or with an agent on it. That keeps
+ *    its row, so it is nested here even in backlog.
+ *  - A task in review counts with or without an offer (`taskReviewAsks`), unless
+ *    its agent still works or its offer is snoozed.
  *  - A snoozed agent, a closed task and another member's agent do not count.
  */
 export interface NeedsYouEntry {
@@ -100,10 +102,12 @@ function ownEntries(row: WorklistIssue, delegated: boolean): readonly NeedsYouEn
     const session = pool.sessionObject(id)
     const seat = role === 'delegate' ? session.delegateSeat : session.coordinatorSeat
     if (!seat.asks || someoneElses(pool, session)) return
-    const offerOnly =
-      (role !== 'delegate' || session.roleAbove === 'coordinator') &&
-      verdict.sidebarOrder?.offerOnly === true
-    if (deciding && offerOnly) decisionHeld = true
+    // A snoozed offer holds the review it came with, never the task's own request.
+    const holds = session.snoozed
+      ? !requests && Boolean(session.offer)
+      : verdict.sidebarOrder?.offerOnly === true
+    if (deciding && holds && (role !== 'delegate' || session.roleAbove === 'coordinator'))
+      decisionHeld = true
     if (session.snoozed) return
     const reason = seatNeedsYouReason(session, seat, session.openInteractions, offerReason)
     if (reason === null) return

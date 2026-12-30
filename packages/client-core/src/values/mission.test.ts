@@ -1108,9 +1108,12 @@ describe('buildFlightDeckRows', () => {
     ]
     const sessions = [sess('s-g1', { issueId: 'g1', agentState: workingState })]
 
+    // A review whose agent still works is not ready to look at; this one's has stopped.
+    const waiting = [sess('s-g1', { issueId: 'g1' })]
+
     it('keeps the ancestor path to the root for a deep needs-you match', () => {
       // c1 does not match on its own; it survives only as g1's ancestor.
-      expect(shape(buildFlightDeckRows(issues, sessions, 'root', 'needs-you'))).toEqual([
+      expect(shape(buildFlightDeckRows(issues, waiting, 'root', 'needs-you'))).toEqual([
         'root@0',
         'c1@1',
         'g1@2',
@@ -1201,7 +1204,7 @@ describe('buildFlightDeckRows', () => {
      * one as a strip and the other as scaffolding.
      */
     it('marks path-only rows as unmatched so the deck can quieten them', () => {
-      const rows = buildFlightDeckRows(issues, sessions, 'root', 'needs-you')
+      const rows = buildFlightDeckRows(issues, waiting, 'root', 'needs-you')
       expect(rows.map((row) => [row.issue.id, row.matched])).toEqual([
         ['root', false],
         ['c1', false],
@@ -2102,6 +2105,13 @@ describe('issueNeedsHuman', () => {
   const cases: Array<[string, IssueNavigationModel, SessionView[], boolean]> = [
     ['the flag is set', issue('i', { needsHuman: true }), [], true],
     ['it is in review', issue('i', { stage: 'review' }), [], true],
+    [
+      'it is in review while its agent still works',
+      issue('i', { stage: 'review' }),
+      [sess('a', { issueId: 'i', agentState: workingState })],
+      false,
+    ],
+    ['it is in review and blocked', issue('i', { stage: 'review', blocked: true }), [], false],
     [
       'a live session is blocked on us',
       issue('i'),

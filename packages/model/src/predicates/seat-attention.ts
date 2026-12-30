@@ -19,9 +19,8 @@
  *
  *  - ASKS come only from the coordinator session and the task's OWN requests
  *    (its review or merge decision, a decision-type issue, an explicit
- *    needs-human flag). One known difference, kept on purpose: an open review
- *    alone asks on the sidebar row but not in the deck's task word, which asks
- *    for the offer posted with it (a deck rule for every task). A delegate's offer, its textual question or plan
+ *    needs-human flag). An open review asks with or without an offer, on the
+ *    sidebar row and in the task word alike. A delegate's offer, its textual question or plan
  *    approval, and a descendant task's own requests are for the
  *    coordinator. A descendant's own requests stay on that descendant's row.
  *  - WORK rolls up from the whole sub-tree, read apart from any ask: a working

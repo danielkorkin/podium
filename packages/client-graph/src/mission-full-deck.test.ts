@@ -247,6 +247,78 @@ describe('one rule for the row word, the filter and the counts (POD-212)', () =>
     )
   })
 
+  it('one parked counts once an agent sits on it', async () => {
+    const parked = { stage: 'backlog', needsHuman: true }
+    const seated = (patch: Row) => epic(parked, [session('hand', 'it', 'idle', patch)], 'backlog')
+    expect(await said(seated({}), 'it')).toEqual({
+      label: 'Needs you',
+      listed: true,
+      count: 1,
+      all: ['it'],
+    })
+    for (const gone of [{ status: 'exited' }, { agentKind: 'shell' }])
+      expect(await said(seated(gone), 'it')).toMatchObject({ count: 0, all: [], listed: false })
+    // Top-level: the deck's own task, which its header shows and no row lists.
+    const alone = {
+      issues: [issue('root', 1, null, parked)],
+      sessions: [session('hand', 'root', 'idle')],
+    }
+    expect(await said(alone, 'root')).toMatchObject({ label: 'Needs you', count: 1, all: ['root'] })
+  })
+
+  it('a review counts with no agent, or one that offers nothing', async () => {
+    const waits = { label: 'Needs you', listed: true, count: 1 }
+    for (const patch of [{}, { audience: 'agent' }])
+      expect(await said(epic({ stage: 'review', ...patch }), 'it')).toEqual({
+        ...waits,
+        all: ['it'],
+      })
+    const quiet = [session('hand', 'it', 'idle')]
+    expect(await said(epic({ stage: 'review' }, quiet), 'it')).toEqual({ ...waits, all: ['it'] })
+    const offer = [session('hand', 'it', 'idle', { offer: { message: 'R', createdAt: stamp } })]
+    expect(await said(epic({ stage: 'review' }, offer), 'it')).toEqual({ ...waits, all: ['hand'] })
+  })
+
+  it('a review does not while blocked, worked on, moved on, or its offer snoozed', async () => {
+    const none = { listed: false, count: 0, all: [] }
+    const review = { stage: 'review' }
+    expect(await said(epic({ ...review, blocked: true }), 'it')).toEqual({
+      ...none,
+      label: 'Blocked',
+    })
+    expect(await said(epic(review, [session('hand', 'it', 'working')]), 'it')).toEqual({
+      ...none,
+      label: 'Working',
+    })
+    const snoozed = session('hand', 'it', 'idle', {
+      offer: { message: 'R', createdAt: stamp },
+      snoozedUntil: null,
+    })
+    expect(await said(epic(review, [snoozed]), 'it')).toEqual({ ...none, label: 'Idle' })
+    // The offer waits, the task's own request does not.
+    expect(await said(epic({ ...review, needsHuman: true }, [snoozed]), 'it')).toEqual({
+      label: 'Needs you',
+      listed: true,
+      count: 1,
+      all: ['it'],
+    })
+    expect(await said(epic({ ...review, supersededBy: 'root' }), 'it')).toEqual({
+      ...none,
+      label: 'Idle',
+    })
+  })
+
+  it('under a live coordinator a review is that one\u2019s, agent or not', async () => {
+    const led = epic({ stage: 'review' }, [session('coord', 'root', 'idle')])
+    led.issues[0] = issue('root', 1, null, { coordinatorSessionId: 'coord' })
+    expect(await said(led, 'it')).toEqual({
+      label: 'With coordinator',
+      listed: false,
+      count: 0,
+      all: [],
+    })
+  })
+
   it('starts to count when its epic gets under way', async () => {
     const { pool, full } = await open(epic({ stage: 'backlog', type: 'decision' }, [], 'backlog'))
     const read = () =>

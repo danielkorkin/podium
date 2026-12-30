@@ -344,6 +344,35 @@ it('counts a decision in backlog only inside an epic under way, from wherever th
   expect((await svc.reports.deck(decision.id)).root.word).toBe('needs-you')
 })
 
+it('counts a review with no offer, unless its work moved on or a coordinator has it', async () => {
+  const { svc, create, seat } = await fixture()
+  const writer = svc.reports.store.serverWriter
+  const root = await create('Mission')
+  const review = await create('Ready', root.id)
+  await svc.crud.update(writer, root.id, { stage: 'in_progress' })
+  await svc.crud.update(writer, review.id, { stage: 'review' })
+  const read = async () => {
+    const deck = await svc.reports.deck(root.id)
+    return [flatten(deck.root).find((row) => row.id === review.id)?.word, deck.counts['needs-you']]
+  }
+  expect(await read()).toEqual(['needs-you', 1])
+  const next = await create('Went on')
+  await svc.hierarchy.addDep(writer, next.id, review.id, 'discovered-from')
+  expect(await read()).toEqual(['needs-you', 1])
+  await svc.crud.update(writer, next.id, { stage: 'in_progress' })
+  expect(await read()).toEqual(['idle', 0])
+  seat('quiet', review.id, { agentState: agentState('idle') })
+  expect(await read()).toEqual(['needs-you', 1])
+})
+
+it('counts a parked request once an agent sits on it', async () => {
+  const { svc, create, seat } = await fixture()
+  const root = await create('Choose', undefined, 'decision')
+  expect((await svc.reports.deck(root.id)).root.word).toBe('not-started')
+  seat('hand', root.id, { agentState: agentState('idle') })
+  expect((await svc.reports.deck(root.id)).root.word).toBe('needs-you')
+})
+
 it('says an agent the reader snoozed is snoozed, and counts it for nobody but the others', async () => {
   const { store, svc, create, seat } = await fixture()
   const root = await create('Mission')

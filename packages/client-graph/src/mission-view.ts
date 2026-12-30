@@ -18,6 +18,7 @@ import {
   type MissionProgress,
   type PresenceNote,
   panelLabel,
+  sessionNeedsHuman,
   subtreeUnread,
   tallyMissionBuckets,
 } from '@podium/client-core/values'
@@ -55,7 +56,8 @@ import { createRowOverlay } from './shared/overlay-row'
 import { sameIssueStatus } from './shared/predicates'
 import { SCHEMA } from './shared/schema'
 import { displayRefOf } from './views'
-import { LOADING, type Loaded } from './worklist/rollup'
+import { LOADING, type Loaded, reviewMovedOn } from './worklist/rollup'
+import { worklistView } from './worklist/view-model'
 
 const joinedIssueRef = (issue: { seq: number; prefix?: string | null }): string =>
   displayRefOf(issue.seq, issue.prefix)
@@ -330,6 +332,16 @@ const childCount = (row: MissionDeckIssueModel, name: Count): Count =>
   row.coordinated && (name === 'working' || name === 'needsYou' || name === 'waiting')
     ? `${name}Delegated`
     : name
+/** The session asks and the reader did not snooze it. */
+const awakeAsks = (row: MissionDeckIssueModel) => (session: SessionView) =>
+  !session.archived &&
+  !row.view.pool.sessionObject(session.sessionId).snoozed &&
+  sessionNeedsHuman(session)
+/** The reader snoozed the agent whose offer this row's review waits with. */
+const offerSnoozed = (row: MissionDeckIssueModel) => (session: SessionView) =>
+  Boolean(session.offer) &&
+  row.roleOf(session.sessionId) !== 'delegate' &&
+  row.view.pool.sessionObject(session.sessionId).snoozed
 const ownCount = (name: Count) => (row: MissionDeckIssueModel) => {
   const facts = row.facts
   if (!facts.visible) return 0
@@ -363,11 +375,14 @@ const ownCount = (name: Count) => (row: MissionDeckIssueModel) => {
     )
   return Number(
     row.coordinated
-      ? issueNeedsHuman(row.rulesIssue!, crew, undefined, (session) => row.asks(session))
-      : issueNeedsHuman(
+      ? issueNeedsHuman(
           row.rulesIssue!,
-          crew.filter((session) => !row.view.pool.sessionObject(session.sessionId).snoozed),
-        ),
+          crew,
+          undefined,
+          (session) => row.asks(session),
+          offerSnoozed(row),
+        )
+      : issueNeedsHuman(row.rulesIssue!, crew, undefined, awakeAsks(row), offerSnoozed(row)),
   )
 }
 const own = Object.fromEntries(
@@ -1927,6 +1942,8 @@ export class MissionViewReader {
     return issueNavigationOverlay(raw, {
       dependents,
       epicUnderWay: this.pool.issueObject(id).epicUnderWay,
+      staffed: this.pool.issueObject(id).staffed,
+      movedOn: raw.stage === 'review' && this.movedOn(id),
     }) as IssueNavigationModel
   }
   hasSpinOffDependent(id: string) {
@@ -1948,7 +1965,13 @@ export class MissionViewReader {
       roleAbove: (id) => this.pool.sessionObject(id).roleAbove,
       snoozed: (id) => this.pool.sessionObject(id).snoozed,
       epicUnderWay: this.pool.issueObject(issue.id).epicUnderWay,
+      staffed: () => this.pool.issueObject(issue.id).staffed,
+      movedOn: () => this.movedOn(issue.id),
     })
+  }
+  /** Its review went on in another task: the sidebar row's own answer. */
+  private movedOn(id: string): boolean {
+    return reviewMovedOn(worklistView(this.pool).row(this.pool.issueObject(id)))
   }
   /** POD-2171: the issue's coordinator seat is held by a live session, which may sit on an ancestor. */
   coordinated(issue: Pick<IssueNavigationModel, 'coordinatorSessionId'>): boolean {

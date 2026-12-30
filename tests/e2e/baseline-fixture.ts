@@ -9,7 +9,13 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import type { AgentKind, AgentRuntimeState, MachineId, SessionId } from '@podium/model'
+import {
+  type AgentKind,
+  type AgentRuntimeState,
+  firstAdminMemberId,
+  type MachineId,
+  type SessionId,
+} from '@podium/model'
 import { inProcessMachinePrincipal } from '../../apps/server/src/live/gateway/daemon-mux'
 import type { startServer } from '../../apps/server/src/test-support/enrolled-server'
 import { applySessionAgentState } from '../../apps/server/src/test-support/machine-reports'
@@ -489,6 +495,30 @@ export async function seedBaseline(
     'Wake someone before customers notice.',
     'backlog',
   )
+  // Nobody starts a decision: in backlog it waits for the operator all the same.
+  await task(checkout, 'Keep the old checkout as a fallback?', {
+    type: 'decision',
+    parentId: p3.id,
+    description: 'Dropping it halves the test time. Keeping it is safer until spring.',
+  })
+  // An agent that asked and was put off until later: it says so and counts for nobody.
+  const wording = await add(
+    p3,
+    'Wording of the outage notice',
+    'One sentence a tired customer understands.',
+    'in_progress',
+  )
+  const putOff = await seat(wording, {
+    name: 'Outage notice',
+    kind: 'codex',
+    state: { phase: 'idle', idle: { kind: 'question' } },
+    minutes: 75,
+  })
+  await registry.live.sessions.setSnooze(registry.live.sessions.serverWriter, {
+    userId: await firstAdminMemberId(registry.sessionStore),
+    sessionId: putOff,
+    until: null,
+  })
   await issues.hierarchy.addDep(writer, flag.id, retry.id)
   await issues.hierarchy.addDep(writer, watch.id, flag.id)
   const lead = await seat(epic, {

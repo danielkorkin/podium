@@ -1005,8 +1005,19 @@ export class IssueModel extends EntityModel {
     })
   }
 
+  /** An agent (not a plain terminal) sits on it, as far as the rows here say (`taskOwnAsks`). */
+  @lazy get staffed(): boolean {
+    return this.sessions.unarchived.ready.some(
+      (session) => session.agentKind !== 'shell' && session.open,
+    )
+  }
+
   private readOwnFacts(): OwnFacts {
-    return ownFactsOf(this.host.rollupInputs.loadedIssue(this.id), () => this.epicUnderWay)
+    return ownFactsOf(
+      this.host.rollupInputs.loadedIssue(this.id),
+      () => this.epicUnderWay,
+      () => this.staffed,
+    )
   }
 
   // Presence: archive/deletion is independent of the sidebar's `placed` rule.

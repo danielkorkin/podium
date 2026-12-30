@@ -2841,20 +2841,20 @@
       "file": "apps/web/src/features/issues/IssueCompactControls.tsx",
       "holder": "IssueCompactControls/IssueCompactControls/action",
       "rule": "helper-consumer",
-      "tokens": "5b1ac306bfcfcc3230ccccfaa2e6bee6ec4de83c449d06d54b1b309edce3bf74",
+      "tokens": "9d7d808cc8afb669ed4b1d13e6f30fe3709f3e4a3191853a4bfcc1936905de11",
       "gate": [
         "else:348e30f21edef17a1c01cc795e47733774192414ec795479ab274d8499c95bc5"
       ],
       "origin": [
         "979b537a8dd83840e84403789bd2176d451abbbdfd7c4206aaa8a64c1a3b5b92"
       ],
-      "fingerprint": "195ccfcf8165272179f8a1336235ca40c990cbf0b81f9b0d449468b9fa7c894c",
+      "fingerprint": "bc1b7ff2aec895881a211d03bb9c6928cf4ee28dc6d1e56e40f79bd34ddf1116",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of IssueCompactControls/action",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-7088: the surrounding readers moved onto collections and stubs (or the file was renamed from use-inbox-data.ts), which changes this fingerprint; the collection bound and classification are unchanged. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-7088: the surrounding readers moved onto collections and stubs (or the file was renamed from use-inbox-data.ts), which changes this fingerprint; the collection bound and classification are unchanged. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes. POD-212: re-pinned again; it now also reads who sits on the task and whether a review moved on.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -2939,7 +2939,7 @@
       "file": "apps/web/src/features/issues/IssueCompactControls.tsx",
       "holder": "IssueDecisionBand/IssueDecisionBand",
       "rule": "helper-consumer",
-      "tokens": "83c0104912913d408f754446a51ba02d509653fc7860458b365f14c0ad7f1075",
+      "tokens": "98835eec4ecdd0e9c9ab761211e29694e8e08de95c6febac19dbbdb6acad0b9c",
       "gate": [
         "exit:then:dae7f5efa9a5ea03d6dcef84cd9fffd40dda04f8dfa5f1856874a136d90ca8d8",
         "else:986f690ce3c4f8741f4341d67936aa814b16cd92511eb5fce83f5e04a025a80b"
@@ -2947,13 +2947,13 @@
       "origin": [
         "979b537a8dd83840e84403789bd2176d451abbbdfd7c4206aaa8a64c1a3b5b92"
       ],
-      "fingerprint": "2e54b9e5dcafe3522242c1f3fa634313e176c1a1fec37792544a524f45b85fb2",
+      "fingerprint": "2f7a4f3ce40bc36cd21388f061839c3a06b5e6f406901b9bcc5d1d1af2e5efb3",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of IssueDecisionBand",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-7088: the surrounding readers moved onto collections and stubs (or the file was renamed from use-inbox-data.ts), which changes this fingerprint; the collection bound and classification are unchanged. Predecessor: 81ea2a57ce989f178b884205ba1cd338aa518b0ee3cac3b1b213a523e2fbe92d (POD-7536: a Concertmaster's open ask joins the session-attention predicates this path reads; collection demand is unchanged). POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-7088: the surrounding readers moved onto collections and stubs (or the file was renamed from use-inbox-data.ts), which changes this fingerprint; the collection bound and classification are unchanged. Predecessor: 81ea2a57ce989f178b884205ba1cd338aa518b0ee3cac3b1b213a523e2fbe92d (POD-7536: a Concertmaster's open ask joins the session-attention predicates this path reads; collection demand is unchanged). POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes. POD-212: re-pinned again; it now also reads who sits on the task and whether a review moved on.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -2962,19 +2962,19 @@
       "rule": "helper-consumer",
       "tokens": "a950e3b1b400c027e8205497f2441d366cf4f642f0a2cfb15963438f2d432a02",
       "gate": [
-        "exit:then:c28cfff606ad1622db0a083c3e379e460930f4df3fb974d877e2cb6d44a28282",
+        "exit:then:a6acbf188537102679b9b74fae47394c51e7457791a8f09cac0b734e9754c737",
         "exit:then:dae7f5efa9a5ea03d6dcef84cd9fffd40dda04f8dfa5f1856874a136d90ca8d8"
       ],
       "origin": [
         "979b537a8dd83840e84403789bd2176d451abbbdfd7c4206aaa8a64c1a3b5b92"
       ],
-      "fingerprint": "87c64293be8fbb70539dede05dba9fe373c5d029befe79cf05fd31de1c2066a0",
+      "fingerprint": "549697882e1332fd49a44a8d8c4f58a3c1a831c26419c2133cd41df9d2b6ea21",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of IssueDecisionBand",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-7088: the surrounding readers moved onto collections and stubs (or the file was renamed from use-inbox-data.ts), which changes this fingerprint; the collection bound and classification are unchanged. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-7088: the surrounding readers moved onto collections and stubs (or the file was renamed from use-inbox-data.ts), which changes this fingerprint; the collection bound and classification are unchanged. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes. POD-212: re-pinned again; it now also reads who sits on the task and whether a review moved on.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -3118,18 +3118,18 @@
       "file": "apps/web/src/features/issues/IssueCompactControls.tsx",
       "holder": "resolveTaskAction",
       "rule": "helper-consumer",
-      "tokens": "83c0104912913d408f754446a51ba02d509653fc7860458b365f14c0ad7f1075",
+      "tokens": "98835eec4ecdd0e9c9ab761211e29694e8e08de95c6febac19dbbdb6acad0b9c",
       "gate": [],
       "origin": [
         "16f1cb72fe1c06c3b63ec859d3e09b86e41942a6517594c3ec59e47a570bf2e2"
       ],
-      "fingerprint": "e57241e2653efff78047208af03044604e4dad90eb6fe6c4874698e71040fb37",
+      "fingerprint": "61311e9e7a728df44fd74824e88d6f13200988b9c7c9692bfe7873b98ee94e13",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of resolveTaskAction",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes. POD-212: re-pinned again; it now also reads who sits on the task and whether a review moved on.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -18475,20 +18475,20 @@
       "file": "packages/client-core/src/values/mission.ts",
       "holder": "issueIsActionable",
       "rule": "helper-consumer",
-      "tokens": "b58c6811fed5348794baf9892e1852183ec7b60c5f33c65a20a3e6b59c4f5196",
+      "tokens": "d9cfc92d99c84f42ed36ed9bc64391d3da0a4023ab3146408a8426596be305ed",
       "gate": [
         "&&:b00573300c816dafa3097b19bd6017d08f6f1523aba1126b4d7e7c9aafea4d89"
       ],
       "origin": [
         "2a2584ffdfe08c652d5574021781d30286f2254a1b2e96ade172a6cd457d2e11"
       ],
-      "fingerprint": "ba89b010746032c263852437feff8e29b23c26d61e12696766e706c1214c2d7f",
+      "fingerprint": "8e11cd8a2cbe99502b43c919b93ba7efdaa1bc2b29bacf7b28c86b3a1ad8eb51",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of issueIsActionable",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes. POD-212: re-pinned again; it now also reads who sits on the task and whether a review moved on.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -18497,43 +18497,43 @@
       "rule": "consume:some",
       "tokens": "2fe5ef254e82f4dcac9def0f9e0764d404e0378d97b67122e381dbd501285f10",
       "gate": [
-        "exit:then:b4f10f3cff505e6ae7de3607dcc8ee138e26050d8eaeeb29c14c17245e885185",
+        "exit:then:034398a33d96dac54b1ea0774aad3ef0756c9d0299da92e45a65ee5bfbce4023",
         "exit:then:cc71c20fca35ba20b176e7a04d1837e7e207e374d6ee195c208a1f2488055462"
       ],
       "origin": [
         "e4a5f10e07343538485f0e695d589a05a579f8e8d67219005725271bb0efc90f"
       ],
-      "fingerprint": "6a519a6465e867f008cbd6473e650030acc5bea13144d3379b411361be60a7d5",
+      "fingerprint": "44d66d7183a78a42763721cde8e122a5ca740c5a00edae5e3ba55471c6973898",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of issueNeedsHuman",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "consume:some carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "reason": "consume:some carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes. POD-212: re-pinned again; it now also reads who sits on the task and whether a review moved on.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
       "file": "packages/client-core/src/values/mission.ts",
       "holder": "issueNeedsHuman",
       "rule": "helper-consumer",
-      "tokens": "c50dbb9bdac43e920f90a1fd5239fa692f994d6bfa0642d0a26c9b8bbfdec606",
+      "tokens": "d1fdd272c1ce4c9cd97485a4712086308028087765489d833be6578d1f4195b9",
       "gate": [
         "exit:then:2fe5ef254e82f4dcac9def0f9e0764d404e0378d97b67122e381dbd501285f10",
-        "exit:then:b4f10f3cff505e6ae7de3607dcc8ee138e26050d8eaeeb29c14c17245e885185",
+        "exit:then:034398a33d96dac54b1ea0774aad3ef0756c9d0299da92e45a65ee5bfbce4023",
         "exit:then:cc71c20fca35ba20b176e7a04d1837e7e207e374d6ee195c208a1f2488055462",
-        "&&:ba7dba630bfb4ac07e51b76becba5211ed63b8667823aef68ad67d80a3c0ecea"
+        "&&:5819b61ac5d8e6958f652498ef4cf544979529e32889e7f93a21f665c8f6ab72"
       ],
       "origin": [
         "8df1deaf984707e6c2397f4d3d814405b13e46a3c14f65a08a12f88f34147f44",
         "e4a5f10e07343538485f0e695d589a05a579f8e8d67219005725271bb0efc90f"
       ],
-      "fingerprint": "994c59f1154fdc51e9c9ffd6b88d2c3055f7c843e937d42bd0f461cafa05e16c",
+      "fingerprint": "178625e855b3485a60731f4c48a68cf3cf49703db797fff813a9e55f455af0c1",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of issueNeedsHuman",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes. POD-212: re-pinned again; it now also reads who sits on the task and whether a review moved on.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -18994,20 +18994,20 @@
       "file": "packages/client-core/src/values/mission.ts",
       "holder": "missionDepartures",
       "rule": "loop:for-of",
-      "tokens": "7fd51a7a33929dbdcb369c1464186349abf1c1abec2e25a435e3f4af6ef8be3a",
+      "tokens": "dccc081e779c6e7c2b952c2c8dff17d6ba6de161381c4bcab045dba3263186db",
       "gate": [
         "exit:then:f0a635fb2fab4a48857c14d2bf67cacd54205a89ff726e77888e576b77f8a178"
       ],
       "origin": [
         "2ef3389b28e6b82e98f0b3689d29923041d825231eb906f5ba1c44f62560f372"
       ],
-      "fingerprint": "09ba8a7b45e471ace2a45ceea1d9043e8418ec8778fd1d4426f6ad57d5793041",
+      "fingerprint": "3d9bb0150b1a9b7c69157061714bc6608cc3bda0fe29ddaa35b0cfb217baa4f1",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of missionDepartures",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "loop:for-of carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "reason": "loop:for-of carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes. POD-212: re-pinned again; it now also reads who sits on the task and whether a review moved on.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -19095,20 +19095,20 @@
       "file": "packages/client-core/src/values/mission.ts",
       "holder": "missionDepartures/state",
       "rule": "helper-consumer",
-      "tokens": "cf0d571a4d4a7982b5688f24ca590a5d6c7547f5130d205a8198ed664c5566ef",
+      "tokens": "07ebcc0a7989d0be23d4d96d7132f0698cc6694767b43dafb35e03e9413197c7",
       "gate": [
         "exit:then:f0a635fb2fab4a48857c14d2bf67cacd54205a89ff726e77888e576b77f8a178"
       ],
       "origin": [
         "74cd43ede098ec816655ec529f3abf66297eca955ba6d5959dc53555c8316419"
       ],
-      "fingerprint": "caca6b5929c9ee70913040c5fca45564a32a8f1bdc546290c0e0687c6f44a1fb",
+      "fingerprint": "9612bc8b3bc3fa611c9dc319199f0ade291b65f75e7b7600e3c4a047abdef2c5",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of missionDepartures/state",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes. POD-212: re-pinned again; it now also reads who sits on the task and whether a review moved on.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -19135,20 +19135,20 @@
       "file": "packages/client-core/src/values/mission.ts",
       "holder": "missionDepartures/state",
       "rule": "reader-summary",
-      "tokens": "ddb3e7e0ebd8c67da86bdfe0686260f8af23302dd11cac33c952733e0ff8600c",
+      "tokens": "c589e4ba82819bc96fd6c02746b58ad418c9f714400a2f1155f3274eac4b05a8",
       "gate": [
         "exit:then:f0a635fb2fab4a48857c14d2bf67cacd54205a89ff726e77888e576b77f8a178"
       ],
       "origin": [
         "74cd43ede098ec816655ec529f3abf66297eca955ba6d5959dc53555c8316419"
       ],
-      "fingerprint": "14360ef6d25dc80d46033231fcbf43f5c7cf18da2bf63495a1a075718895454b",
+      "fingerprint": "c9c0f0473ff5d1209994090602d24b12549ebdad39df0f016f4e361e55a21a37",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of missionDepartures/state",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "reader-summary carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-6170: a0edf2d53a (POD-6110) passes the departure tip's crew to deckIssueState through its context argument; same per-tip sessionsForIssue input. Still REQUIRED REPAIR. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "reason": "reader-summary carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-6170: a0edf2d53a (POD-6110) passes the departure tip's crew to deckIssueState through its context argument; same per-tip sessionsForIssue input. Still REQUIRED REPAIR. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes. POD-212: re-pinned again; it now also reads who sits on the task and whether a review moved on.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -19669,39 +19669,39 @@
       "rule": "consume:some",
       "tokens": "de60fc47d5a7fa66aa09d38b622fe549467acc4b4a44ad76521c16eba07bd789",
       "gate": [
-        "exit:then:a76ef5eddcbea6ecd4d7f67b436dc2e5334195fd8092f72f37b1a6e3b73e7ce0",
+        "exit:then:ac51cab99d1a694aef4c6f1a8a015cf4224c96395cff85ea410462f1b7a23f65",
         "exit:then:2bc4d6723fbd725c6865de822c819231296516a43772f55b728ff1766b8f8579"
       ],
       "origin": [
         "f05e31319d74a1fec622570542fb606e2b9167b8e368fa79f7da7c078aa454f9"
       ],
-      "fingerprint": "5ba0293beddc45c28566533e146ec748d25fe384c99e126b1b4151295bb51e5d",
+      "fingerprint": "a9d2983d7530ea5598ab3f4b3ff2e8f388d537a8b6cf97091d01336d170cef4f",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of operationalState",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "consume:some carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "reason": "consume:some carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes. POD-212: re-pinned again; it now also reads who sits on the task and whether a review moved on.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
       "file": "packages/client-core/src/values/mission.ts",
       "holder": "operationalState",
       "rule": "helper-consumer",
-      "tokens": "83c0104912913d408f754446a51ba02d509653fc7860458b365f14c0ad7f1075",
+      "tokens": "98835eec4ecdd0e9c9ab761211e29694e8e08de95c6febac19dbbdb6acad0b9c",
       "gate": [
         "exit:then:2bc4d6723fbd725c6865de822c819231296516a43772f55b728ff1766b8f8579"
       ],
       "origin": [
         "f05e31319d74a1fec622570542fb606e2b9167b8e368fa79f7da7c078aa454f9"
       ],
-      "fingerprint": "ae40796756e1d568532518322d862812ac418e8813fe924792e1111a6df1c8b4",
+      "fingerprint": "8a72074d9ac8d3ddb5ed49c4d86589ffa7b3c500da3b80230e6afe381ed230c2",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of operationalState",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes. POD-212: re-pinned again; it now also reads who sits on the task and whether a review moved on.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -20413,19 +20413,19 @@
         "exit:then:cc71c20fca35ba20b176e7a04d1837e7e207e374d6ee195c208a1f2488055462",
         "exit:then:c92628a50b9e0ad7df87c8c6a4e0423efe343f4101ea5d070d01337ca9989940",
         "exit:then:de60fc47d5a7fa66aa09d38b622fe549467acc4b4a44ad76521c16eba07bd789",
-        "exit:then:a76ef5eddcbea6ecd4d7f67b436dc2e5334195fd8092f72f37b1a6e3b73e7ce0",
+        "exit:then:ac51cab99d1a694aef4c6f1a8a015cf4224c96395cff85ea410462f1b7a23f65",
         "exit:then:2bc4d6723fbd725c6865de822c819231296516a43772f55b728ff1766b8f8579"
       ],
       "origin": [
         "f05e31319d74a1fec622570542fb606e2b9167b8e368fa79f7da7c078aa454f9"
       ],
-      "fingerprint": "d0c0b39410b441d474e3264cb885eb55ba880abcd5c4b8d478e31affa48265ce",
+      "fingerprint": "6b011a27b59de431d9b6cabbc872b99a4cb0af01a6f256e14f6b566d5f664946",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of operationalState",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "consume:some carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Predecessor: 11562618ef5608daa9972cc8048c384eaa8033aa8314e2968d232dd7c2d249e2. POD-8250 removes retired branches without changing this retained scan's classification. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "reason": "consume:some carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Predecessor: 11562618ef5608daa9972cc8048c384eaa8033aa8314e2968d232dd7c2d249e2. POD-8250 removes retired branches without changing this retained scan's classification. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes. POD-212: re-pinned again; it now also reads who sits on the task and whether a review moved on.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -20435,19 +20435,19 @@
       "tokens": "c92628a50b9e0ad7df87c8c6a4e0423efe343f4101ea5d070d01337ca9989940",
       "gate": [
         "exit:then:de60fc47d5a7fa66aa09d38b622fe549467acc4b4a44ad76521c16eba07bd789",
-        "exit:then:a76ef5eddcbea6ecd4d7f67b436dc2e5334195fd8092f72f37b1a6e3b73e7ce0",
+        "exit:then:ac51cab99d1a694aef4c6f1a8a015cf4224c96395cff85ea410462f1b7a23f65",
         "exit:then:2bc4d6723fbd725c6865de822c819231296516a43772f55b728ff1766b8f8579"
       ],
       "origin": [
         "f05e31319d74a1fec622570542fb606e2b9167b8e368fa79f7da7c078aa454f9"
       ],
-      "fingerprint": "a0e52a803d2a518b729a32e6c74c47dbe94d2f2a3ea6ea5664a5ad4d6c19ec3b",
+      "fingerprint": "e79fb81382200bf04fc8de6db94857ddfaa8fd87bc8d02011ee59be4d40a0b51",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of operationalState",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "consume:some carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Predecessor: c08d69ed812e284cad27dc59c33f52e9e99ac021155634cc237cf8cd96fe8a9e. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "reason": "consume:some carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Predecessor: c08d69ed812e284cad27dc59c33f52e9e99ac021155634cc237cf8cd96fe8a9e. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes. POD-212: re-pinned again; it now also reads who sits on the task and whether a review moved on.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -20459,20 +20459,20 @@
         "exit:then:cc71c20fca35ba20b176e7a04d1837e7e207e374d6ee195c208a1f2488055462",
         "exit:then:c92628a50b9e0ad7df87c8c6a4e0423efe343f4101ea5d070d01337ca9989940",
         "exit:then:de60fc47d5a7fa66aa09d38b622fe549467acc4b4a44ad76521c16eba07bd789",
-        "exit:then:a76ef5eddcbea6ecd4d7f67b436dc2e5334195fd8092f72f37b1a6e3b73e7ce0",
+        "exit:then:ac51cab99d1a694aef4c6f1a8a015cf4224c96395cff85ea410462f1b7a23f65",
         "exit:then:2bc4d6723fbd725c6865de822c819231296516a43772f55b728ff1766b8f8579",
         "then:c7766931e8c9d05cc56fc29e837e4e91cf92355e0f01ea3703280adb3a349453"
       ],
       "origin": [
         "a178bf8b7e7c2e95fcd911302b5b008ac287c52151553d3e23b064482efb49ff"
       ],
-      "fingerprint": "f3db20c30dc98a24a830f575216ee44e0512b6d2cee905dc147ad38b64fcf95d",
+      "fingerprint": "28c12ff6cf27a70356a76395f7ac1adef3bf69840ae9e8853a71bd51b27adbba",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of operationalState/label",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Predecessor: 8f2534e47d2d92f2646b361f21fb0fd9d4105ee68b6234bfbcbb99cbd84c2f28. POD-8250 removes retired branches without changing this retained scan's classification. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Predecessor: 8f2534e47d2d92f2646b361f21fb0fd9d4105ee68b6234bfbcbb99cbd84c2f28. POD-8250 removes retired branches without changing this retained scan's classification. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes. POD-212: re-pinned again; it now also reads who sits on the task and whether a review moved on.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -26595,36 +26595,36 @@
       "file": "packages/client-graph/src/mission-view.ts",
       "holder": "MissionViewReader/deckState",
       "rule": "helper-consumer",
-      "tokens": "3fdf85a1269677b3c7feb0129ffb688b8892ed43f7129d988b6a5f55027c43ac",
+      "tokens": "6ee7c6fc75c4f142ab5365106549d68a6cd9f92ba978affad06b83142ecf1569",
       "gate": [],
       "origin": [
         "4875f8db62230cfd898fba7bd2a9e9058318c4e859aa7988853a2e5904e99ecd"
       ],
-      "fingerprint": "1aea92014ec865ee117c486c64c28d5c47362e478ccc00dbf8dfa9911ed78426",
+      "fingerprint": "2cc8657b76cbe55a7e3f3a57002185874c01fd99c327af2ab25e2bcb07bef975",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5575",
       "trigger": "Observed MissionViewReader/presentation/state",
       "bound": "The explicit waterfall/handoff issue collection; no fixed cardinality cap is claimed.",
-      "reason": "Whole-list presentation remains explicit and separate from the bounded spine row path. POD-6170: a0edf2d53a (POD-6110) moves the row word out of presentation into MissionViewReader.deckState; the same issue/sessions inputs. Still REQUIRED REPAIR. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "reason": "Whole-list presentation remains explicit and separate from the bounded spine row path. POD-6170: a0edf2d53a (POD-6110) moves the row word out of presentation into MissionViewReader.deckState; the same issue/sessions inputs. Still REQUIRED REPAIR. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes. POD-212: re-pinned again; it now also reads who sits on the task and whether a review moved on.",
       "guard": "Exact fingerprint/multiplicity retained; FlightDeck.pool.test.tsx covers waterfall/handoff render parity."
     },
     {
       "file": "packages/client-graph/src/mission-view.ts",
       "holder": "MissionViewReader/deckState",
       "rule": "reader-summary",
-      "tokens": "a8c100deb0c4fca907bc67e21a31e6ac6ef945f66dbef4d5bb0096ede6b87bb7",
+      "tokens": "65c04e749d043870ef195d1414a0e1812020257d241a3d6bb2d0f1caa8e3ea45",
       "gate": [],
       "origin": [
         "4875f8db62230cfd898fba7bd2a9e9058318c4e859aa7988853a2e5904e99ecd"
       ],
-      "fingerprint": "c8b979b6356b09d2ec9616cec2ca5ed708fde5041dfef19ed034de280f4e94f0",
+      "fingerprint": "5c561776c6dcbfdb1cd4e9a5db1decee64d61e9af49946f52a72e88fe875cd6b",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5575",
       "trigger": "Observed MissionViewReader/presentation/state",
       "bound": "The explicit waterfall/handoff issue collection; no fixed cardinality cap is claimed.",
-      "reason": "Whole-list presentation remains explicit and separate from the bounded spine row path. POD-6170: a0edf2d53a (POD-6110) moves the row word out of presentation into MissionViewReader.deckState; the same issue/sessions inputs. Still REQUIRED REPAIR. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes.",
+      "reason": "Whole-list presentation remains explicit and separate from the bounded spine row path. POD-6170: a0edf2d53a (POD-6110) moves the row word out of presentation into MissionViewReader.deckState; the same issue/sessions inputs. Still REQUIRED REPAIR. POD-212: re-pinned; the same scan over the same rows, its rule now also reads the task above and my snoozes. POD-212: re-pinned again; it now also reads who sits on the task and whether a review moved on.",
       "guard": "Exact fingerprint/multiplicity retained; FlightDeck.pool.test.tsx covers waterfall/handoff render parity."
     },
     {
@@ -45204,6 +45204,340 @@
       "bound": "The sessions of the one open task, read from its keyed relation; no other task's sessions and no session collection are read.",
       "reason": "Whether any agent on this task is working now. No keyed read holds that per task, and the lazy field stops at the first one.",
       "guard": "Exact fingerprint and multiplicity. apps/web/src/features/git/TaskChangesPanel.test.tsx checks the answers, not the amount of work."
+    },
+    {
+      "file": "packages/client-core/src/values/mission.ts",
+      "holder": "deckIssueState/facts/movedOn",
+      "rule": "helper-consumer",
+      "tokens": "b5de10abd54c5a4a2d8433ecd58f1b29d82bb420a89b7da5e92c7386d3036057",
+      "gate": [
+        "&&:ba7dba630bfb4ac07e51b76becba5211ed63b8667823aef68ad67d80a3c0ecea",
+        "??:001d3b4cdf7beeecdb669c41498ed9531a1d555073815a4bcd813dc918c380a8"
+      ],
+      "origin": [
+        "db0f8f72a8af930008135b63c2df22b8ec6b6150ae0270a662a8d04dfedec0df"
+      ],
+      "fingerprint": "6579abbc5f79bbf8da24f537686f43101501bc7d8d847a051398cfcab9cc0ec7",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-212",
+      "trigger": "Invocation of deckIssueState/facts/movedOn",
+      "bound": "No proven named-demand or cardinality cap for this collection path: the caller chooses the sessions; the pool passes one task's crew and answers both questions itself.",
+      "reason": "Passes the caller's sessions on to the two questions above, only for a task in backlog or in review.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/mission.ts",
+      "holder": "deckIssueState/facts/movedOn",
+      "rule": "helper-consumer",
+      "tokens": "b5de10abd54c5a4a2d8433ecd58f1b29d82bb420a89b7da5e92c7386d3036057",
+      "gate": [
+        "&&:ba7dba630bfb4ac07e51b76becba5211ed63b8667823aef68ad67d80a3c0ecea",
+        "??:001d3b4cdf7beeecdb669c41498ed9531a1d555073815a4bcd813dc918c380a8"
+      ],
+      "origin": [
+        "4875f8db62230cfd898fba7bd2a9e9058318c4e859aa7988853a2e5904e99ecd"
+      ],
+      "fingerprint": "8ad620420790e5c46f4d696ef0ecdf4fdbb7a06755a58d3b40007a38767e70d7",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-212",
+      "trigger": "Invocation of deckIssueState/facts/movedOn",
+      "bound": "No proven named-demand or cardinality cap for this collection path: the caller chooses the sessions; the pool passes one task's crew and answers both questions itself.",
+      "reason": "Passes the caller's sessions on to the two questions above, only for a task in backlog or in review.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/mission.ts",
+      "holder": "deckIssueState/facts/movedOn",
+      "rule": "helper-consumer",
+      "tokens": "b5de10abd54c5a4a2d8433ecd58f1b29d82bb420a89b7da5e92c7386d3036057",
+      "gate": [
+        "&&:ba7dba630bfb4ac07e51b76becba5211ed63b8667823aef68ad67d80a3c0ecea",
+        "??:001d3b4cdf7beeecdb669c41498ed9531a1d555073815a4bcd813dc918c380a8"
+      ],
+      "origin": [
+        "74cd43ede098ec816655ec529f3abf66297eca955ba6d5959dc53555c8316419"
+      ],
+      "fingerprint": "e8ea705df57af4af595b323bf570abe805af6183cd0427f552f34c4edb5153bf",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-212",
+      "trigger": "Invocation of deckIssueState/facts/movedOn",
+      "bound": "No proven named-demand or cardinality cap for this collection path: the caller chooses the sessions; the pool passes one task's crew and answers both questions itself.",
+      "reason": "Passes the caller's sessions on to the two questions above, only for a task in backlog or in review.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/mission.ts",
+      "holder": "deckIssueState/facts/staffed",
+      "rule": "helper-consumer",
+      "tokens": "0fa724151e313af1641cdf3c77558bf0d51da675bdd55a10fe14074693b39e8a",
+      "gate": [
+        "??:9a8422a2c11d320c4995c426c02940f7039ab3ce23f1aded36713e5f48e27b8b"
+      ],
+      "origin": [
+        "db0f8f72a8af930008135b63c2df22b8ec6b6150ae0270a662a8d04dfedec0df"
+      ],
+      "fingerprint": "c20b5f404a9d34c1b7d11a06ffbf3196d4ecfebfb6847d5cf8464b355a1ac234",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-212",
+      "trigger": "Invocation of deckIssueState/facts/staffed",
+      "bound": "No proven named-demand or cardinality cap for this collection path: the caller chooses the sessions; the pool passes one task's crew and answers both questions itself.",
+      "reason": "Passes the caller's sessions on to the two questions above, only for a task in backlog or in review.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/mission.ts",
+      "holder": "isStaffed/callback",
+      "rule": "consume:some",
+      "tokens": "58f6c19aae9d3932c550fcfab84b623d380314008dbf1412b856733d13d607c2",
+      "gate": [
+        "??:fd9fa0538009442764fe9ae402fd5345e4d177ef257cd12c8890996f96ea2a74"
+      ],
+      "origin": [
+        "e4a5f10e07343538485f0e695d589a05a579f8e8d67219005725271bb0efc90f"
+      ],
+      "fingerprint": "2da993152d6c77125e3726426fad72894d1f87fa3dbfe7a5c103b489d3f43481",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-212",
+      "trigger": "Invocation of isStaffed/callback",
+      "bound": "No proven named-demand or cardinality cap for this collection path: the caller chooses the sessions; the pool passes one task's crew and answers both questions itself.",
+      "reason": "Whether an agent sits on the task: looks through the sessions the caller passes, and stops at the first.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/mission.ts",
+      "holder": "isStaffed/callback",
+      "rule": "consume:some",
+      "tokens": "58f6c19aae9d3932c550fcfab84b623d380314008dbf1412b856733d13d607c2",
+      "gate": [
+        "??:fd9fa0538009442764fe9ae402fd5345e4d177ef257cd12c8890996f96ea2a74"
+      ],
+      "origin": [
+        "db0f8f72a8af930008135b63c2df22b8ec6b6150ae0270a662a8d04dfedec0df"
+      ],
+      "fingerprint": "d753d8914c2f3a79127aaf411cbef5b1cb735e2015c291a0ac790e38680a7553",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-212",
+      "trigger": "Invocation of isStaffed/callback",
+      "bound": "No proven named-demand or cardinality cap for this collection path: the caller chooses the sessions; the pool passes one task's crew and answers both questions itself.",
+      "reason": "Whether an agent sits on the task: looks through the sessions the caller passes, and stops at the first.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/mission.ts",
+      "holder": "isStaffed/callback",
+      "rule": "consume:some",
+      "tokens": "58f6c19aae9d3932c550fcfab84b623d380314008dbf1412b856733d13d607c2",
+      "gate": [
+        "??:fd9fa0538009442764fe9ae402fd5345e4d177ef257cd12c8890996f96ea2a74"
+      ],
+      "origin": [
+        "ef3ab940063f4642c0a11c34369ab19592d59bba81b397b0379e21c51d284ee5"
+      ],
+      "fingerprint": "d90771b02bce468482b7c43c2618215cc962c9f81d55e6cec67b98954a8645fb",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-212",
+      "trigger": "Invocation of isStaffed/callback",
+      "bound": "No proven named-demand or cardinality cap for this collection path: the caller chooses the sessions; the pool passes one task's crew and answers both questions itself.",
+      "reason": "Whether an agent sits on the task: looks through the sessions the caller passes, and stops at the first.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/mission.ts",
+      "holder": "issueNeedsHuman",
+      "rule": "consume:some",
+      "tokens": "382fda97ccb43ae64d4b3a7c99259ed2b2687e249d6e06a1b885b6e4bb8edc53",
+      "gate": [
+        "exit:then:2fe5ef254e82f4dcac9def0f9e0764d404e0378d97b67122e381dbd501285f10",
+        "exit:then:034398a33d96dac54b1ea0774aad3ef0756c9d0299da92e45a65ee5bfbce4023",
+        "exit:then:cc71c20fca35ba20b176e7a04d1837e7e207e374d6ee195c208a1f2488055462",
+        "&&:30cc2233de70b59e804212b8544ed61e34b45b8a3ceb6f7a33240567bab82a26"
+      ],
+      "origin": [
+        "e4a5f10e07343538485f0e695d589a05a579f8e8d67219005725271bb0efc90f"
+      ],
+      "fingerprint": "a9cff14dfbbfd9342f2b0a4533b39ac02d20856f4e101c5613b4f55e94df51e2",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-212",
+      "trigger": "Invocation of issueNeedsHuman",
+      "bound": "No proven named-demand or cardinality cap for this collection path: the caller chooses the sessions; the pool passes one task's crew and answers both questions itself.",
+      "reason": "For a task in review: an agent of it still works, or its offer is snoozed. Same sessions as the scan beside it.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/mission.ts",
+      "holder": "issueNeedsHuman",
+      "rule": "consume:some",
+      "tokens": "22c170f23624913fef144c32ee55063a424eb5c310525f399395dbe7510eb1af",
+      "gate": [
+        "exit:then:2fe5ef254e82f4dcac9def0f9e0764d404e0378d97b67122e381dbd501285f10",
+        "exit:then:034398a33d96dac54b1ea0774aad3ef0756c9d0299da92e45a65ee5bfbce4023",
+        "exit:then:cc71c20fca35ba20b176e7a04d1837e7e207e374d6ee195c208a1f2488055462",
+        "&&:e973be723db5d95b789e33907183434524d8e87e2e5b2fc8c7dea1ad17bf941e"
+      ],
+      "origin": [
+        "e4a5f10e07343538485f0e695d589a05a579f8e8d67219005725271bb0efc90f"
+      ],
+      "fingerprint": "bda84a419997fe4ee52e0a852973b4c7b58b094c0887e80c373698df78792afe",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-212",
+      "trigger": "Invocation of issueNeedsHuman",
+      "bound": "No proven named-demand or cardinality cap for this collection path: the caller chooses the sessions; the pool passes one task's crew and answers both questions itself.",
+      "reason": "For a task in review: an agent of it still works, or its offer is snoozed. Same sessions as the scan beside it.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/mission.ts",
+      "holder": "issueNeedsHuman/facts/staffed",
+      "rule": "helper-consumer",
+      "tokens": "0fa724151e313af1641cdf3c77558bf0d51da675bdd55a10fe14074693b39e8a",
+      "gate": [
+        "exit:then:cc71c20fca35ba20b176e7a04d1837e7e207e374d6ee195c208a1f2488055462"
+      ],
+      "origin": [
+        "e4a5f10e07343538485f0e695d589a05a579f8e8d67219005725271bb0efc90f"
+      ],
+      "fingerprint": "0a27726eb8dc67c2c1b27f0813f6b40b0e68260e93013797f9de987940707b81",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-212",
+      "trigger": "Invocation of issueNeedsHuman/facts/staffed",
+      "bound": "No proven named-demand or cardinality cap for this collection path: the caller chooses the sessions; the pool passes one task's crew and answers both questions itself.",
+      "reason": "For a task in review: an agent of it still works, or its offer is snoozed. Same sessions as the scan beside it.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/mission.ts",
+      "holder": "reviewMovedOn/callback",
+      "rule": "helper-consumer",
+      "tokens": "c50dbb9bdac43e920f90a1fd5239fa692f994d6bfa0642d0a26c9b8bbfdec606",
+      "gate": [
+        "??:89dca21d4ac845c37e20a3add0c22e61f1441867592b6e13a00b25a6c8172e00",
+        "||:837cccbc185655764b0a57fa15a82bdc6a8474fbcac13536599268f1376b6324"
+      ],
+      "origin": [
+        "2a42a72bb8bdda89926436374e9f01fe59480577f3283a678ecf1cbaf99ea228",
+        "702dcf0fbf7f735e7d2b39fe811e58fe5b44ce8d47a1e068b09363934fe9d16f"
+      ],
+      "fingerprint": "3f602d5b13171876228b35380d7fe106a42294353793e5ba80889f9cd9ddfd08",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-212",
+      "trigger": "Invocation of reviewMovedOn/callback",
+      "bound": "No proven named-demand or cardinality cap for this collection path: the caller chooses the sessions; the pool passes one task's crew and answers both questions itself.",
+      "reason": "Whether a review went on in a spin-off: the existing isVacatedOrigin walk, now also asked by the deck word.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/mission.ts",
+      "holder": "reviewMovedOn/callback",
+      "rule": "helper-consumer",
+      "tokens": "c50dbb9bdac43e920f90a1fd5239fa692f994d6bfa0642d0a26c9b8bbfdec606",
+      "gate": [
+        "??:89dca21d4ac845c37e20a3add0c22e61f1441867592b6e13a00b25a6c8172e00",
+        "||:837cccbc185655764b0a57fa15a82bdc6a8474fbcac13536599268f1376b6324"
+      ],
+      "origin": [
+        "74cd43ede098ec816655ec529f3abf66297eca955ba6d5959dc53555c8316419"
+      ],
+      "fingerprint": "935b91a3fd4b20d2f0b3ee442f16e0e450ebcb30360e4a83b2d9280f470bfd3e",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-212",
+      "trigger": "Invocation of reviewMovedOn/callback",
+      "bound": "No proven named-demand or cardinality cap for this collection path: the caller chooses the sessions; the pool passes one task's crew and answers both questions itself.",
+      "reason": "Whether a review went on in a spin-off: the existing isVacatedOrigin walk, now also asked by the deck word.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/mission.ts",
+      "holder": "reviewMovedOn/callback",
+      "rule": "helper-consumer",
+      "tokens": "c50dbb9bdac43e920f90a1fd5239fa692f994d6bfa0642d0a26c9b8bbfdec606",
+      "gate": [
+        "??:89dca21d4ac845c37e20a3add0c22e61f1441867592b6e13a00b25a6c8172e00",
+        "||:837cccbc185655764b0a57fa15a82bdc6a8474fbcac13536599268f1376b6324"
+      ],
+      "origin": [
+        "db0f8f72a8af930008135b63c2df22b8ec6b6150ae0270a662a8d04dfedec0df"
+      ],
+      "fingerprint": "9d44eaf5c34bf788ca1ffe69252952e0506529faa3f2da42266d742b30a0cbcc",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-212",
+      "trigger": "Invocation of reviewMovedOn/callback",
+      "bound": "No proven named-demand or cardinality cap for this collection path: the caller chooses the sessions; the pool passes one task's crew and answers both questions itself.",
+      "reason": "Whether a review went on in a spin-off: the existing isVacatedOrigin walk, now also asked by the deck word.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/mission.ts",
+      "holder": "reviewMovedOn/callback",
+      "rule": "helper-consumer",
+      "tokens": "c50dbb9bdac43e920f90a1fd5239fa692f994d6bfa0642d0a26c9b8bbfdec606",
+      "gate": [
+        "??:89dca21d4ac845c37e20a3add0c22e61f1441867592b6e13a00b25a6c8172e00",
+        "||:837cccbc185655764b0a57fa15a82bdc6a8474fbcac13536599268f1376b6324"
+      ],
+      "origin": [
+        "8df1deaf984707e6c2397f4d3d814405b13e46a3c14f65a08a12f88f34147f44",
+        "e4a5f10e07343538485f0e695d589a05a579f8e8d67219005725271bb0efc90f"
+      ],
+      "fingerprint": "c392d29c2627061a2ac10bab61873ed8355971f1be634441e5653ba0cfc4cf82",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-212",
+      "trigger": "Invocation of reviewMovedOn/callback",
+      "bound": "No proven named-demand or cardinality cap for this collection path: the caller chooses the sessions; the pool passes one task's crew and answers both questions itself.",
+      "reason": "Whether a review went on in a spin-off: the existing isVacatedOrigin walk, now also asked by the deck word.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/mission.ts",
+      "holder": "reviewMovedOn/callback",
+      "rule": "helper-consumer",
+      "tokens": "c50dbb9bdac43e920f90a1fd5239fa692f994d6bfa0642d0a26c9b8bbfdec606",
+      "gate": [
+        "??:89dca21d4ac845c37e20a3add0c22e61f1441867592b6e13a00b25a6c8172e00",
+        "||:837cccbc185655764b0a57fa15a82bdc6a8474fbcac13536599268f1376b6324"
+      ],
+      "origin": [
+        "4875f8db62230cfd898fba7bd2a9e9058318c4e859aa7988853a2e5904e99ecd"
+      ],
+      "fingerprint": "e1c87be317bb9ad2b6450a7bb2682910c7bb73806ef459a477e92d5fa2ebc627",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-212",
+      "trigger": "Invocation of reviewMovedOn/callback",
+      "bound": "No proven named-demand or cardinality cap for this collection path: the caller chooses the sessions; the pool passes one task's crew and answers both questions itself.",
+      "reason": "Whether a review went on in a spin-off: the existing isVacatedOrigin walk, now also asked by the deck word.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-graph/src/models.ts",
+      "holder": "IssueModel/staffed",
+      "rule": "consume:some",
+      "tokens": "5b5e0192ea042d6fd2844c5a1479acfb55fa88b363de192abbfbaf4908ca263d",
+      "gate": [],
+      "origin": [
+        "ff7eec0dbb453198460bf6511fae7c240f860f77a3f684741972aa6c3880d499"
+      ],
+      "fingerprint": "065746f68de90249f68244a518e1e401b3b8ad27b46ff4073eb5db624485b151",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-212",
+      "trigger": "Invocation of IssueModel/staffed",
+      "bound": "The unarchived sessions of the one task, read from its keyed relation; read only for a task in backlog that asks, and for the deck's rows.",
+      "reason": "Whether an agent sits on the task, stopping at the first.",
+      "guard": "Exact fingerprint and multiplicity only. mission-full-deck.test.ts checks the answer; mobile-tasks.test.ts checks that no archived session is read."
     }
   ]
 }

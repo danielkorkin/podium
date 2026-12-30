@@ -859,7 +859,11 @@ const UNKNOWN_FACTS: OwnFacts = {
 const COLD_FACTS: OwnFacts = { ...UNKNOWN_FACTS, state: 'cold' }
 
 /** `taskOwnAsks` of a held row; the walk up runs only for a task it can change. */
-export function rowOwnAsks(issue: SliceIssue, epicUnderWay: () => boolean): boolean {
+export function rowOwnAsks(
+  issue: SliceIssue,
+  epicUnderWay: () => boolean,
+  staffed: () => boolean = () => false,
+): boolean {
   return taskOwnAsks({
     type: issue.type,
     stage: issue.stage,
@@ -869,16 +873,26 @@ export function rowOwnAsks(issue: SliceIssue, epicUnderWay: () => boolean): bool
     get epicUnderWay() {
       return epicUnderWay()
     },
+    get staffed() {
+      return staffed()
+    },
   })
 }
 
 /** The own row's decision facts (`rowPendingDecision`'s row half). */
-export function ownFactsPartOf(input: RollupInputs, id: string): OwnFacts {
-  return ownFactsOf(input.loadedIssue(id), (issue) =>
-    epicUnderWayAbove(issue.parentId, (above) => {
-      const row = input.loadedIssue(above)
-      return row === LOADING ? undefined : row
-    }),
+export function ownFactsPartOf(
+  input: RollupInputs,
+  id: string,
+  staffed: () => boolean = () => false,
+): OwnFacts {
+  return ownFactsOf(
+    input.loadedIssue(id),
+    (issue) =>
+      epicUnderWayAbove(issue.parentId, (above) => {
+        const row = input.loadedIssue(above)
+        return row === LOADING ? undefined : row
+      }),
+    staffed,
   )
 }
 
@@ -886,6 +900,7 @@ export function ownFactsPartOf(input: RollupInputs, id: string): OwnFacts {
 export function ownFactsOf(
   issue: Loaded<SliceIssue>,
   epicUnderWay: (issue: SliceIssue) => boolean,
+  staffed: () => boolean = () => false,
 ): OwnFacts {
   if (issue === LOADING) return COLD_FACTS
   if (issue === undefined) return UNKNOWN_FACTS
@@ -893,7 +908,7 @@ export function ownFactsOf(
     state: 'ready',
     finished: isFinished(issue),
     decision: pendingDecisionOf(issue),
-    requests: rowOwnAsks(issue, () => epicUnderWay(issue)),
+    requests: rowOwnAsks(issue, () => epicUnderWay(issue), staffed),
     continuedByField: continuedByField(issue),
     updatedAt: issue.updatedAt,
     closedAt: issue.closedAt,
@@ -972,6 +987,11 @@ export function tipPartOf(input: RollupInputs, id: string): Tip {
   return target === undefined ? { found: false, pending } : { found: true, pending: 0, target }
 }
 
+/** Its review went on in another task (`issueContinuation`): a signpost, not a review. */
+export function reviewMovedOn(self: Pick<RollupSelf, 'ownFacts' | 'openOwn' | 'tip'>): boolean {
+  return self.ownFacts.continuedByField || (!self.openOwn && self.tip.found)
+}
+
 /**
  * The row's own part: its seats (Mb1's roster: retained, not exited, no
  * shell, not archived) and its own pending decision (`rowPendingDecision`,
@@ -1008,13 +1028,8 @@ export function ownAttentionPartOf(
   if (facts.decision !== null && (facts.finished || !own.working)) {
     deciding = true
     if (facts.decision === 'review') {
-      // `issueContinuation` (`mission.ts:2207-2250`): the work went elsewhere.
-      if (facts.continuedByField) deciding = false
-      else if (!self.openOwn) {
-        const tip = self.tip
-        if (tip.found) deciding = false
-        pending += tip.pending
-      }
+      deciding = !reviewMovedOn(self)
+      if (!facts.continuedByField && !self.openOwn) pending += self.tip.pending
     }
   }
   // A row's own explicit requests ask as its decision does, and only a person

@@ -13,6 +13,7 @@ import {
   type TaskWords,
   taskHidden,
   taskOwnAsks,
+  taskReviewAsks,
   taskWords,
   wordWantsAttention,
 } from '@podium/model/browser'
@@ -410,6 +411,19 @@ function inEpicUnderWay(
   return issue.epicUnderWay ?? epicUnderWayAbove<string>(issue.parentId, (id) => byId?.get(id))
 }
 
+/** An agent sits on it: the issue's own answer, else read from the sessions given. */
+const isStaffed = (issue: IssueNavigationModel, sessions: readonly SessionView[]): boolean =>
+  issue.staffed ?? sessions.some((session) => session.agentKind !== 'shell' && openSession(session))
+
+/** Its review went on elsewhere: the issue's own answer, else read from the rows given. */
+const reviewMovedOn = (
+  issue: IssueNavigationModel,
+  sessions: readonly SessionView[],
+  byId?: ReadonlyMap<string, IssueNavigationModel>,
+): boolean =>
+  issue.movedOn ??
+  (Boolean(issue.supersededBy ?? issue.duplicateOf) || isVacatedOrigin(issue, sessions, byId))
+
 export function issueNeedsHuman(
   issue: IssueNavigationModel,
   sessions: readonly SessionView[],
@@ -417,6 +431,8 @@ export function issueNeedsHuman(
   /** Whether a session on it asks; a coordinated deck row passes its delegates' policy (POD-2171). */
   sessionAsks: (session: SessionView) => boolean = (session) =>
     !session.archived && sessionNeedsHuman(session),
+  /** A session the reader snoozed holds the task's offer, so its review waits too. */
+  offerSnoozed: (session: SessionView) => boolean = () => false,
 ): boolean {
   // A CLOSED TASK NEVER NEEDS YOU (POD-1072). Closing is the operator's own
   // "this is finished" flip, and nothing downstream of it may keep demanding a
@@ -427,11 +443,24 @@ export function issueNeedsHuman(
   // that quiets the offers already sitting in the store from before it.
   if (issueClosed(issue)) return false
   // The task's own request (POD-6106, D2/D6): nothing to decide while it is blocked.
-  if (taskOwnAsks({ ...ownAskFacts(issue), epicUnderWay: inEpicUnderWay(issue, byId) })) return true
+  const facts = {
+    ...ownAskFacts(issue),
+    epicUnderWay: inEpicUnderWay(issue, byId),
+    // Read only for a task in backlog, so no other one looks through its sessions.
+    get staffed() {
+      return isStaffed(issue, sessions)
+    },
+  }
+  if (taskOwnAsks(facts)) return true
   if (sessions.some(sessionAsks)) return true
-  // An empty review whose session hopscotched is a signpost, not a review item.
-  if (issue.stage === 'review' && isVacatedOrigin(issue, sessions, byId)) return false
-  return issue.stage === 'review'
+  // An empty review whose session hopscotched is a signpost, not a review item,
+  // and one whose agent still works is not ready to look at.
+  return (
+    taskReviewAsks(facts) &&
+    !sessions.some((session) => openSession(session) && motionPhase(session) === 'working') &&
+    !sessions.some(offerSnoozed) &&
+    !reviewMovedOn(issue, sessions, byId)
+  )
 }
 
 export function missionRootFor<T extends MissionIssueTopology>(
@@ -1789,6 +1818,10 @@ export function deckIssueState(
     snoozed?: (sessionId: string) => boolean
     /** A task above is under way (`epicUnderWayAbove`); read from `byId` when not given. */
     epicUnderWay?: boolean
+    /** An agent sits on it; read from `sessions` when not given. */
+    staffed?: () => boolean
+    /** Its review went on in another task; read from `byId` when not given. */
+    movedOn?: () => boolean
   } = {},
 ): DeckIssueState {
   const closed = issueClosed(issue)
@@ -1802,6 +1835,12 @@ export function deckIssueState(
       context.unmetDependency === true ||
       waitingRefs(issue, context.byId).length > 0,
     epicUnderWay: context.epicUnderWay ?? inEpicUnderWay(issue, context.byId),
+    get staffed() {
+      return context.staffed?.() ?? isStaffed(issue, sessions)
+    },
+    movedOn:
+      issue.stage === 'review' &&
+      (context.movedOn?.() ?? reviewMovedOn(issue, sessions, context.byId)),
   }
   const words = taskWords(facts, {
     seats: sessions.map((session) =>

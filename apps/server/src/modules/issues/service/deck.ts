@@ -414,6 +414,23 @@ export async function readDecks(
     above.set(row.id, row)
     next = row.parentId
   }
+  // A review nobody sits on, whose work went on in a task started from it, is a
+  // signpost and asks nothing (`taskReviewAsks`).
+  const staffed = (id: IssueId) => (seats.get(id) ?? []).some((s) => s.status !== 'exited')
+  const movedOn = new Set<IssueId>()
+  const leftReviews = [...admitted].filter((id) => rows.get(id)?.stage === 'review' && !staffed(id))
+  if (leftReviews.length > 0) {
+    const spinOffs = (await issues.depsToIssues(leftReviews)).filter(
+      (dep) => dep.type === 'discovered-from',
+    )
+    const sources = await store.rowsByIds(spinOffs.map((dep) => dep.fromId))
+    for (const { fromId, toId } of spinOffs) {
+      const spin = sources.get(fromId)
+      if (!spin || spin.deletedAt || spin.archived) continue
+      if (spin.stage === 'proposed' || spin.stage === 'backlog' || !(await mayRead(spin))) continue
+      movedOn.add(toId)
+    }
+  }
   const tree = {
     task: (id: IssueId) => {
       const row = rows.get(id)
@@ -422,6 +439,8 @@ export async function readDecks(
             ...row,
             blocked: (blockers.get(id)?.length ?? 0) > 0,
             epicUnderWay: epicUnderWayAbove(row.parentId, rowOf),
+            staffed: staffed(id),
+            movedOn: Boolean(row.supersededBy ?? row.duplicateOf) || movedOn.has(id),
           }
         : undefined
     },

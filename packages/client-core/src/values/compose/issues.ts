@@ -56,6 +56,10 @@ export type IssueNavigationModel = IssueViewModel & {
   sessionsUnknown?: true
   /** A task above it is under way (`epicUnderWayAbove`); the pool's own answer. */
   epicUnderWay?: boolean
+  /** An agent sits on it; the pool's own answer. */
+  staffed?: boolean
+  /** Its review went on in another task; the pool's own answer. */
+  movedOn?: boolean
 }
 
 /**

@@ -67,10 +67,10 @@
     "styles/composer.css": 2,
     "styles/concertmaster.css": 2,
     "styles/diff.css": 1,
-    "styles/flight-deck-full.css": 6,
+    "styles/flight-deck-full.css": 5,
     "styles/new-task.css": 3,
     "styles/notices.css": 1,
-    "styles/shell.css": 12,
+    "styles/shell.css": 11,
     "styles/transcript.css": 17,
     "styles/updates.css": 2
   },
@@ -123,8 +123,8 @@
     "styles/base.css": 1,
     "styles/concertmaster.css": 10,
     "styles/diff.css": 2,
-    "styles/flight-deck-full.css": 6,
-    "styles/flight-deck.css": 19,
+    "styles/flight-deck-full.css": 1,
+    "styles/flight-deck.css": 18,
     "styles/new-task.css": 3,
     "styles/notices.css": 1,
     "styles/shell.css": 25,
@@ -197,7 +197,6 @@
     "styles/settings-frame.css": 2,
     "styles/shell.css": 38,
     "styles/transcript.css": 68,
-    "styles/updates.css": 1,
     "styles/usage.css": 1
   }
 }
