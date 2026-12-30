@@ -293,17 +293,19 @@ const issue = {
   updatedAt: '2026-08-28T10:00:00.000Z',
 } as unknown as IssueViewModel
 
-it('gives a comment back when it could not be sent', async () => {
+it('keeps a comment that could not be sent, and sends it again', async () => {
   const pool = fullDevice(new MobxPool({ selectedIssueId: null, coarseNow: 0 }))
   pool.apply({ type: 'replace', rows: [{ kind: 'issue', id: issue.id, value: issue }] as never })
   render(<TaskSheet issue={issue} pool={pool} onClose={vi.fn()} onOpenSession={vi.fn()} />)
   addComment.mockRejectedValueOnce(new Error('offline'))
 
-  const props = () => composer.props as unknown as { value: string; onSend(text: string): void }
+  const props = () => composer.props as unknown as { onSend(text: string): void }
   act(() => props().onSend('Please check the wording'))
 
-  await waitFor(() => expect(props().value).toBe('Please check the wording'))
-  expect(screen.getByRole('alert').textContent).toContain('Comment not sent')
+  expect((await screen.findByRole('alert')).textContent).toContain('Comment not posted')
+  fireEvent.click(screen.getByText('Try again'))
+  await screen.findByText('Comment posted.')
+  expect(addComment).toHaveBeenLastCalledWith({ id: issue.id, body: 'Please check the wording' })
   pool.dispose()
 })
 

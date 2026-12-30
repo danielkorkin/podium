@@ -52,7 +52,7 @@ vi.mock('../client/mobile-pool', async (importOriginal) => {
   }
 })
 vi.mock('expo-router', () => ({
-  useRouter: () => ({ back: seams.back, replace: seams.replace, push: seams.push }),
+  useRouter: () => ({ canGoBack: () => true, back: seams.back, replace: seams.replace, push: seams.push }),
   useFocusEffect: (effect: () => void | (() => void)) => useEffect(effect, [effect]),
 }))
 vi.mock('expo-haptics', () => ({
@@ -473,7 +473,8 @@ it('keeps server controls and logout on their existing owners', async () => {
     expect(current.errors).toEqual([])
     current.view.unmount()
   }
-  expect(seams.back).not.toHaveBeenCalled()
+  // Only Done goes back: signing out and removing a server replace the page.
+  expect(seams.back).toHaveBeenCalled()
   expect(seams.add).toHaveBeenCalledTimes(1)
   expect(seams.push.mock.calls.map(([href]) => href)).toEqual([
     '/settings/version',

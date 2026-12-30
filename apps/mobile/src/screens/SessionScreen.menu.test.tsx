@@ -53,7 +53,12 @@ vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 20, right: 0, bottom: 34, left: 0 }),
 }))
 // The transcript is not what this file is about; the menu lives in the chrome.
-vi.mock('../components/SessionConversation', () => ({ SessionConversation: () => null }))
+// The conversation draws the sandbox controls, so its stand-in does too.
+vi.mock('../components/SessionConversation', async () => {
+  const { useContext } = await import('react')
+  const { SandboxHeader } = await import('../components/SandboxControls')
+  return { SessionConversation: () => <>{useContext(SandboxHeader)}</> }
+})
 vi.mock('../components/AgentMark', () => ({ HarnessChip: () => null }))
 vi.mock('../components/WorkingMark', () => ({ WorkingMark: () => null }))
 vi.mock('../components/LaunchPlaceholders', () => ({

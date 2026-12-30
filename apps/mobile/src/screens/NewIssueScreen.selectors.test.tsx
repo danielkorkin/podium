@@ -847,7 +847,7 @@ describe('native New Task sheet logic', () => {
       })
       await ready()
       const start = async () => {
-        fireEvent.click(screen.getByRole('button', { name: 'Start Task' }))
+        fireEvent.click(screen.getByRole('button', { name: /^(Start|Open shell)$/ }))
         await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
         return create.mock.calls[0]?.[0]
       }
@@ -1448,16 +1448,16 @@ describe('/secret in New Task (POD-132)', () => {
     await waitFor(() => expect(prompt().value).toBe('Deploy [secret KEY] '))
     expect(giveSecret).not.toHaveBeenCalled()
     // Saved to the backlog there is no machine to keep it.
-    const save = screen.getByRole('button', { name: 'Save to Backlog' }) as HTMLButtonElement
+    const save = screen.getByRole('button', { name: 'Save to backlog' }) as HTMLButtonElement
     expect(save.disabled).toBe(true)
     expect(screen.getByText('Secrets go with Start')).toBeTruthy()
     const stored = () => app.runtime.deviceState.get(FIRST_TASK_ACTIVATION_DRAFT_KEY) ?? ''
     expect(stored()).not.toContain(PLANTED)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Start Task' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }))
     await waitFor(() => expect(screen.getByText(/The machine is offline/)).toBeTruthy())
     expect(create).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Start Task' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }))
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
     const started = create.mock.lastCall?.[0]
     expect(started.initialPrompt).toContain('`/run/KEY`')

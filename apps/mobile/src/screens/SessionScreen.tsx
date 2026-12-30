@@ -399,7 +399,10 @@ const SessionChrome = observer(function SessionChrome({
   const { item, panel } = useSandboxMenu({ sessionId: session.sessionId })
   // The phone web header names the task and the agent. The model is on the
   // composer below, and the login is account data, not part of the task's name.
-  const webSubtitle = [issue && issueDisplayRef(issue), issueAgentLabel(session.agentKind, served)]
+  const webSubtitle = [
+    issue && issueDisplayRef(issue),
+    choosingAgent ? 'Choosing an agent…' : issueAgentLabel(session.agentKind, served),
+  ]
     .filter(Boolean)
     .join(' · ')
   const menuTitle = sessionTitle(session)

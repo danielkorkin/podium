@@ -892,9 +892,11 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
           attachments={attachments.attachments}
           onRemoveAttachment={attachments.remove}
           filesHint={
-            WEB && status.saveReason
-              ? 'Files go to the agent when you start. A task saved to the backlog cannot carry them.'
-              : undefined
+            !WEB || !status.saveReason
+              ? undefined
+              : attachments.attachments.length
+                ? 'Files go to the agent when you start. A task saved to the backlog cannot carry them.'
+                : status.saveReason
           }
           bottomInset={insets.bottom}
           topInset={Platform.OS === 'ios' ? headerHeight : 0}
