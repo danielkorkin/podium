@@ -2821,9 +2821,7 @@ fn main() {
                                 log::error!("fullscreen Escape routing setup failed: {error}");
                             }
                             window_place::restore(&window);
-                            if let Err(error) = window.show().and_then(|()| window.set_focus()) {
-                                log::error!("could not show the window: {error}");
-                            }
+                            window_place::show(window);
                         }
                         Err(error) => log::error!("window build failed: {error}"),
                     }

@@ -82,6 +82,9 @@ libc = "0.2"
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSWindow"] }
 
+# Already transitive: the queue the windowing library places the window through.
+dispatch2 = "0.3"
+
 [dev-dependencies]
 # Use Tauri's real managed-state registry and command dispatch without a GUI.
 tauri = { version = "2", features = ["test"] }

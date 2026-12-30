@@ -178,6 +178,20 @@ pub fn restore(window: &WebviewWindow) {
     })));
 }
 
+/// Show the window where [`restore`] put it. macOS places and zooms a window on its main
+/// queue, after this code returns, so showing it waits in the same line.
+pub fn show(window: WebviewWindow) {
+    let show = move || {
+        if let Err(error) = window.show().and_then(|()| window.set_focus()) {
+            log::error!("could not show the window: {error}");
+        }
+    };
+    #[cfg(target_os = "macos")]
+    dispatch2::DispatchQueue::main().exec_async(show);
+    #[cfg(not(target_os = "macos"))]
+    show();
+}
+
 fn apply(window: &WebviewWindow, place: Place) -> tauri::Result<()> {
     let mut screens: Vec<Rect> = window.primary_monitor()?.iter().map(area).collect();
     screens.extend(window.available_monitors()?.iter().map(area));

@@ -374,7 +374,7 @@ Tasks use identifiers, titles, hierarchy, and semantic status indicators. Task s
 ### Agent State Grammar (signature)
 The working mark (an eight-dot braille cell, lit by a travelling wave) plus a counting mono timer are the canonical perpetual motion, running only while an agent computes. Phase changes are single one-shot morphs (`--motion-structure`), then total stillness. Live activity reads calm blue (#6f9dff on dark, #2a62f0 on paper); red is reserved for alerts and destructive actions (POD-166 R10). No new pulses, glows or breathing rings.
 
-**Loading is not computing.** `Spinner` is for anything that is not an agent at work: a request, a save, a page. It inherits the text color and stops under reduced motion. Do not write `animate-spin`. Nothing else loops while something loads: no pulsing dot, no sliding bar, no shimmer. A bar without a number is a Spinner.
+**Loading is not computing.** `Spinner` is for anything that is not an agent at work: a request, a save, a page. It inherits the text color and stops under reduced motion. Do not write `animate-spin`. The wordmark takes one pass of light when Podium starts and then stands still. Nothing else loops while something loads: no pulsing dot, no sliding bar, no shimmer. A bar without a number is a Spinner.
 
 **The predicate, not the device (POD-516 R3).** What licenses perpetual motion is not *being the working mark* — it is being driven by "an agent is computing right now". A surface may render that same fact as its own texture provided it gates on the identical predicate the mark gates on, and provided it is the texture of the thing the fact is about rather than a second signal beside it. The worklist row's progress meter is the sanctioned instance: its running segment sweeps (1.6s ease-in-out) only while a session on that row is actually working, so a parked `in_progress` task and a stopped fleet both leave the row completely still. Anything whose motion would outlive the computing it depicts is still forbidden.
 
@@ -385,6 +385,13 @@ The working mark (an eight-dot braille cell, lit by a travelling wave) plus a co
 **A mark that points something out stands still.** A search result in Settings, the origin of a spin-off, a session revealed in the waterfall: the mark appears at once, stays for `--motion-hold` (1400ms), then goes. It is a hold, not a movement, so Reduce Motion keeps it.
 
 **Reduce Motion is one switch.** Under `prefers-reduced-motion` the three durations become 0.01ms in `index.css`, so everything timed by a token lands on its last frame. Two things still need care: a loop needs its own rule, and the state WITHOUT the animation must be the final one. Write the keyframe `from` only and let the element rest where it ends; an element that rests in its first frame stays there for whoever turned motion off.
+
+**What moves, and with what.** Use these before writing a transition of your own:
+
+- `popup-motion` on a panel that opens from a button: it grows out of the button and leaves faster than it came. Menus, dialogs and tooltips in `components/ui` already move.
+- `FoldSpace` (`lib/motion`) around something that arrives and is dealt with, such as an offer, an approval or the ask on a task. The content is there and usable from the first frame; the room around it opens and closes.
+- `useCardMotion` on the board: a card comes from the column it left, or from the hand that dropped it, and its neighbours close up. A changed filter or order is a new list and does not move.
+- The command palette opens like a dialog but goes at once: it is closed by a choice, and the choice is what should be seen.
 
 **Structural motion is not state motion.** Space opening and closing — a session row joining a task, a branch folding, a reserved seat appearing, a strip growing as work leaves Proposed — is a one-shot transition of layout (`--motion-structure`), not a status signal, and does not spend the stillness budget. It must be latched so a freshly mounted list never replays it on first paint, and gated on `prefers-reduced-motion`.
 

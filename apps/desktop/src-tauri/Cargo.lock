@@ -3004,6 +3004,7 @@ name = "podium-desktop"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "dispatch2",
  "libc",
  "log",
  "objc2",
