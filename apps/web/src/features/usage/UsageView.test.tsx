@@ -43,8 +43,10 @@ const tasks = vi.hoisted(() => vi.fn())
 // ONE runtime snapshot for the whole file. Handing the handle a fresh literal each
 // render would change `trpc`'s identity every pass and re-run the feed's effect
 // forever — the real store returns the same client every time.
+const allTime = vi.hoisted(() => vi.fn())
 const store = vi.hoisted(() => ({
   trpc: {
+    usage: { history: { query: allTime } },
     quota: { history: { query: history } },
     cost: { tasks: { query: tasks } },
   },
@@ -88,6 +90,7 @@ beforeEach(() => {
   live = liveFixture(pooled.pool)
   history.mockReset()
   tasks.mockReset()
+  allTime.mockReset()
   // The ledger is empty unless a test says otherwise: most of these assert the
   // token sheet, and an empty ledger is the honest default for a fresh install.
   history.mockResolvedValue([])
@@ -306,5 +309,55 @@ describe('UsageView loading', () => {
     expect(screen.getByText('claude-opus-5')).toBeTruthy()
     expect(screen.getByText(/^Last read \d\d:\d\d$/)).toBeTruthy()
     expect(screen.getByText(/^[A-Z][a-z]{2} \d+ – [A-Z][a-z]{2} \d+$/)).toBeTruthy()
+  })
+})
+
+describe('UsageView all time', () => {
+  const daysAgo = (n: number): string => new Date(Date.now() - n * 86_400_000).toISOString()
+  const pickAllTime = async (): Promise<void> => {
+    fireEvent.click(screen.getByRole('button', { name: 'All time' }))
+    await act(async () => {})
+  }
+
+  it('asks for the history only once All time is picked, and shows all of it', async () => {
+    allTime.mockResolvedValue({
+      hostname: 'test',
+      buckets: [bucket({ hour: daysAgo(60), model: 'claude-old-model' }), bucket()],
+    })
+    render(<UsageView onClose={() => {}} />)
+    pushUsage({ buckets: [bucket()] })
+    await act(async () => {})
+    expect(allTime).not.toHaveBeenCalled()
+    expect(screen.queryByText('claude-old-model')).toBeNull()
+
+    await pickAllTime()
+
+    expect(allTime).toHaveBeenCalledWith({ timeZone: expect.any(String) })
+    expect(screen.getByText('All time · API-equivalent')).toBeTruthy()
+    expect(screen.getByText('claude-old-model')).toBeTruthy()
+    expect(screen.getByText('2 of 61')).toBeTruthy()
+    expect(screen.getByText('Cost per day')).toBeTruthy()
+  })
+
+  it('says why all time is unavailable, and tries again when asked', async () => {
+    allTime.mockRejectedValueOnce(new Error('Update Podium on this machine.'))
+    render(<UsageView onClose={() => {}} />)
+    pushUsage({ buckets: [bucket()] })
+    await pickAllTime()
+    expect(screen.getByText('Update Podium on this machine.')).toBeTruthy()
+
+    allTime.mockResolvedValue({ hostname: 'test', buckets: [bucket()] })
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await act(async () => {})
+    expect(screen.getByText('claude-opus-5')).toBeTruthy()
+  })
+
+  it('offers the export only when there are figures to export', async () => {
+    render(<UsageView onClose={() => {}} />)
+    const button = screen.getByRole('button', { name: 'Export' }) as HTMLButtonElement
+    expect(button.disabled).toBe(true)
+    pushUsage({ buckets: [bucket()] })
+    await act(async () => {})
+    expect(button.disabled).toBe(false)
   })
 })

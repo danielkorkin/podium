@@ -14,7 +14,12 @@ import { getFeatureStates } from '../features'
 import type { FamilyState } from './derived-family'
 import { defineQuery } from './query-table'
 import { QUOTA_HISTORY_DEFAULT_DAYS } from './quota-history/service'
-import { readUsageSummary, UsageAttributionUnavailable } from './usage-summary'
+import {
+  readUsageHistory,
+  readUsageSummary,
+  UsageAttributionUnavailable,
+  UsageHistoryShared,
+} from './usage-summary'
 
 const q = defineQuery<FamilyState>()
 const noInput = z.object({}).passthrough().optional()
@@ -59,6 +64,25 @@ export const USAGE_QUERIES = {
       })
     } catch (err) {
       if (err instanceof UsageAttributionUnavailable) {
+        throw new TRPCError({ code: 'PRECONDITION_FAILED', message: err.message })
+      }
+      throw err
+    }
+  }),
+  /** Day×model token buckets for everything the machine still has transcripts
+   *  for, days cut in the caller's time zone (`usage.history`, POD-276). */
+  history: q(z.object({ timeZone: z.string().min(1).max(64) }), async (s, input) => {
+    try {
+      return await readUsageHistory({
+        queries: s.services.machineQueries,
+        linkedHere: (machineId) => s.services.sessionRecordLive.linkedHere(machineId),
+        store: s.store,
+        privateAccess: s.privateAccess,
+        userId: s.caller.userId,
+        timeZone: input.timeZone,
+      })
+    } catch (err) {
+      if (err instanceof UsageHistoryShared) {
         throw new TRPCError({ code: 'PRECONDITION_FAILED', message: err.message })
       }
       throw err

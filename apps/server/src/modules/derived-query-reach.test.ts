@@ -93,6 +93,7 @@ const DERIVED_QUERY_REACH: Readonly<Record<string, Reach>> = {
   'automations.list': callerKeyed('automations the caller owns (listForUser)'),
   'automations.runs': callerKeyed('runs of automations the caller owns (runsForUser)'),
   'usage.summary': callerKeyed("the caller's own usage buckets, on a machine it may read"),
+  'usage.history': callerKeyed("the only member's usage; refused on a shared instance"),
   'quota.refresh': callerKeyed("the caller's custody machines"),
   'quota.summary': callerKeyed("the caller's custody machines"),
   'quota.history': callerKeyed("the caller's history"),

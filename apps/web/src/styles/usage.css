@@ -468,6 +468,11 @@
   gap: 10px;
   padding-top: 9px;
 }
+/* All time has one column a day and no room for a label under each: the axis names
+   its ends and its middle. */
+.usage-trace-ends {
+  justify-content: space-between;
+}
 /* The day total, kept from the seven-bar chart this replaced: the trace shows
    the SHAPE of a day, and the total is the one thing about it a shape cannot be
    read off precisely. Putting it on the axis costs no plot area at all. */
@@ -878,6 +883,13 @@
 }
 .usage-window-span {
   color: var(--text-dim);
+  white-space: nowrap;
+}
+/* The controls keep their room on a narrow window; the dates are the part to lose. */
+@media (max-width: 640px) {
+  .usage-window-span {
+    display: none;
+  }
 }
 
 /* Last reading is old and the refresh failed. Machine voice at label scale, in
@@ -936,4 +948,21 @@
   display: flex;
   flex: 1;
   min-height: 0;
+}
+
+/* The exported picture, at the size it is before anyone zooms in. Its ground is the
+   sheet's own card, so a rim is what separates it from the dialog. */
+.usage-export-preview {
+  display: grid;
+  place-items: center;
+  min-height: 240px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--card);
+}
+.usage-export-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
 }

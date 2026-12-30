@@ -125,17 +125,10 @@ export interface UsageProviderRow {
   messages: number
 }
 
-export interface UsageSummaryView {
-  fiveHour: UsageWindow
-  week: UsageWindow
-  activeDayCount: number
-  costPerActiveDayUsd: number | null
+/** What a set of buckets adds up to, whatever range it was cut to. */
+export interface UsageBreakdown {
   cacheSavingsUsd: number
   cacheSavingsMultiple: number | null
-  /** Last 7 calendar days, oldest first, each with its 24 hour slots. */
-  days: UsageDay[]
-  /** The busiest single hour in the window — the trace's axis is scaled off it. */
-  peakHourTokens: number
   /** Token share vs cost share of the four billing classes. */
   composition: UsageClassShare[]
   models: UsageModelRow[]
@@ -143,6 +136,33 @@ export interface UsageSummaryView {
   providers: UsageProviderRow[]
   /** Models charged at DEFAULT_PRICING because no priced family matched. */
   unpricedModels: string[]
+}
+
+export interface UsageSummaryView extends UsageBreakdown {
+  fiveHour: UsageWindow
+  week: UsageWindow
+  activeDayCount: number
+  costPerActiveDayUsd: number | null
+  /** Last 7 calendar days, oldest first, each with its 24 hour slots. */
+  days: UsageDay[]
+  /** The busiest single hour in the window — the trace's axis is scaled off it. */
+  peakHourTokens: number
+}
+
+/** One local calendar day of a history, split by who billed it. */
+export interface UsageHistoryDay {
+  startMs: number
+  totalTokens: number
+  estCostUsd: number
+  providers: Partial<Record<UsageProvider, { totalTokens: number; estCostUsd: number }>>
+}
+
+/** A run of whole days: every day from the first to today, quiet ones included. */
+export interface UsageHistoryView extends UsageBreakdown {
+  total: UsageWindow
+  days: UsageHistoryDay[]
+  activeDayCount: number
+  costPerActiveDayUsd: number | null
 }
 
 const totalTokensOf = (b: UsageBucketWire): number =>
@@ -266,40 +286,13 @@ export function usageSummary(all: UsageBucketWire[], nowMs: number): UsageSummar
     })
   }
 
-  const composition: Record<TokenClass, { tokens: number; estCostUsd: number }> = {
-    cacheRead: { tokens: 0, estCostUsd: 0 },
-    cacheWrite: { tokens: 0, estCostUsd: 0 },
-    input: { tokens: 0, estCostUsd: 0 },
-    output: { tokens: 0, estCostUsd: 0 },
-  }
-  const modelMap = new Map<string, { totalTokens: number; estCostUsd: number; messages: number }>()
-  let cacheSavingsUsd = 0
   for (const b of buckets) {
-    const cost = bucketCostUsd(b)
-    cacheSavingsUsd += bucketCacheSavingsUsd(b)
-    const tokens = totalTokensOf(b)
     // The bucket hour is UTC; the slot key is the local hour containing it.
     const slot = slots.get(Math.floor(Date.parse(b.hour) / 3_600_000) * 3_600_000)
-    if (slot) {
-      slot.totalTokens += tokens
-      slot.estCostUsd += cost
-      slot.messages += b.messages
-    }
-    const byClass = bucketCostByClass(b)
-    composition.cacheRead.tokens += b.cacheReadTokens
-    composition.cacheWrite.tokens += b.cacheCreationTokens
-    composition.input.tokens += b.inputTokens
-    composition.output.tokens += b.outputTokens
-    for (const key of TOKEN_CLASSES) composition[key].estCostUsd += byClass[key]
-
-    let m = modelMap.get(b.model)
-    if (!m) {
-      m = { totalTokens: 0, estCostUsd: 0, messages: 0 }
-      modelMap.set(b.model, m)
-    }
-    m.totalTokens += tokens
-    m.estCostUsd += cost
-    m.messages += b.messages
+    if (!slot) continue
+    slot.totalTokens += totalTokensOf(b)
+    slot.estCostUsd += bucketCostUsd(b)
+    slot.messages += b.messages
   }
 
   let peakHourTokens = 0
@@ -313,6 +306,47 @@ export function usageSummary(all: UsageBucketWire[], nowMs: number): UsageSummar
 
   const activeDayCount = days.filter((day) => day.totalTokens > 0).length
   const costPerActiveDayUsd = activeDayCount > 0 ? week.estCostUsd / activeDayCount : null
+  return {
+    ...usageBreakdown(buckets),
+    fiveHour,
+    week,
+    activeDayCount,
+    costPerActiveDayUsd,
+    days,
+    peakHourTokens,
+  }
+}
+
+function usageBreakdown(buckets: readonly UsageBucketWire[]): UsageBreakdown {
+  const composition: Record<TokenClass, { tokens: number; estCostUsd: number }> = {
+    cacheRead: { tokens: 0, estCostUsd: 0 },
+    cacheWrite: { tokens: 0, estCostUsd: 0 },
+    input: { tokens: 0, estCostUsd: 0 },
+    output: { tokens: 0, estCostUsd: 0 },
+  }
+  const modelMap = new Map<string, { totalTokens: number; estCostUsd: number; messages: number }>()
+  let cacheSavingsUsd = 0
+  let totalCostUsd = 0
+  for (const b of buckets) {
+    const cost = bucketCostUsd(b)
+    totalCostUsd += cost
+    cacheSavingsUsd += bucketCacheSavingsUsd(b)
+    const byClass = bucketCostByClass(b)
+    composition.cacheRead.tokens += b.cacheReadTokens
+    composition.cacheWrite.tokens += b.cacheCreationTokens
+    composition.input.tokens += b.inputTokens
+    composition.output.tokens += b.outputTokens
+    for (const key of TOKEN_CLASSES) composition[key].estCostUsd += byClass[key]
+
+    let m = modelMap.get(b.model)
+    if (!m) {
+      m = { totalTokens: 0, estCostUsd: 0, messages: 0 }
+      modelMap.set(b.model, m)
+    }
+    m.totalTokens += totalTokensOf(b)
+    m.estCostUsd += cost
+    m.messages += b.messages
+  }
   const totalCompositionTokens = TOKEN_CLASSES.reduce(
     (total, key) => total + composition[key].tokens,
     0,
@@ -321,40 +355,121 @@ export function usageSummary(all: UsageBucketWire[], nowMs: number): UsageSummar
     (total, key) => total + composition[key].estCostUsd,
     0,
   )
-  const compositionRows = TOKEN_CLASSES.map((key) => ({
-    key,
-    label: CLASS_LABELS[key],
-    tokens: composition[key].tokens,
-    estCostUsd: composition[key].estCostUsd,
-    costWeightRatio: costWeightRatio(
-      composition[key].tokens,
-      totalCompositionTokens,
-      composition[key].estCostUsd,
-      totalCompositionCost,
-    ),
-  }))
   const models = [...modelMap.entries()]
     .map(([model, v]) => ({ model, provider: bucketProvider(model), ...v }))
-    // Ranked by cost, not tokens: the sheet leads with what the week would
+    // Ranked by cost, not tokens: the sheet leads with what the range would
     // have cost, and a table sorted on a different measure than the figure
     // above it reads as two answers to one question.
     .sort((a, b) => b.estCostUsd - a.estCostUsd)
   return {
-    fiveHour,
-    week,
-    activeDayCount,
-    costPerActiveDayUsd,
     cacheSavingsUsd,
-    cacheSavingsMultiple: week.estCostUsd > 0 ? cacheSavingsUsd / week.estCostUsd : null,
-    days,
-    peakHourTokens,
-    composition: compositionRows,
+    cacheSavingsMultiple: totalCostUsd > 0 ? cacheSavingsUsd / totalCostUsd : null,
+    composition: TOKEN_CLASSES.map((key) => ({
+      key,
+      label: CLASS_LABELS[key],
+      tokens: composition[key].tokens,
+      estCostUsd: composition[key].estCostUsd,
+      costWeightRatio: costWeightRatio(
+        composition[key].tokens,
+        totalCompositionTokens,
+        composition[key].estCostUsd,
+        totalCompositionCost,
+      ),
+    })),
     models,
     providers: providerRollup(models),
     unpricedModels: models
       .filter((model) => !pricingForModel(model.model).matched)
       .map((model) => model.model),
   }
+}
+
+/**
+ * A range of whole local days, for the all-time sheet and the exported image.
+ *
+ * With `week` it is cut exactly where {@link usageSummary} cuts (seven rolling
+ * days, seven calendar columns), so an image of the week states the sheet's own
+ * figures. Otherwise it runs from the first day anything ran.
+ */
+export function usageHistory(
+  all: readonly UsageBucketWire[],
+  nowMs: number,
+  range: 'week' | 'all' = 'all',
+): UsageHistoryView {
+  const since = range === 'week' ? nowMs - 7 * 24 * 3_600_000 : Number.NEGATIVE_INFINITY
+  const buckets = all.filter((b) => !isSyntheticModel(b.model) && Date.parse(b.hour) >= since)
+  const total = windowOver(buckets, since)
+
+  const firstMs =
+    range === 'week'
+      ? nowMs - 6 * 24 * 3_600_000
+      : buckets.reduce((first, b) => Math.min(first, Date.parse(b.hour)), Number.POSITIVE_INFINITY)
+  const days: UsageHistoryDay[] = []
+  const byStart = new Map<number, UsageHistoryDay>()
+  if (Number.isFinite(firstMs)) {
+    const last = startOfLocalDay(nowMs)
+    for (let at = startOfLocalDay(firstMs); at <= last; at = addDays(at, 1)) {
+      const day: UsageHistoryDay = { startMs: at, totalTokens: 0, estCostUsd: 0, providers: {} }
+      days.push(day)
+      byStart.set(at, day)
+    }
+  }
+  for (const b of buckets) {
+    const day = byStart.get(startOfLocalDay(Date.parse(b.hour)))
+    if (!day) continue
+    const tokens = totalTokensOf(b)
+    const cost = bucketCostUsd(b)
+    day.totalTokens += tokens
+    day.estCostUsd += cost
+    const provider = bucketProvider(b.model)
+    const share = day.providers[provider] ?? { totalTokens: 0, estCostUsd: 0 }
+    share.totalTokens += tokens
+    share.estCostUsd += cost
+    day.providers[provider] = share
+  }
+  const activeDayCount = days.filter((day) => day.totalTokens > 0).length
+  return {
+    ...usageBreakdown(buckets),
+    total,
+    days,
+    activeDayCount,
+    costPerActiveDayUsd: activeDayCount > 0 ? total.estCostUsd / activeDayCount : null,
+  }
+}
+
+/** The most columns a chart draws a day each for; past it a column is a week. */
+const MAX_DAY_COLUMNS = 184
+
+/** A history's chart columns: days, or seven-day runs once there are too many to see. */
+export function usageHistoryColumns(days: readonly UsageHistoryDay[]): {
+  step: 'day' | 'week'
+  columns: UsageHistoryDay[]
+} {
+  if (days.length <= MAX_DAY_COLUMNS) return { step: 'day', columns: [...days] }
+  const columns: UsageHistoryDay[] = []
+  // Counted back from today, so the newest column is always a whole week.
+  for (let end = days.length; end > 0; end -= 7) {
+    const run = days.slice(Math.max(0, end - 7), end)
+    const column: UsageHistoryDay = {
+      startMs: run[0]!.startMs,
+      totalTokens: 0,
+      estCostUsd: 0,
+      providers: {},
+    }
+    for (const day of run) {
+      column.totalTokens += day.totalTokens
+      column.estCostUsd += day.estCostUsd
+      for (const key of Object.keys(day.providers) as UsageProvider[]) {
+        const from = day.providers[key]!
+        const into = column.providers[key] ?? { totalTokens: 0, estCostUsd: 0 }
+        into.totalTokens += from.totalTokens
+        into.estCostUsd += from.estCostUsd
+        column.providers[key] = into
+      }
+    }
+    columns.unshift(column)
+  }
+  return { step: 'week', columns }
 }
 
 /** Local midnight of the day containing `ms`. */
@@ -369,6 +484,13 @@ function addHours(ms: number, h: number): number {
   const d = new Date(ms)
   d.setHours(d.getHours() + h, 0, 0, 0)
   return d.getTime()
+}
+
+/** Local midnight `n` calendar days on (a DST day is 23 or 25 hours long). */
+function addDays(ms: number, n: number): number {
+  const d = new Date(ms)
+  d.setDate(d.getDate() + n)
+  return startOfLocalDay(d.getTime())
 }
 
 /** Local-time `YYYY-MM-DD` (the user's calendar day, not UTC). */
@@ -454,6 +576,22 @@ export function formatWindowSpan(days: UsageDay[]): string {
     return `${MONTHS[date.getMonth()]} ${date.getDate()}`
   }
   return `${stamp(first)} – ${stamp(last)}`
+}
+
+/** `Sep 19`, or `Sep 19, 2025` where the year has to be said. */
+export function formatUsageDate(ms: number, withYear = false): string {
+  const date = new Date(ms)
+  const day = `${MONTHS[date.getMonth()]} ${date.getDate()}`
+  return withYear ? `${day}, ${date.getFullYear()}` : day
+}
+
+/** `Sep 19 – Dec 30, 2026`: a range on its own, away from the app that dates it. */
+export function formatUsageDateRange(days: readonly UsageHistoryDay[]): string {
+  const first = days[0]?.startMs
+  const last = days.at(-1)?.startMs
+  if (first === undefined || last === undefined) return ''
+  const crossesYear = new Date(first).getFullYear() !== new Date(last).getFullYear()
+  return `${formatUsageDate(first, crossesYear)} – ${formatUsageDate(last, true)}`
 }
 
 /** `97.3%` / `0.3%` — a share, at the one decimal that keeps a sliver from reading as zero. */

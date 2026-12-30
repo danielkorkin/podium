@@ -314,6 +314,7 @@ export const API_DRIVEN: ReadonlySet<string> = new Set<string>([
   'trpc:sessions.recap',
   'trpc:sessions.contextRead',
   'trpc:usage.summary',
+  'trpc:usage.history',
   // The session commands created from rows: each writes its rows and its record or machine
   // command in the request, and the machine process runs it (POD-8161).
   'trpc:sessions.create',

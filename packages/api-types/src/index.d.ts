@@ -9777,6 +9777,13 @@ type AppRouter = TRPC.TRPCBuiltRouter<{
         }>;
     };
     "usage": {
+        "history": TRPC.TRPCQueryProcedure<{
+            input: {
+                timeZone: string;
+            };
+            output: UsageSummary;
+            meta: unknown;
+        }>;
         "summary": TRPC.TRPCQueryProcedure<{
             input: (undefined) | ({
                 [k: string]: unknown;

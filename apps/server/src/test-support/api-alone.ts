@@ -958,6 +958,12 @@ function machineAnswer(kind: string, request: unknown): unknown {
     }
     case 'usage.read':
       return { hostname: 'api-alone-machine', buckets: [] }
+    case 'usage.history':
+      return {
+        hostname: 'api-alone-machine',
+        sampledAt: '2026-11-08T12:00:00.000Z',
+        buckets: [],
+      }
     case 'machine.refresh':
       return { changed: true }
     case 'checkout.scan':

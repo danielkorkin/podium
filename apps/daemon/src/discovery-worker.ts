@@ -2,6 +2,7 @@
 
 import { parentPort } from 'node:worker_threads'
 import type { ConversationDiscoveryCache } from '@podium/harness'
+import { UsageScanCache } from '@podium/harness/inventory'
 import {
   type ConversationPageInput,
   ConversationPages,
@@ -15,12 +16,14 @@ import {
   type ReclaimDiskEstimateJobInput,
   runReclaimDiskEstimateJob,
 } from './reclaim-disk-estimate'
+import { runUsageHistoryJob, type UsageHistoryJobInput } from './usage-history'
 
 export type WorkerJob =
   | { id: string; kind: 'memoryBreakdown'; input: MemoryBreakdownJobInput }
   | { id: string; kind: 'reclaimDiskEstimate'; input: ReclaimDiskEstimateJobInput }
   | { id: string; kind: 'indexRefresh'; input: IndexRefreshJobInput }
   | { id: string; kind: 'indexPage'; input: ConversationPageInput }
+  | { id: string; kind: 'usageHistory'; input: UsageHistoryJobInput }
 export type WorkerResult =
   | { id: string; ok: true; value: unknown }
   | { id: string; ok: false; error: string }
@@ -33,6 +36,8 @@ if (parentPort) {
   // per unchanged conversation (or leaking a connection) on every pass.
   const pages = new ConversationPages()
   let cache: ConversationDiscoveryCache | undefined
+  // Transcripts are append-only: a second history read opens only the files that changed.
+  const usageScans = new UsageScanCache()
   const indexCache = (input: IndexRefreshJobInput): ConversationDiscoveryCache => {
     if (!cache) cache = openIndexCache(input)
     return cache
@@ -50,6 +55,7 @@ if (parentPort) {
             ? pages.first(job.id, delta, job.input.pageSize)
             : delta
       } else if (job.kind === 'indexPage') value = pages.next(job.input)
+      else if (job.kind === 'usageHistory') value = await runUsageHistoryJob(job.input, usageScans)
       else throw new Error(`unknown job kind: ${(job as { kind: string }).kind}`)
       port.postMessage({ id: job.id, ok: true, value } satisfies WorkerResult)
     } catch (err) {

@@ -9,7 +9,7 @@
  * that can only be measured with all five on screen.
  *
  * `window.usage.rightEdges()` reports them, so the check is a number rather than
- * an eyeball. The store is stubbed (see usage-sheet-store-stub.ts); everything
+ * an eyeball. The pool and the client are stubbed (see usage-sheet-stub.ts); everything
  * else here is the shipping sheet.
  */
 

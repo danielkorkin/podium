@@ -71,6 +71,8 @@ type Ranking = 'total' | 'rate'
 export interface TaskCostStats {
   /** THIS WINDOW's spend that maps to a task — the one window reading here. */
   windowAttributedUsd: number
+  /** Every task's whole cost, added up. */
+  attributedUsd: number
   /** Tasks with a figure at all. Never a count of tasks with a zero. */
   taskCount: number
   /** What a normal task costs. Median, not mean: the tail is enormous. */
@@ -93,6 +95,7 @@ export function taskCostStats(rows: readonly TaskCostRowView[]): TaskCostStats {
   if (rows.length === 0) {
     return {
       windowAttributedUsd: 0,
+      attributedUsd: 0,
       taskCount: 0,
       medianUsd: null,
       topTenShare: null,
@@ -109,6 +112,7 @@ export function taskCostStats(rows: readonly TaskCostRowView[]): TaskCostStats {
   const topTen = rows.slice(0, 10).reduce((n, r) => n + r.estCostUsd, 0)
   return {
     windowAttributedUsd: rows.reduce((n, r) => n + r.windowCostUsd, 0),
+    attributedUsd: total,
     taskCount: rows.length,
     medianUsd: median,
     topTenShare: total > 0 ? topTen / total : null,
@@ -195,7 +199,16 @@ function Reading({
   )
 }
 
-export function UsageTasks({ feed, cold }: { feed: TaskCostsFeed; cold: boolean }): JSX.Element {
+export function UsageTasks({
+  feed,
+  cold,
+  allTime = false,
+}: {
+  feed: TaskCostsFeed
+  cold: boolean
+  /** The sheet is reading all time, so the one window figure becomes the whole. */
+  allTime?: boolean
+}): JSX.Element {
   const [ranking, setRanking] = useState<Ranking>('total')
   // A task with no counted tokens has no place in a ranking BY cost, and
   // printing it as `$0.00` is the sharpest way this feature can lie: the read
@@ -262,7 +275,11 @@ export function UsageTasks({ feed, cold }: { feed: TaskCostsFeed; cold: boolean 
           loaded={loaded}
           label="Attributed to a task"
           ch={6}
-          value={loaded && stats.taskCount > 0 ? formatUsd(stats.windowAttributedUsd) : null}
+          value={
+            loaded && stats.taskCount > 0
+              ? formatUsd(allTime ? stats.attributedUsd : stats.windowAttributedUsd)
+              : null
+          }
         />
         {/* The one reading a loaded-but-empty section can still state: no task
             has a figure, and that is a count rather than an absent number. */}
@@ -295,7 +312,9 @@ export function UsageTasks({ feed, cold }: { feed: TaskCostsFeed; cold: boolean 
           dim line in the sheet's interpretive voice, the way the cache
           counterfactual and the Grok note are. */}
       <p className="usage-task-note">
-        Attribution is this window's; every figure below is what the task has cost altogether.
+        {allTime
+          ? 'Every figure is what the task has cost altogether.'
+          : "Attribution is this window's; every figure below is what the task has cost altogether."}
       </p>
 
       <div className="usage-table-scroll">

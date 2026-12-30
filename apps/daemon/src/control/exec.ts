@@ -6,6 +6,7 @@ import { githubCliList, githubCliStatus } from '../github-cli'
 import type { HarnessManagementContext } from '../harness-management.js'
 import { resolveManagementAccount } from '../harness-management.js'
 import { QueryFailure, registerQueryKind } from '../machine-queries/kinds'
+import { foldToLocalDays, type UsageHistoryJobInput } from '../usage-history'
 
 // A usage scan reads every recently-active transcript — memo it (ctx.usageMemo)
 // so the status chip's poll doesn't redo the walk per client. The TTL must exceed
@@ -117,6 +118,26 @@ export async function readUsage(
 registerQueryKind(MACHINE_QUERY_KINDS.usageRead, async (request, context) => {
   if (!context.usage) throw new QueryFailure('This machine does not report token usage.')
   return await readUsage(context.usage, request)
+})
+
+/** All the usage this machine still has transcripts for (`usage.history`, POD-276). The walk
+ *  covers every transcript, so it runs on the worker and never on the loop that carries PTYs. */
+registerQueryKind(MACHINE_QUERY_KINDS.usageHistory, async (request, context) => {
+  if (!context.usage) throw new QueryFailure('This machine does not report token usage.')
+  const account = await resolveManagementAccount(context.usage)
+  const sampledAt = new Date().toISOString()
+  const hours = account
+    ? ((await context.workerClient.runJob(
+        'usageHistory',
+        {
+          homeDir: account.home,
+          env: { ...account.machineEnv },
+          ...(account.ownLoginHomes ? { homeDirs: { ...account.ownLoginHomes } } : {}),
+        } satisfies UsageHistoryJobInput,
+        MACHINE_QUERY_KINDS.usageHistory.timeoutMs,
+      )) as UsageBucketWire[])
+    : []
+  return { hostname: hostname(), sampledAt, buckets: foldToLocalDays(hours, request.timeZone) }
 })
 
 registerQueryKind(MACHINE_QUERY_KINDS.githubStatus, async () => ({

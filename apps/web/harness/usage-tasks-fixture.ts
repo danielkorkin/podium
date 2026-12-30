@@ -62,6 +62,8 @@ function task(
     stage,
     models: models(usd, messages),
     messages,
+    rollupModels: models(usd, messages),
+    rollupMessages: messages,
     windowModels: models(usd * share, Math.round(messages * share)),
     windowMessages: Math.round(messages * share),
     sessionCount,

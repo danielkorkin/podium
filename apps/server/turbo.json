@@ -3560,6 +3560,7 @@
         "src/modules/updates/update-rollout.ts",
         "src/modules/updates/wave.test.ts",
         "src/modules/updates/wave.ts",
+        "src/modules/usage-summary.test.ts",
         "src/modules/usage-summary.ts",
         "src/modules/usage/measure-job.ts",
         "src/modules/usage/measure-ref.ts",

@@ -33,6 +33,8 @@ import { defineQueryKind } from './machine-queries/kinds'
 
 // Asked by server code only: `usage.summary` and the `account.usage` topic, for one person.
 defineQueryKind({ kind: K.usageRead })
+// Asked by server code only: `usage.history`, for one person.
+defineQueryKind({ kind: K.usageHistory })
 
 const log = createLogger('cost')
 
@@ -159,4 +161,45 @@ export async function readUsageSummary(deps: UsageSummaryDeps): Promise<UsageSum
     }
   }
   return { ...usage, buckets }
+}
+
+/** All-time usage cannot be split by person, so a shared instance is refused it. */
+export class UsageHistoryShared extends Error {
+  get [CLIENT_REFUSAL](): RefusalCode {
+    return 'PRECONDITION_FAILED'
+  }
+  constructor() {
+    super('All-time usage is only available on an instance with one member.')
+    this.name = 'UsageHistoryShared'
+  }
+}
+
+/**
+ * ALL-TIME USAGE (POD-276): every day the answering machine still has transcripts
+ * for, asked when a person picks "All time". Harnesses delete old transcripts, so
+ * this reaches as far back as the files do and no further.
+ *
+ * It writes nothing. The cost fold stamps rows with the window it covers, and a
+ * history read recorded there would pass off a lifetime as this week. A machine
+ * that does not answer is an error here, never an empty history.
+ */
+export async function readUsageHistory(
+  deps: UsageSummaryDeps & { readonly timeZone: string },
+): Promise<UsageSummary> {
+  const machineId = await answeringMachine(deps.store, deps.linkedHere)
+  if (!(await deps.privateAccess.mayReadMachineFiles(machineId)))
+    return { hostname: '', buckets: [] }
+  if (await deps.store.users.hasSeveralMembers()) throw new UsageHistoryShared()
+  try {
+    return await deps.queries.ask(K.usageHistory, machineId, { timeZone: deps.timeZone })
+  } catch (error) {
+    if (!(error instanceof MachineQueryRefused)) throw error
+    throw new TRPCError({
+      code: 'PRECONDITION_FAILED',
+      message:
+        error.reason === 'unknown-kind'
+          ? 'Update Podium on this machine to see all-time usage.'
+          : 'The machine did not answer with its usage history.',
+    })
+  }
 }

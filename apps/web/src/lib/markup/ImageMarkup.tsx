@@ -32,6 +32,7 @@ import {
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { imageSinkOf } from '@/lib/quote/quote-sinks'
+import { canCopyImage, saveBlob } from '@/lib/save-image'
 import { loadImage } from './load-image'
 import type { MarkupRequest } from './markup-request'
 import { flattenToFile, flattenToPng, type LoadedImage, MARK_FONT, paintMark } from './paint'
@@ -49,18 +50,6 @@ const TOOLS: { tool: MarkTool; label: string; Icon: typeof Pencil }[] = [
 /** Sizes on screen, in CSS pixels; a mark keeps the look it was drawn with. */
 const LINE = 4
 const LETTERS = 20
-
-const canCopyImage = (): boolean =>
-  typeof ClipboardItem !== 'undefined' && typeof navigator.clipboard?.write === 'function'
-
-function saveBlob(blob: Blob, name: string): void {
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = name
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 10_000)
-}
 
 /** The box the picture is fitted into. Its height is kept while a keyboard covers part of it. */
 function useBoxSize(

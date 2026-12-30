@@ -1084,6 +1084,24 @@ export const MACHINE_QUERY_KINDS = {
     timeoutMs: 20_000,
     askedBy: ['server'],
   }),
+  /**
+   * `usage.history` (POD-276): everything the machine's harness transcripts still hold, by model
+   * and LOCAL DAY in `timeZone`. Each bucket's `hour` is that day's first active hour, so a reader
+   * in the same zone files it under the right day. Read off the daemon's own loop, on request
+   * only; a first read opens every transcript on the machine, hence the long limit.
+   */
+  usageHistory: machineQueryKind({
+    kind: 'usage.history',
+    request: z.object({ timeZone: z.string().max(64) }),
+    answer: z.object({
+      hostname: z.string(),
+      sampledAt: z.string(),
+      buckets: boundedArray(UsageBucketWire, WIRE_ANSWER_LIST_MAX),
+    }),
+    maxAnswerBytes: MACHINE_QUERY_MAX_ANSWER_BYTES,
+    timeoutMs: 120_000,
+    askedBy: ['server'],
+  }),
   transcriptPaths: machineQueryKind({
     kind: 'transcript.paths',
     request: z.object({ paths: z.array(z.string()) }),

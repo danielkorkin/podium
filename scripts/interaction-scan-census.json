@@ -6348,46 +6348,6 @@
     },
     {
       "file": "apps/web/src/features/usage/UsageView.tsx",
-      "holder": "UsageModels/map:callback",
-      "rule": "reader-summary",
-      "tokens": "f4ac9c05c543ed5a15a2cc88a8ca5d2c6a5ad6ee98b31b75d5a98fd6942ee7b2",
-      "gate": [
-        "else:e9fc2c9f4970bb12af728fac100de7f5f2fa838008e6100a952ec47bfebf9682"
-      ],
-      "origin": [
-        "9c2e1561ca2c942551d649458746435448b4847b376dab1f16df0705aefeb865"
-      ],
-      "fingerprint": "bee25edced726df100a9fa5f537ed9668e8d954521009707383bcc6f3a28f749",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of UsageModels/map:callback",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "reader-summary carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
-      "file": "apps/web/src/features/usage/UsageView.tsx",
-      "holder": "UsageProviders/map:callback",
-      "rule": "reader-summary",
-      "tokens": "30b44c295808e3559662ae73689f1fc1e5c5dcd539febeab62608b857729a7a4",
-      "gate": [
-        "else:e9fc2c9f4970bb12af728fac100de7f5f2fa838008e6100a952ec47bfebf9682"
-      ],
-      "origin": [
-        "ffcd40570afc15de5faaa597d176269ae5b6e317fd457f5df37b70b1973036b8"
-      ],
-      "fingerprint": "66d80138401e6d1d11fd21bcc0ec96a6b05196f7c6b714894cf7fb22227e029b",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of UsageProviders/map:callback",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "reader-summary carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
-      "file": "apps/web/src/features/usage/UsageView.tsx",
       "holder": "UsageView/tasks",
       "rule": "reader-summary",
       "tokens": "41db849b6c21cd758a0c3e025a6cb343d810e453d58537d32bdb65e521ce0358",
@@ -6404,6 +6364,42 @@
       "trigger": "Invocation of UsageView/tasks",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
       "reason": "reader-summary carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "apps/web/src/features/usage/UsageView.tsx",
+      "holder": "UsageView/history",
+      "rule": "reader-summary",
+      "tokens": "ad530d339e332f6034b57f7286a307c24cbda1b47e84a1e1834ee1d87a77505e",
+      "gate": [],
+      "origin": [
+        "2b76bc86aadbbc2ab5ec8d21e18487eab3d87af87397ce54059339e4785c971b"
+      ],
+      "fingerprint": "955f497eff0ac5f5bf360e536e41ef57984974f978220bd220324d566b29dbee",
+      "count": 1,
+      "classification": "visible output",
+      "owner": "POD-276",
+      "trigger": "The usage sheet is open.",
+      "bound": "One request answer, asked only while All time is selected.",
+      "reason": "Reads the all-time request answer; no pool records are read.",
+      "guard": "apps/web/src/features/usage/UsageView.test.tsx"
+    },
+    {
+      "file": "apps/web/src/features/usage/UsageView.tsx",
+      "holder": "UsageView/summary/useMemo:callback",
+      "rule": "reader-summary",
+      "tokens": "5285307b7afb376f7aa7a6834994275f41a4337398d32a20a99b887d54c37a36",
+      "gate": [],
+      "origin": [
+        "2b76bc86aadbbc2ab5ec8d21e18487eab3d87af87397ce54059339e4785c971b"
+      ],
+      "fingerprint": "183636a6d96417302562e92ab7ab4aaeb60ba54678233ae65c0ffd601882e0cc",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-5530",
+      "trigger": "Invocation of UsageView/summary/useMemo:callback",
+      "bound": "No proven named-demand or cardinality cap for this collection path.",
+      "reason": "Session and history catalogue taint from the header source, not a machine live field: moved from POD-5798 by POD-6644 (machine fields are records and LiveStore conditions now). The reader still needs a caller bound or an addressed replacement. POD-276 shares the usage breakdown between the week and all time; the collection scope is unchanged. Predecessor: f6c529c623dc7d05b88d8ef00431e8f2e32ecfb2de364cdcf519036de9c79244.",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -21097,24 +21093,6 @@
     },
     {
       "file": "packages/client-core/src/values/usage.ts",
-      "holder": "usageSummary/providers",
-      "rule": "reader-summary",
-      "tokens": "b4e621956c8da527adec02469136e329e0ccfec3194d601f37c8850b69526603",
-      "gate": [],
-      "origin": [
-        "2b76bc86aadbbc2ab5ec8d21e18487eab3d87af87397ce54059339e4785c971b"
-      ],
-      "fingerprint": "9bdf73468a6f9288983b9d615d7698f8f4078a66c10359a902a898999b7f5be1",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of usageSummary/providers",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "reader-summary carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
-      "file": "packages/client-core/src/values/usage.ts",
       "holder": "modelShares",
       "rule": "consume:map",
       "tokens": "13c78828543527ed0bf3ac6c9fd88169e530f871690bde18577c05c0c927e4a7",
@@ -21166,6 +21144,96 @@
       "bound": "The usage summary model table for one seven-day window, cut to the six rows shown.",
       "reason": "Projects usageSummary().models into the displayed model rows with shares of the same week total; no pool records are read. POD-2385 moved this reading into the shared view model / split the screen memo. Predecessor: da698533a604a7a0a3a58b0e6c6905d9aa7f9752fa5f76ff6a8118de125360dd.",
       "guard": "scripts/check-interaction-scans.ts"
+    },
+    {
+      "file": "packages/client-core/src/values/usage.ts",
+      "holder": "usageBreakdown/providers",
+      "rule": "reader-summary",
+      "tokens": "b4e621956c8da527adec02469136e329e0ccfec3194d601f37c8850b69526603",
+      "gate": [],
+      "origin": [
+        "2b76bc86aadbbc2ab5ec8d21e18487eab3d87af87397ce54059339e4785c971b"
+      ],
+      "fingerprint": "6c01b9b5e653aceee358b2df8466f4bcb9c12235ee4c0f3d8250f77aadf882d2",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-5530",
+      "trigger": "Invocation of usageBreakdown/providers",
+      "bound": "No proven named-demand or cardinality cap for this collection path.",
+      "reason": "reader-summary carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-276 shares the usage breakdown between the week and all time; the collection scope is unchanged. Predecessor: 9bdf73468a6f9288983b9d615d7698f8f4078a66c10359a902a898999b7f5be1.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "packages/client-core/src/values/usage.ts",
+      "holder": "usageHistory",
+      "rule": "reader-summary",
+      "tokens": "922ba6780e05de420112f6fdaeb7086f9d4888fb00437c28023f18c626798154",
+      "gate": [],
+      "origin": [
+        "2b76bc86aadbbc2ab5ec8d21e18487eab3d87af87397ce54059339e4785c971b"
+      ],
+      "fingerprint": "19a8cce31e1f2cdf8c327946671cd854e2effb2541eb6570b785cd44bc33293c",
+      "count": 1,
+      "classification": "visible output",
+      "owner": "POD-276",
+      "trigger": "All time is shown, or an image is exported.",
+      "bound": "One bucket per local day and model in the machine's retained transcripts; no pool records are read.",
+      "reason": "Adds the shared breakdown to the days it folded from the same buckets.",
+      "guard": "packages/client-core/src/values/usage.history.test.ts"
+    },
+    {
+      "file": "packages/client-core/src/values/usage.ts",
+      "holder": "usageHistory",
+      "rule": "spread",
+      "tokens": "96a566d0152b1b247cedf825cef11dc44e78c9b970f3e013122227634bc19d5f",
+      "gate": [],
+      "origin": [
+        "2b76bc86aadbbc2ab5ec8d21e18487eab3d87af87397ce54059339e4785c971b"
+      ],
+      "fingerprint": "207e00137b0d201efb71f79726740b690907165db027e814ddd4797fce80ad47",
+      "count": 1,
+      "classification": "visible output",
+      "owner": "POD-276",
+      "trigger": "All time is shown, or an image is exported.",
+      "bound": "One bucket per local day and model in the machine's retained transcripts; no pool records are read.",
+      "reason": "Adds the shared breakdown to the days it folded from the same buckets.",
+      "guard": "packages/client-core/src/values/usage.history.test.ts"
+    },
+    {
+      "file": "packages/client-core/src/values/usage.ts",
+      "holder": "usageSummary",
+      "rule": "spread",
+      "tokens": "96a566d0152b1b247cedf825cef11dc44e78c9b970f3e013122227634bc19d5f",
+      "gate": [],
+      "origin": [
+        "2b76bc86aadbbc2ab5ec8d21e18487eab3d87af87397ce54059339e4785c971b"
+      ],
+      "fingerprint": "4bf98bcfd4ed361d5b237f08456cb459cfc3b576786400ba369e0fa23f50833b",
+      "count": 1,
+      "classification": "visible output",
+      "owner": "POD-276",
+      "trigger": "Invocation of usageSummary",
+      "bound": "The hour or day by model token buckets of one answer; no pool records are read, and the week holds at most 168 hours by model.",
+      "reason": "usageSummary returns the breakdown it used to compute inline, now shared with usageHistory.",
+      "guard": "packages/client-core/src/values/usage.summary.test.ts"
+    },
+    {
+      "file": "packages/client-core/src/values/usage.ts",
+      "holder": "usageSummary",
+      "rule": "reader-summary",
+      "tokens": "922ba6780e05de420112f6fdaeb7086f9d4888fb00437c28023f18c626798154",
+      "gate": [],
+      "origin": [
+        "2b76bc86aadbbc2ab5ec8d21e18487eab3d87af87397ce54059339e4785c971b"
+      ],
+      "fingerprint": "7936323a638d9464d98baed9943c16bcfeab4cc7fe85fdc53ab6f030f9736423",
+      "count": 1,
+      "classification": "visible output",
+      "owner": "POD-276",
+      "trigger": "Invocation of usageSummary",
+      "bound": "The hour or day by model token buckets of one answer; no pool records are read, and the week holds at most 168 hours by model.",
+      "reason": "usageSummary returns the breakdown it used to compute inline, now shared with usageHistory.",
+      "guard": "packages/client-core/src/values/usage.summary.test.ts"
     },
     {
       "file": "packages/client-core/src/values/workspace-layout.ts",
@@ -28761,42 +28829,6 @@
     },
     {
       "file": "apps/mobile/src/screens/PulseScreen.tsx",
-      "holder": "EMPTY_SUMMARY",
-      "rule": "reader-summary",
-      "tokens": "3d1d22b17d1a6d1314923b195e5b921372a8ce85dfa7ccb2716c02fc80958b40",
-      "gate": [],
-      "origin": [
-        "2b76bc86aadbbc2ab5ec8d21e18487eab3d87af87397ce54059339e4785c971b"
-      ],
-      "fingerprint": "9273fb4cf58b39585a213c6986ae6cc768f08353407cfde28aee70473f081fd1",
-      "count": 1,
-      "classification": "bounded local work",
-      "owner": "POD-2391",
-      "trigger": "Pulse module initialization.",
-      "bound": "Zero input buckets; one empty summary.",
-      "reason": "The loading fallback calls usageSummary with a literal empty array and zero clock, once at module load.",
-      "guard": "apps/mobile/src/client/use-inbox-data.pool.test.tsx"
-    },
-    {
-      "file": "apps/mobile/src/screens/PulseScreen.tsx",
-      "holder": "EMPTY_SUMMARY",
-      "rule": "spread",
-      "tokens": "3ea070c7b064de2d7fc1855c2b2a3d667eb7e15611e42ebd2ab99df18bf169e3",
-      "gate": [],
-      "origin": [
-        "2b76bc86aadbbc2ab5ec8d21e18487eab3d87af87397ce54059339e4785c971b"
-      ],
-      "fingerprint": "c7ad08f27f4d2b3179df8b6e8b1f859a29eee66651fc11f4435cc8ab664fa8ec",
-      "count": 1,
-      "classification": "bounded local work",
-      "owner": "POD-2391",
-      "trigger": "Pulse module initialization before its pool attaches.",
-      "bound": "One summary of zero usage buckets; no record collection.",
-      "reason": "Copies the empty loading summary and omits its epoch calendar until the shared opening supplies its current calendar.",
-      "guard": "apps/mobile/src/screens/PulseScreen.tsx EMPTY_SUMMARY literal; packages/client-graph/src/pulse-view.test.ts"
-    },
-    {
-      "file": "apps/mobile/src/screens/PulseScreen.tsx",
       "holder": "LiveMachines",
       "rule": "reader-summary",
       "tokens": "4f3bbae74c4d0b0965e2dceeedc6f1a0d31297a85394f45f34d22e760bd0805e",
@@ -29473,24 +29505,6 @@
       "bound": "The source is one addressed session and repository; destination machines and clone identities are projected only while their target list is shown.",
       "reason": "The new origins flow through the existing menu-entry projection and its displayed Handoff choices. Hidden history worktrees are not walked.",
       "guard": "mission-menu.test.ts proves no destination reads or publications before opening and releases them after closing at 1x/4x; real SessionContextMenu and IssueContextMenu tests preserve targets and blocker text."
-    },
-    {
-      "file": "apps/web/src/features/usage/UsageView.tsx",
-      "holder": "UsageView/summary/useMemo:callback",
-      "rule": "reader-summary",
-      "tokens": "91db086693d0fb2222df1354638777a20e4dc2e3d3c5c3985bd53f65b2ee21d2",
-      "gate": [],
-      "origin": [
-        "2b76bc86aadbbc2ab5ec8d21e18487eab3d87af87397ce54059339e4785c971b"
-      ],
-      "fingerprint": "f6c529c623dc7d05b88d8ef00431e8f2e32ecfb2de364cdcf519036de9c79244",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Invocation of UsageView/summary/useMemo:callback",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "Session and history catalogue taint from the header source, not a machine live field: moved from POD-5798 by POD-6644 (machine fields are records and LiveStore conditions now). The reader still needs a caller bound or an addressed replacement.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
       "file": "apps/web/src/features/worklist/use-pool-unified-work.ts",
@@ -38349,24 +38363,6 @@
       "reason": "The memo hands the polled usage summary to modelRows for display; no pool collection is enumerated. POD-2385 moved this reading into the shared view model / split the screen memo. Predecessor: 4fd6cca265f29072b7904d7343f8028a41dd6bd827e57f5b189e6c88183f55f3. POD-2391 moves the same reading to the shared opening or a host-only component; collection cardinality debt is unchanged. Predecessor: 9aa115444a88ad453fa6c15979c9dff46cecafe65d254bb214dc71a063cb7040."
     },
     {
-      "file": "packages/client-graph/src/pulse-view.ts",
-      "holder": "PulseView/summary",
-      "rule": "reader-summary",
-      "tokens": "6253112ef71181afcb5fafded77870dae31e64692a106ad438f29db738d22dba",
-      "gate": [],
-      "origin": [
-        "2b76bc86aadbbc2ab5ec8d21e18487eab3d87af87397ce54059339e4785c971b"
-      ],
-      "fingerprint": "42fb9f40f086c36f6562ca3d805218198e1b00d39631ec665de2a806db9a4f7f",
-      "count": 1,
-      "classification": "REQUIRED REPAIR",
-      "owner": "POD-5530",
-      "trigger": "Pulse reading in PulseView/summary.",
-      "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "reader-summary carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Predecessor: 0904ea119756affd19ad4dfd272e1a3b02de8fa98a0ce6b948d62ea10fb34c21. POD-2385 moved this reading into the shared view model / split the screen memo. Predecessor: c754630c956f88f264faefe23a30822deb20889dc051447229eed4cb847fa4fc. POD-2391 moves the same reading to the shared opening or a host-only component; collection cardinality debt is unchanged. Predecessor: 7a8e94dc5c355ae5a636fa3ec9d9d6aab23b95343aabe1551c54035afc8534b0. The loading calendar uses the opening timestamp until a harvest arrives; the collection scope is unchanged. Predecessor: 9f4a6151c60bc9d982d7dde4e2596c505b5e72f85d5ed89fac8a345d93534416.",
-      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
-    },
-    {
       "file": "packages/client-graph/src/settings-views.ts",
       "holder": "createSettingsViews/cache/keyedComputed:callback",
       "rule": "reader-summary",
@@ -39324,6 +39320,138 @@
       "guard": "pulse-view.test.ts, QuotaPanel.test.tsx, UsageView.test.tsx, header-source.test.ts, header-idle-cap.test.ts, quota-machines.test.ts"
     },
     {
+      "file": "apps/web/src/features/usage/usage-image.ts",
+      "holder": "paintAnswer",
+      "rule": "reader-summary",
+      "tokens": "7adddbb270a3fe3b5ba85724a21dd9c77b78c9756784999f3cf35f8aa9cb7974",
+      "gate": [],
+      "origin": [
+        "6b4618effa12027fd255e35520f250a89571769d8fc7624e7bd88b78f432d886"
+      ],
+      "fingerprint": "a1a30a5a1ce52b7fde3f725f84f616c4fd30446ec40e18ff688279122d654656",
+      "count": 1,
+      "classification": "visible output",
+      "owner": "POD-276",
+      "trigger": "The user opens the export dialog.",
+      "bound": "At most four providers, one line each.",
+      "reason": "Draws the provider list of the exported image from a finished history.",
+      "guard": "apps/web/src/features/usage/UsageView.test.tsx"
+    },
+    {
+      "file": "apps/web/src/features/usage/UsageAllTime.tsx",
+      "holder": "EMPTY",
+      "rule": "reader-summary",
+      "tokens": "584f9995c49d0f8fc73294ef2a926a8188ec19f96a3b733bf42c13db0c5fc324",
+      "gate": [],
+      "origin": [
+        "2b76bc86aadbbc2ab5ec8d21e18487eab3d87af87397ce54059339e4785c971b"
+      ],
+      "fingerprint": "2f0597b7c2e32556367f17314e63a3f38fa2a08ace00a9e6e94948e3744450b5",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-276",
+      "trigger": "Usage all-time module initialization.",
+      "bound": "Zero input buckets; one empty history.",
+      "reason": "The loading fallback calls usageHistory with a literal empty array, once at module load.",
+      "guard": "apps/web/src/features/usage/UsageView.test.tsx"
+    },
+    {
+      "file": "apps/web/src/features/usage/UsageExport.tsx",
+      "holder": "ExportImage/useEffect:callback",
+      "rule": "helper-consumer",
+      "tokens": "fa2cc75d4d9bf4d8ac9b77619cd22aa56a2e2d5640603377702644a8465528ad",
+      "gate": [],
+      "origin": [
+        "2b76bc86aadbbc2ab5ec8d21e18487eab3d87af87397ce54059339e4785c971b"
+      ],
+      "fingerprint": "e81bf4a7ed797b14962ee458e9ff74d570c0b7fedf59daf544924e547918264b",
+      "count": 1,
+      "classification": "visible output",
+      "owner": "POD-276",
+      "trigger": "The user opens the export dialog.",
+      "bound": "One painting of the figures captured when the dialog opened.",
+      "reason": "Paints one image from the captured buckets; no pool records are read.",
+      "guard": "apps/web/src/features/usage/UsageView.test.tsx"
+    },
+    {
+      "file": "apps/web/src/features/usage/UsageExport.tsx",
+      "holder": "ExportImage/useEffect:callback/view",
+      "rule": "reader-summary",
+      "tokens": "046e461f3a2e7d6e2df0b250aab3a042cc64bad3ea5af5091126c4544756e735",
+      "gate": [],
+      "origin": [
+        "2b76bc86aadbbc2ab5ec8d21e18487eab3d87af87397ce54059339e4785c971b"
+      ],
+      "fingerprint": "b84d9b0a7c301f1d54c621948c8c0982a1ef811ba87b073162126afcb9fc12ff",
+      "count": 1,
+      "classification": "visible output",
+      "owner": "POD-276",
+      "trigger": "The user opens the export dialog.",
+      "bound": "The buckets of the range on screen, folded once per dialog opening.",
+      "reason": "Folds the captured buckets for the image; no pool records are read.",
+      "guard": "apps/web/src/features/usage/UsageView.test.tsx"
+    },
+    {
+      "file": "apps/web/src/features/usage/UsageSections.tsx",
+      "holder": "UsageModels/map:callback",
+      "rule": "reader-summary",
+      "tokens": "f4ac9c05c543ed5a15a2cc88a8ca5d2c6a5ad6ee98b31b75d5a98fd6942ee7b2",
+      "gate": [
+        "else:e9fc2c9f4970bb12af728fac100de7f5f2fa838008e6100a952ec47bfebf9682"
+      ],
+      "origin": [
+        "61438ada898cf5541c0fe0b874019dd92439f13f4544f765716a3e4bbd5b4ed9"
+      ],
+      "fingerprint": "75f9044c4c70326a58ee88b8ca4bcfc41e508483f318c412367e89aad646da9e",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-5530",
+      "trigger": "Invocation of UsageModels/map:callback",
+      "bound": "No proven named-demand or cardinality cap for this collection path.",
+      "reason": "reader-summary carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-276 shares the usage breakdown between the week and all time; the collection scope is unchanged. Predecessor: bee25edced726df100a9fa5f537ed9668e8d954521009707383bcc6f3a28f749.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "apps/web/src/features/usage/UsageSections.tsx",
+      "holder": "UsageProviders/map:callback",
+      "rule": "reader-summary",
+      "tokens": "30b44c295808e3559662ae73689f1fc1e5c5dcd539febeab62608b857729a7a4",
+      "gate": [
+        "else:e9fc2c9f4970bb12af728fac100de7f5f2fa838008e6100a952ec47bfebf9682"
+      ],
+      "origin": [
+        "1cf470b7c20f7e2a330d6674040fad53b842b155d8df88c15220bc7d1ef17691"
+      ],
+      "fingerprint": "ed30f824e2c7483aa64d49a8ae2bd92d0ccc0f3461a5863fb6f23e8e5cd94702",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-5530",
+      "trigger": "Invocation of UsageProviders/map:callback",
+      "bound": "No proven named-demand or cardinality cap for this collection path.",
+      "reason": "reader-summary carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. POD-276 shares the usage breakdown between the week and all time; the collection scope is unchanged. Predecessor: 66d80138401e6d1d11fd21bcc0ec96a6b05196f7c6b714894cf7fb22227e029b.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "apps/web/src/features/usage/useUsageHistory.ts",
+      "holder": "useUsageHistory/view/useMemo:callback",
+      "rule": "reader-summary",
+      "tokens": "0b6ebc403f28b1ea9f136f62f6722faa7a48fd80d4a092aa0b48fd990ca1af0f",
+      "gate": [
+        "then:dc1ca3ca794c80e1f5758c528238ffee81eab8f8567ecd5613c68806db26df29"
+      ],
+      "origin": [
+        "2b76bc86aadbbc2ab5ec8d21e18487eab3d87af87397ce54059339e4785c971b"
+      ],
+      "fingerprint": "56aba0a0e3de8f8e5681c098f22e7af836eaf1ed2679757ce0879e56656d4158",
+      "count": 1,
+      "classification": "visible output",
+      "owner": "POD-276",
+      "trigger": "A new usage.history answer arrives while All time is shown.",
+      "bound": "One bucket per local day and model in that answer, folded once per answer.",
+      "reason": "Memoized on the answer's buckets; no pool records are read.",
+      "guard": "apps/web/src/features/usage/UsageView.test.tsx"
+    },
+    {
       "file": "packages/client-graph/src/header-views.ts",
       "holder": "createHeaderViews/quotas/callback",
       "rule": "reader-summary",
@@ -39400,6 +39528,24 @@
       "bound": "The caller's machine fleet only, as in the existing header fleet derivations; no session or issue collection is traversed",
       "reason": "Quota is read from the custodian-only machine access record. The header memo derives saved readings from fleet machine models; callers consume that fleet result and its report timestamps without requesting a machine scan.",
       "guard": "pulse-view.test.ts, QuotaPanel.test.tsx, UsageView.test.tsx, header-source.test.ts, header-idle-cap.test.ts, quota-machines.test.ts"
+    },
+    {
+      "file": "packages/client-graph/src/pulse-view.ts",
+      "holder": "PulseView/summary",
+      "rule": "reader-summary",
+      "tokens": "bc6370d8c89045dcbe3f59819b08bb36c126b083a26904f2bfe1fbf7df650afd",
+      "gate": [],
+      "origin": [
+        "2b76bc86aadbbc2ab5ec8d21e18487eab3d87af87397ce54059339e4785c971b"
+      ],
+      "fingerprint": "9b8af0e410d2b15e72baf06d60d31a378a4a8c137f9ddf8cbfe41664e89caa17",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-5530",
+      "trigger": "Pulse reading in PulseView/summary.",
+      "bound": "No proven named-demand or cardinality cap for this collection path.",
+      "reason": "reader-summary carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Predecessor: 0904ea119756affd19ad4dfd272e1a3b02de8fa98a0ce6b948d62ea10fb34c21. POD-2385 moved this reading into the shared view model / split the screen memo. Predecessor: c754630c956f88f264faefe23a30822deb20889dc051447229eed4cb847fa4fc. POD-2391 moves the same reading to the shared opening or a host-only component; collection cardinality debt is unchanged. Predecessor: 7a8e94dc5c355ae5a636fa3ec9d9d6aab23b95343aabe1551c54035afc8534b0. The loading calendar uses the opening timestamp until a harvest arrives; the collection scope is unchanged. Predecessor: 9f4a6151c60bc9d982d7dde4e2596c505b5e72f85d5ed89fac8a345d93534416. POD-276 shares the usage breakdown between the week and all time; the collection scope is unchanged. Predecessor: 42fb9f40f086c36f6562ca3d805218198e1b00d39631ec665de2a806db9a4f7f.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
       "file": "packages/client-graph/src/mission-view.ts",
@@ -41541,6 +41687,42 @@
       "guard": "scripts/check-interaction-scans.ts",
       "trigger": "Pulse reading in LiveMachines/fleet.",
       "reason": "Removing the core getter exposes the existing collection origin and its downstream work to static analysis; this API migration does not repair collection debt. Predecessor: f185aaf5d6538dffc4a7854993dc9a52f56c7a491818a1123a805a04b6233199. POD-2385 moved this reading into the shared view model / split the screen memo. Predecessor: 7d221a88afede7906ec3e92bcefaf5670dc4cd5d3fcbddfe896bd313348d13e0. POD-2391 moves the same reading to the shared opening or a host-only component; collection cardinality debt is unchanged. Predecessor: 6b28ec53e7d9f660f1c280db46a291e24e39a58a2e73a0472e94e1db7a88fd17. POD-2647 moves relativeTime into the shared age formatter module without changing its answers, collection origins, demand, classification or multiplicity; age.test.ts covers former-answer parity. The consumer source is unchanged. Predecessor: 30b2df138086c36d324c8a8bb1a95c01da2e3d3bfee5a0256a59d83b3db5d272. Fingerprint refreshed when dev/mw and upstream main were merged (POD-7578). POD-8026 routes the same machine reads through askMachine and passes the existing reload action to the Machines retry control. Scanner evidence preserves the exact origins, gates and multiplicity; collection cardinality debt and REQUIRED REPAIR status are unchanged. Predecessor: c89b2e416a1e02df521e37cbfaad3dc86c0d65c8a34716754e5014cc7bca1a0c. Fingerprint refreshed after the machine operations view gained a capacity error (POD-8323): origins, gates, multiplicity and REQUIRED REPAIR status are unchanged. Predecessor: d4d04c596af8a6a511e8b43f3ab6146d469038b3f6b637844cd29f2b7c7f3081. Fingerprint refreshed after the machine operations view gained a temperature reading from the host sample it already holds: origins, gates, multiplicity and REQUIRED REPAIR status are unchanged. Predecessor: df27bce68c9860a52a80ba032fdab78827f856040355f7921fc88d7b14593fcf."
+    },
+    {
+      "file": "apps/mobile/src/screens/PulseScreen.tsx",
+      "holder": "EMPTY_SUMMARY",
+      "rule": "spread",
+      "tokens": "30033872d893d080685dcb7193f5142c391e439bd06ba01847119dab2f5c6b96",
+      "gate": [],
+      "origin": [
+        "2b76bc86aadbbc2ab5ec8d21e18487eab3d87af87397ce54059339e4785c971b"
+      ],
+      "fingerprint": "14f635faa9bc9d38dd183f389f774c5ed258cc4dcb3f6f31768c4ac665506437",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-2391",
+      "trigger": "Pulse module initialization before its pool attaches.",
+      "bound": "One summary of zero usage buckets; no record collection.",
+      "reason": "Copies the empty loading summary and omits its epoch calendar until the shared opening supplies its current calendar. POD-276 shares the usage breakdown between the week and all time; the collection scope is unchanged. Predecessor: c7ad08f27f4d2b3179df8b6e8b1f859a29eee66651fc11f4435cc8ab664fa8ec.",
+      "guard": "apps/mobile/src/screens/PulseScreen.tsx EMPTY_SUMMARY literal; packages/client-graph/src/pulse-view.test.ts"
+    },
+    {
+      "file": "apps/mobile/src/screens/PulseScreen.tsx",
+      "holder": "EMPTY_SUMMARY",
+      "rule": "reader-summary",
+      "tokens": "16890ad7456818989dcab5557f637c01eaf631cd4f70373861a92d087e617d82",
+      "gate": [],
+      "origin": [
+        "2b76bc86aadbbc2ab5ec8d21e18487eab3d87af87397ce54059339e4785c971b"
+      ],
+      "fingerprint": "ddfe5dd53715ef60533dd4be50ffcd9871459af94f12142df493d0f446a60c3d",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-2391",
+      "trigger": "Pulse module initialization.",
+      "bound": "Zero input buckets; one empty summary.",
+      "reason": "The loading fallback calls usageSummary with a literal empty array and zero clock, once at module load. POD-276 shares the usage breakdown between the week and all time; the collection scope is unchanged. Predecessor: 9273fb4cf58b39585a213c6986ae6cc768f08353407cfde28aee70473f081fd1.",
+      "guard": "apps/mobile/src/client/use-inbox-data.pool.test.tsx"
     },
     {
       "file": "apps/web/src/app/CommandPalette.tsx",
