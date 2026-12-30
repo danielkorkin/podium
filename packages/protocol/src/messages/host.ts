@@ -5,6 +5,7 @@ import {
   HostDiskWire,
   HostMemoryWire,
   HostMetricsWire,
+  IssueIdField,
   ProjectMemoryWire,
   SessionIdField,
   WIRE_FRAME_LIST_MAX,
@@ -31,7 +32,9 @@ export const HostMetricsChangedMessage = z.object({
 // error, plan approval). Clients surface it as a web notification when hidden.
 export const AttentionEventMessage = z.object({
   type: z.literal('attentionEvent'),
-  sessionId: SessionIdField,
+  /** The agent it is about; absent when a task asks for itself (`issueId`, POD-251). */
+  sessionId: SessionIdField.optional(),
+  issueId: IssueIdField.optional(),
   title: z.string(),
   body: z.string(),
 })

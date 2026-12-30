@@ -143,6 +143,7 @@ import { MaintenanceRepository } from './store/maintenance'
 import { MemberWindowPresenceRepository } from './store/member-window-presence'
 import { MessagesRepository, messageExpiryDeadline } from './store/messages'
 import { NativeLoginsRepository } from './store/native-logins'
+import { NeedsYouReads } from './store/needs-you'
 import { NoticesRepository } from './store/notices'
 import { NotificationFactsRepository } from './store/notification-facts'
 import { ObservationCheckpointsRepository } from './store/observation-checkpoints'
@@ -1689,6 +1690,8 @@ export class SessionStore {
   readonly assistantConnections: AssistantConnectionsRepository
   /** Where a connection's alerts go (POD-9406). */
   readonly assistantAlerts: AssistantAlertsRepository
+  /** The rows the alert rule reads (POD-251). */
+  readonly needsYou: NeedsYouReads
   /** Advisory named lease locks — podium lock / merge-lock. */
   readonly locks: LocksRepository
   /** CLI bundle uploads in progress (POD-6963 design 2.4): their state; the bytes are blobs. */
@@ -1926,6 +1929,7 @@ export class SessionStore {
     this.savedPrompts = new SavedPromptsRepository(this.queries)
     this.assistantConnections = new AssistantConnectionsRepository(this.queries)
     this.assistantAlerts = new AssistantAlertsRepository(this.queries)
+    this.needsYou = new NeedsYouReads(this.queries)
     this.locks = new LocksRepository(this.queries)
     this.artifactUploads = new ArtifactUploadsRepository(
       this.queries,

@@ -2,6 +2,7 @@ import { createLogger } from '@podium/logger'
 import type {
   Geometry,
   IssueDepProjection,
+  IssueId,
   LayoutWire,
   MessageRecordWire,
   RepoProjection,
@@ -307,7 +308,9 @@ const SAVED_DATA_FRAME =
   /^\s*\{\s*"type"\s*:\s*"(?:feedDelta|feedRescope|feedResyncRequired|feedResume)"/
 
 export interface AttentionEvent {
-  sessionId: SessionId
+  /** The agent it is about; absent for a task that asks for itself. */
+  sessionId?: SessionId
+  issueId?: IssueId
   title: string
   body: string
 }
@@ -1937,7 +1940,13 @@ export class SocketHub {
     activityFeedUpdate: (msg) => this.activityFeed.apply(msg),
     activityFeedClosed: (msg) => this.activityFeed.apply(msg),
     attentionEvent: (msg) => {
-      this.emit('attention', { sessionId: msg.sessionId, title: msg.title, body: msg.body })
+      const { sessionId, issueId, title, body } = msg
+      this.emit('attention', {
+        ...(sessionId ? { sessionId } : {}),
+        ...(issueId ? { issueId } : {}),
+        title,
+        body,
+      })
     },
     serverRelocation: (msg) => {
       // Every client follows through its one adopt (POD-5921): `followHub` listens

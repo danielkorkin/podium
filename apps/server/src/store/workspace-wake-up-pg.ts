@@ -62,6 +62,7 @@ const CHANNEL_OF: Readonly<Record<WakeUpSignal, string>> = {
   'saved-reading': 'podium_saved_reading',
   'machine-link': 'podium_machine_link',
   'client-log-level': 'podium_client_log_level',
+  attention: 'podium_attention',
   'workspace-state': WORKSPACE_STATE_CHANNEL,
 }
 const SIGNAL_OF: ReadonlyMap<string, WakeUpSignal> = new Map(

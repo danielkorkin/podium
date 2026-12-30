@@ -1,12 +1,12 @@
-import { asSessionId, asUserId, type UserId } from '@podium/model'
+import { asUserId, type UserId } from '@podium/model'
 import type { PodiumSettings } from '@podium/runtime'
 import { z } from 'zod'
-import { attentionNotice } from '../../notify'
 import type { SessionStore } from '../../store'
 import { type JobRunContext, jobKinds } from '../jobs/kinds'
 import { scheduleJob } from '../jobs/schedule'
 import { NotificationDelivery } from './delivery'
 import { type MailKind, mailKind, noticeMessage, unsubscribeUrl } from './mail'
+import { needOf } from './needs-you'
 import { DEFAULT_NOTIFICATION_PUSHERS } from './service'
 
 const WINDOW_MS = 10 * 60_000
@@ -51,18 +51,17 @@ async function currentNotice(
   event: string,
 ) {
   if (kind === 'agent-attention') {
-    const session = await store.sessions.getSession(asSessionId(source))
+    // Mail can wait ten minutes: whether it still needs the person is asked again (POD-251).
+    // A session name can be a machine path. Only the existing waiting summary goes in email.
+    const need = await needOf(store, source, { name: 'An agent' })
     if (
-      session?.ownerUserId !== user ||
-      !session.agentStateLive ||
-      !session.agentState ||
-      session.agentState.since !== event ||
-      session.agentState.phase === 'errored' ||
-      (session.status !== 'live' && session.status !== 'starting')
+      need?.ownerUserId !== user ||
+      need.event !== event ||
+      need.snoozedUntil !== undefined ||
+      need.event.startsWith('errored:')
     )
       return
-    // A session name can be a machine path. Only the existing waiting summary goes in email.
-    return attentionNotice('An agent', undefined, session.agentState)
+    return need.notice
   }
   const [notice] = await store.notices.openByIds([source])
   if (notice?.kind === kind && notice.recipientUserId === user)

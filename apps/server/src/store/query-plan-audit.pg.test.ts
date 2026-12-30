@@ -359,6 +359,10 @@ const ALLOWLIST: ReadonlyMap<string, string> = new Map([
     'Reads idx_sessions_asking, the partial index containing only sessions that wait for the user. Postgres proves its boolean predicate from the literal asks_user = true and omits that redundant key from Index Cond, leaving workspace_id alone. The asking-shape test below requires this exact index; the read never walks session history (POD-7123).',
   ],
   [
+    'apps/server/src/store/needs-you.ts:askingSessions',
+    'The sessions that wait for a person, read when a coordinator ends (POD-251), through idx_sessions_asking as above: the literal asks_user = true leaves workspace_id alone in Index Cond. The asking-shape test below requires this exact index.',
+  ],
+  [
     'apps/server/src/store/sessions.ts:anySession',
     'One-row existence probe for setup (POD-7118 from dev/mw): LIMIT 1 stops at the first stored session of the workspace, including tombstones. Reads at most one row regardless of history.',
   ],
@@ -2737,6 +2741,11 @@ describe.runIf(ENGINE === 'pg')('every Postgres query is served by an index (POD
         entry.sql.includes('r.asks_user = true'),
     )
     expect(asking.length).toBeGreaterThan(0)
+    const alerts = audited.filter(
+      (entry) => entry.key === 'apps/server/src/store/needs-you.ts:askingSessions',
+    )
+    expect(alerts).toHaveLength(1)
+    asking.push(...alerts)
     for (const entry of asking) {
       expect(indexesInPlan(entry.plan), String(entry.shape)).toContain('idx_sessions_asking')
       expect(entry.sql).not.toMatch(

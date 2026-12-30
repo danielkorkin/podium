@@ -58,6 +58,7 @@ const SIGNALS: ReadonlySet<string> = new Set<WakeUpSignal>([
   'saved-reading',
   'machine-link',
   'client-log-level',
+  'attention',
   'workspace-state',
 ])
 

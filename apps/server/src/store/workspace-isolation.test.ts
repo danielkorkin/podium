@@ -712,6 +712,14 @@ const peopleGroup: Group = {
         })
       },
     },
+    needsYou: {
+      read: async ({ store }) => ({
+        asking: await store.needsYou.asking(),
+        coordinators: await store.needsYou.coordinatorsOf([sessions.sid(1), sessions.sid(2)]),
+        tasks: await store.needsYou.tasksOf([sessions.iss(1), sessions.iss(2)]),
+        moved: await store.needsYou.latestStageChange(sessions.iss(1)),
+      }),
+    },
     savedPrompts: {
       read: async ({ store }) => {
         const all: unknown[] = []

@@ -29,6 +29,7 @@ import { createJobKinds, jobKinds } from '../jobs/kinds'
 import { heldJobStores, JobRunner } from '../jobs/runner'
 import { locksReleaseForEndedSession } from '../lock/reactions'
 import { getMachineCommand } from '../machine-commands'
+import { needsYouAfterCoordinatorEnd, needsYouAfterTurn } from '../notify/reactions'
 import { activityCloseForEndedSession } from '../sessions/reactions'
 import { createReactionRegistry, type Reaction } from './define'
 import { serverReactions } from './server-reactions'
@@ -47,6 +48,9 @@ const endedReactions = [
   credentialsTerminalExited,
   // Session end also saves the reasons for archive and queued-message deadlines.
   sessionDeadline,
+  // Its end can leave a question or a review for its person (POD-251).
+  needsYouAfterCoordinatorEnd,
+  needsYouAfterTurn,
 ]
 let store: SessionStore
 let stores: ReturnType<typeof testRecordWritingStores>
@@ -128,6 +132,8 @@ describe('session end follow-ups without a relay', () => {
     })
     try {
       for (const reaction of endedReactions) {
+        // It waits for the end of a turn to settle, so it is not due yet.
+        if (reaction === needsYouAfterTurn) continue
         expect(
           (await runner.runNow(reaction.jobKind.kind, store.workspaceId, SESSION))?.outcome,
         ).toBe('done')

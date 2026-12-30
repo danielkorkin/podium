@@ -33,6 +33,7 @@ function harness(input: { cwd?: string } = {}) {
     getSettings: async () => settings,
     appendEvent: () => {},
     now: () => NOW,
+    needs: { asksPerson: async () => true },
     clients: () => [
       {
         visible: false,

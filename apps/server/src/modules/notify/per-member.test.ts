@@ -97,6 +97,7 @@ beforeEach(async () => {
         await store.settings.getSettingsFor(ownerUserId ?? (await firstAdminMemberId(store))),
       appendEvent: () => {},
       now: () => Date.parse(AT),
+      needs: { asksPerson: async () => true },
       clients: () => [],
       sessionInfo: async (sessionId) =>
         sessionStates.find((s) => s.info.sessionId === sessionId)?.info,

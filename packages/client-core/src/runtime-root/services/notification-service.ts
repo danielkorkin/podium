@@ -38,7 +38,7 @@ export class NotificationService {
     this.lifetime.add(
       this.hub.on('attention', (event) => {
         if (!this.lifetime.active || this.visibility.isVisible()) return
-        this.show(event.title, event.body, event.sessionId)
+        this.show(event.title, event.body, event.sessionId ?? event.issueId ?? event.title)
       }),
     )
     const off = this.notices?.replica.subscribeAddressedBatch?.((batch) => this.noticed(batch))

@@ -831,6 +831,7 @@ export const NOT_IMPLIED_JOB_KINDS: Readonly<Record<string, string>> = {
     "takes back an assistant's replies a machine of the SOURCE holds; every moved connection is made again by a new sign-in, and a reply still queued is checked again before it is handed over",
   'members.access-follow-up': "follows a change of a member's access, made on the new home",
   'notify.attention-push': 'a notice at the moment of an event; old events are not notified again',
+  'notify.needs-you': 'a notice at the moment of an event; old events are not notified again',
   'notify.email': 'a notice at the moment of an event; old events are not notified again',
   // It must never act on both homes. The choice is kept in the source's job row alone, no exported
   // row says it still stands, and one the source has carried out could not be told from one it has
@@ -890,6 +891,14 @@ export const NOT_IMPLIED_JOB_KINDS: Readonly<Record<string, string>> = {
     'schedules housekeeping.session-auto-archive, implied from the sessions',
   'reaction.housekeeping.policy-changed':
     'schedules housekeeping.steward-poll and worktree-gc, implied from the rows',
+  'reaction.notify.after-turn': 'schedules notify.needs-you, a notice at the moment of an event',
+  'reaction.notify.after-task-change':
+    'schedules notify.needs-you, a notice at the moment of an event',
+  'reaction.notify.after-snooze': 'schedules notify.needs-you, a notice at the moment of an event',
+  'reaction.notify.after-coordinator-end':
+    'schedules notify.needs-you, a notice at the moment of an event',
+  'reaction.notify.after-coordinator-change':
+    'schedules notify.needs-you, a notice at the moment of an event',
   'reaction.away.watch': 'schedules away.watch, implied from the same rows',
   'reaction.messages.recheck-after-move':
     'schedules messages.deliver for every waiting target, implied from the messages',

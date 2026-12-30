@@ -1,4 +1,4 @@
-import type { AgentRuntimeState, SessionId, SessionMeta, UserId } from '@podium/model'
+import type { AgentRuntimeState, IssueId, SessionId, SessionMeta, UserId } from '@podium/model'
 import { machinePathBasename } from '@podium/model'
 import type { AgentObservation, LiveServerMessage, ServerMessage } from '@podium/protocol'
 import type { PodiumSettings } from '@podium/runtime'
@@ -10,6 +10,12 @@ export type { NotificationPushers } from './delivery'
 
 export const DEFAULT_NOTIFICATION_PUSHERS: NotificationPushers = {
   ntfy: pushNtfy,
+}
+
+/** Whether an agent's reported state is for its person to answer, and their browsers' alert of a
+ *  need the background worker found (`modules/notify/needs-you.ts`, POD-251). */
+export interface PersonNeedPort {
+  asksPerson(sessionId: SessionId, state: AgentRuntimeState): Promise<boolean>
 }
 
 type NotificationSettings = PodiumSettings['notifications']
@@ -36,6 +42,7 @@ export interface NotifyDeps {
     payload?: unknown
   }): void | Promise<void>
   now(): number
+  readonly needs: PersonNeedPort
   clients(ownerUserId?: UserId): Iterable<{ send(msg: ServerMessage): void; visible: boolean }>
   /** Resolve the notice projection for a session (undefined = unknown session),
    *  from the database where it is not resident (POD-6160). */
@@ -85,7 +92,8 @@ export class NotifyService {
       // must not turn an earlier state projection into a fresh terminal notice.
       if (!info || info.status === 'hibernated' || info.status === 'exited') return
       const notice = attentionNotice(this.attentionNoticeName(info), prev, next)
-      if (notice) await this.notifyNotice(ownerUserId, info, notice, false)
+      if (notice && (await this.deps.needs.asksPerson(sessionId, next)))
+        await this.notifyBrowsers(ownerUserId, { sessionId: info.sessionId }, notice)
     })
     bus.on('attention.raised', async ({ sessionId, ownerUserId, title, body }) => {
       const info = await this.deps.sessionInfo(sessionId)
@@ -122,7 +130,7 @@ export class NotifyService {
       if (member !== undefined && ownerUserId !== member) continue
       if (!state) continue
       const notice = attentionNotice(this.attentionNoticeName(info), undefined, state)
-      if (!notice) continue
+      if (!notice || !(await this.deps.needs.asksPerson(info.sessionId, state))) continue
       if (sendNtfy) await this.pushers.ntfy(nextNtfy, notice)
     }
   }
@@ -199,22 +207,26 @@ export class NotifyService {
     ownerUserId: UserId,
     info: SessionNoticeInfo,
     notice: AttentionNotice,
-    external = true,
   ): Promise<void> {
-    const settings = (await this.deps.getSettings(ownerUserId)).notifications
-    if (settings.web) {
-      const event: LiveServerMessage = {
-        type: 'attentionEvent',
-        sessionId: info.sessionId,
-        title: notice.title,
-        body: notice.body,
-      }
-      for (const c of this.deps.clients(ownerUserId)) c.send(event)
+    await this.notifyBrowsers(ownerUserId, { sessionId: info.sessionId }, notice)
+    await this.delivery.notifyExternal(notice, ownerUserId, async () =>
+      [...this.deps.clients(ownerUserId)].some((c) => c.visible),
+    )
+  }
+
+  /** The person's open browsers and nothing else; each shows it only while it is off screen. */
+  async notifyBrowsers(
+    ownerUserId: UserId,
+    about: { sessionId: SessionId } | { issueId: IssueId },
+    notice: AttentionNotice,
+  ): Promise<void> {
+    if (!(await this.deps.getSettings(ownerUserId)).notifications.web) return
+    const event: LiveServerMessage = {
+      type: 'attentionEvent',
+      ...about,
+      title: notice.title,
+      body: notice.body,
     }
-    if (external) {
-      await this.delivery.notifyExternal(notice, ownerUserId, async () =>
-        [...this.deps.clients(ownerUserId)].some((c) => c.visible),
-      )
-    }
+    for (const c of this.deps.clients(ownerUserId)) c.send(event)
   }
 }

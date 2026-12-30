@@ -1092,6 +1092,7 @@ const ALL_SIGNALS = [
   'saved-reading',
   'machine-link',
   'client-log-level',
+  'attention',
   'workspace-state',
 ] as const satisfies readonly WakeUpSignal[]
 

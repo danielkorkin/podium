@@ -244,12 +244,14 @@ import { QueuedMessageApply } from '../modules/messages/queued-apply'
 import type { MessageDeliveryService } from '../modules/messages/service'
 import type { MessageWriter } from '../modules/messages/writer'
 import type { NoticeService } from '../modules/notices/emit'
+import { agentNeed, offerAlreadyTold } from '../modules/notify/needs-you'
 import {
   DEFAULT_NOTIFICATION_PUSHERS,
   type NotificationPushers,
   NotifyService,
   type SessionNoticeInfo,
 } from '../modules/notify/service'
+import { showAlert } from '../modules/notify/show-alert'
 import { createOperations, type OperationsModule } from '../modules/operations'
 import { LIFECYCLE_EXCLUSION_GROUP } from '../modules/operations/lifecycle'
 import type { MemoryPrompt } from '../modules/person-memory/prompt'
@@ -722,6 +724,7 @@ export class SessionRegistry {
   private offEligibilityRefresh: (() => void) | undefined
   /** Stops the parking facts' local refresh after saved routing changes. */
   private offParkingFactsRefresh: (() => void) | undefined
+  private offAttention: (() => void) | undefined
   /** The input holds of open access stops, in this process (POD-7880). */
   private accessStopHolds: AccessStopHolds | undefined
   private readonly offMemoryRefreshes: (() => void)[] = []
@@ -2345,6 +2348,17 @@ export class SessionRegistry {
           await this.store.events.appendEventGrouped(e)
         },
         now: () => this.now(),
+        // An agent under a live coordinator, a snoozed one or a finished task alerts nobody.
+        needs: {
+          asksPerson: async (sessionId, state) => {
+            const need = await agentNeed(this.store, sessionId, { state })
+            return (
+              need?.kind === 'state' &&
+              need.snoozedUntil === undefined &&
+              !(await offerAlreadyTold(this.store, need))
+            )
+          },
+        },
         // Attention is an account notice: on the account.events topic when the
         // connection holds it, else the pre-topics frame (ADR 7 Amendment 2 D26).
         clients: (ownerUserId) =>
@@ -2381,6 +2395,17 @@ export class SessionRegistry {
       },
       notificationPushers,
       this.bus,
+    )
+    // What the background worker found to need a person (POD-251) reaches their browsers here:
+    // the signal names it, the rows say whether it still stands.
+    this.offAttention = this.store.database.wakeUps.subscribeAttention(
+      this.store.workspaceId,
+      (names) => {
+        for (const name of names ?? [])
+          void showAlert(this.store, notify, name).catch((err: unknown) =>
+            log.warn('a browser alert failed', { err }),
+          )
+      },
     )
     // THE MACHINE PROCESS FOLLOWS THE PREFERENCE RECORDS (POD-8187): a settings write in any
     // process tells nobody; the hibernation push (POD-7681) and the replay to a member's new
@@ -4240,6 +4265,7 @@ export class SessionRegistry {
     this.accountUsage.dispose()
     this.offEligibilityRefresh?.()
     this.offParkingFactsRefresh?.()
+    this.offAttention?.()
     this.accessStopHolds?.stop()
     for (const off of this.offMemoryRefreshes) off()
     await this.gitRefWatchRefresh.close()

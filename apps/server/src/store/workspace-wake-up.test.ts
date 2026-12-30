@@ -252,6 +252,7 @@ const SIGNALS: readonly WakeUpSignal[] = [
   'saved-reading',
   'machine-link',
   'client-log-level',
+  'attention',
 ]
 
 /** A database peer can forge any signal, including a different named id every time. */
@@ -310,6 +311,7 @@ function subscribeToEverySignal(hub: WakeUpHub, workspace: WorkspaceId, reread: 
     hub.subscribeSavedReadings(workspace, reread),
     hub.subscribeMachineLinks(workspace, reread),
     hub.subscribeClientLogLevels(workspace, reread),
+    hub.subscribeAttention(workspace, reread),
   ]
 }
 
@@ -346,8 +348,8 @@ it('shares a workspace budget across signal kinds and changing named ids', async
       deliver(noticeKey(signal, workspace, i), signal)
     }
     await vi.advanceTimersByTimeAsync(1_000)
-    // At most 20 precise workspace hints + 20 process-wide hints + 11 broad refreshes.
-    expect(reread.mock.calls.length).toBeLessThanOrEqual(51)
+    // At most 20 precise workspace hints + 20 process-wide hints + 12 broad refreshes.
+    expect(reread.mock.calls.length).toBeLessThanOrEqual(52)
   })
 })
 

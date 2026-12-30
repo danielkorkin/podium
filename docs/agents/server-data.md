@@ -426,6 +426,15 @@ timestamp to answer whether the member is visible. One operational row per works
 each window's expiry, so hiding one window cannot erase another edge's window. Updates prune
 expired windows, write no change-log row, and take no workspace write lock.
 
+Every alert that something needs a person asks `modules/notify/needs-you.ts` first (POD-251): the
+browser, ntfy and e-mail follow the rule of the app's "Needs you" list, read from the rows when
+the alert is sent. Changing what that list counts means changing both. A need that no change of
+agent state announces (an offer, a review or decision with no agent asking, the end of a timed
+snooze, a question whose coordinator ended) is `notify.needs-you`, scheduled by the reactions in
+`modules/notify/reactions.ts`. It claims a notification fact before it sends, so one need alerts
+once and a crash loses an alert rather than repeating it. It reaches browsers through the
+`attention` wake-up signal: the process that holds the sockets reads the need again and shows it.
+
 A Concertmaster's opened ask (`reaction.concertmaster.ask-attention`, POD-8408) watches
 inserts of `concertmasterEntry`, so any process may write the ask. The worker re-reads the
 entry, its session and the feature, claims one notification fact per ask in the job's finish,

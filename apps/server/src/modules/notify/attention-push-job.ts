@@ -1,9 +1,9 @@
 import { asSessionId, asUserId, machinePathBasename } from '@podium/model'
-import { attentionNotice } from '../../notify'
 import { type JobKinds, jobKinds } from '../jobs/kinds'
 import { ATTENTION_PUSH } from './attention-push'
 import { NotificationDelivery, type NotificationPushers } from './delivery'
 import { queueNoticeMail } from './mail-job'
+import { agentNeed, claimTold, offerAlreadyTold } from './needs-you'
 import { DEFAULT_NOTIFICATION_PUSHERS } from './service'
 
 /** One session, no sockets or machine links. Network work is outside every transaction. */
@@ -33,8 +33,12 @@ export function defineAttentionPushJob(
       )
         return 'done'
       const name = session.name || session.title || machinePathBasename(session.cwd) || 'agent'
-      const notice = attentionNotice(name, undefined, session.agentState)
-      if (!notice || ctx.signal.aborted) return 'done'
+      // The app's own rule (POD-251): what a live coordinator answers, a snoozed agent and a
+      // finished task send nothing. A later run of `notify.needs-you` tells it if that changes.
+      const need = await agentNeed(store, sessionId, { name })
+      if (need?.kind !== 'state' || need.snoozedUntil !== undefined || ctx.signal.aborted)
+        return 'done'
+      if (await offerAlreadyTold(store, need)) return 'done'
       // A repeated crash cannot produce an unbounded sequence of irreversible sends.
       if (ctx.attempt > 2) return 'done'
       // Resolve the route before sending. Only the job's finish remains in the crash window.
@@ -46,12 +50,14 @@ export function defineAttentionPushJob(
         pushers,
       )
       await delivery.notifyExternal(
-        notice,
+        need.notice,
         ownerUserId,
         async () =>
           ctx.signal.aborted ||
           (await ctx.database.memberWindowPresence.isVisible(store.workspaceId, ownerUserId)),
       )
+      // Remembered, never asked here: every counted change of state sends.
+      await claimTold(store, sessionId, need.event)
       if (ctx.mail && session.agentState.phase !== 'errored')
         return await queueNoticeMail(
           ctx,
@@ -59,7 +65,7 @@ export function defineAttentionPushJob(
           ownerUserId,
           'agent-attention',
           sessionId,
-          session.agentState.since,
+          need.event,
           settings.notifications,
         )
       return 'done'

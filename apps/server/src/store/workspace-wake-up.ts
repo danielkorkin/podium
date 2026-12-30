@@ -128,9 +128,20 @@ export type MachineLinkWakeUpListener = (machineIds: readonly string[] | undefin
  */
 export type ClientLogLevelWakeUpListener = (names: readonly string[] | undefined) => void
 
+/**
+ * A person is to be alerted (POD-251): each name is an alert's `<source> <event>`; undefined
+ * after a reconnect. Live only: a lost one is an alert a browser did not show.
+ */
+export type AttentionWakeUpListener = (names: readonly string[] | undefined) => void
+
 /** The signals that carry a workspace and a list of names, each reaching its own listeners. */
-type NamedSignal = 'saved-reading' | 'machine-link' | 'client-log-level'
-const NAMED_SIGNALS: readonly NamedSignal[] = ['saved-reading', 'machine-link', 'client-log-level']
+type NamedSignal = 'saved-reading' | 'machine-link' | 'client-log-level' | 'attention'
+const NAMED_SIGNALS: readonly NamedSignal[] = [
+  'saved-reading',
+  'machine-link',
+  'client-log-level',
+  'attention',
+]
 const isNamedSignal = (signal: WakeUpSignal): signal is NamedSignal =>
   (NAMED_SIGNALS as readonly WakeUpSignal[]).includes(signal)
 
@@ -141,7 +152,8 @@ const isNamedSignal = (signal: WakeUpSignal): signal is NamedSignal =>
  * (POD-8106: credentials are no client records, so no log row says so); `saved-reading`, a
  * saved reading's value changed (POD-8050); `machine-link`, a machine's link row was written
  * or deleted (POD-8050); `client-log-level`, a client app's log level or its socket holder's
- * answer was saved (POD-8164); `workspace-state`, a workspace's suspensions changed (POD-8490). Each
+ * answer was saved (POD-8164); `attention`, a person's browsers have an alert to show
+ * (POD-251); `workspace-state`, a workspace's suspensions changed (POD-8490). Each
  * reaches only its own listeners.
  */
 export type WakeUpSignal =
@@ -155,6 +167,7 @@ export type WakeUpSignal =
   | 'saved-reading'
   | 'machine-link'
   | 'client-log-level'
+  | 'attention'
   | 'workspace-state'
 
 /**
@@ -287,6 +300,12 @@ export interface WorkspaceWakeUps {
     listener: ClientLogLevelWakeUpListener,
   ): () => void
   publishClientLogLevels(workspaceId: WorkspaceId, names: readonly string[]): void
+  /**
+   * An alert the background worker decided on (POD-251) reaches the browsers through the process
+   * that holds their sockets. It has no log row; the listener reads the need again.
+   */
+  subscribeAttention(workspaceId: WorkspaceId, listener: AttentionWakeUpListener): () => void
+  publishAttention(workspaceId: WorkspaceId, names: readonly string[]): void
   /** Stop the poll and the transport. Idempotent. */
   close(): Promise<void>
 }
@@ -743,6 +762,14 @@ export class WakeUpHub implements WorkspaceWakeUps {
 
   publishClientLogLevels(workspaceId: WorkspaceId, names: readonly string[]): void {
     this.publishNamed('client-log-level', workspaceId, names)
+  }
+
+  subscribeAttention(workspaceId: WorkspaceId, listener: AttentionWakeUpListener): () => void {
+    return this.subscribeNamed('attention', workspaceId, listener)
+  }
+
+  publishAttention(workspaceId: WorkspaceId, names: readonly string[]): void {
+    this.publishNamed('attention', workspaceId, names)
   }
 
   private subscribeNamed(

@@ -7,14 +7,13 @@
       "variant": "minimal",
       "wire": {
         "type": "attentionEvent",
-        "sessionId": "sessionId",
         "title": "title",
         "body": "body"
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"type\":\"attentionEvent\",\"sessionId\":\"sessionId\",\"title\":\"title\",\"body\":\"body\"}"
+      "encoded": "{\"type\":\"attentionEvent\",\"title\":\"title\",\"body\":\"body\"}"
     },
     {
       "schema": "AttentionEventMessage",
@@ -22,13 +21,14 @@
       "wire": {
         "type": "attentionEvent",
         "sessionId": "sessionId",
+        "issueId": "issueId",
         "title": "title",
         "body": "body"
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"type\":\"attentionEvent\",\"sessionId\":\"sessionId\",\"title\":\"title\",\"body\":\"body\"}"
+      "encoded": "{\"type\":\"attentionEvent\",\"sessionId\":\"sessionId\",\"issueId\":\"issueId\",\"title\":\"title\",\"body\":\"body\"}"
     },
     {
       "schema": "HostMemoryBreakdown",

@@ -339,7 +339,7 @@ export const SETTINGS_PAGES: readonly SettingsPageDefinition[] = [
     group: PERSONAL_SURFACE,
     icon: Bell,
     description:
-      'How Podium reaches you when an agent needs you. Nothing is sent while you have a Podium window in front of you.',
+      'How Podium reaches you when an agent or a task needs you, by the same rule as the Needs you list: questions a coordinator answers and snoozed agents send nothing. Nothing is sent while you have a Podium window in front of you.',
     keywords: 'alerts push sounds web ntfy',
     rows: [
       row(
