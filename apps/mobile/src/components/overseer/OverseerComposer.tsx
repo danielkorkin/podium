@@ -46,7 +46,7 @@ export const OverseerComposer = observer(function OverseerComposer({
           placeholderTextColor={color.textFaint}
           multiline
           // The browser draws two rows by default and does not grow with the text.
-          rows={Platform.OS === 'web' ? webRows(screen.message) : undefined}
+          {...(Platform.OS === 'web' ? { rows: webRows(screen.message) } : {})}
           value={screen.message}
           onChangeText={(text) => screen.setMessage(text)}
           style={[words.input, styles.input]}
