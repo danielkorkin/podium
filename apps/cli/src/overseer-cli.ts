@@ -62,6 +62,11 @@ interface Told {
   readonly sessionId?: string
   readonly reason?: string
 }
+/** What people call the sessions and tasks of a log. A server from before it sends none. */
+export interface LogNames {
+  readonly sessions: Readonly<Record<string, string>>
+  readonly tasks: Readonly<Record<string, string>>
+}
 export interface LogEntry {
   readonly entryId: string
   readonly kind: string
@@ -73,6 +78,7 @@ export interface LogEntry {
   readonly needs?: string
   readonly options?: readonly string[]
   readonly sessionId?: string
+  readonly issueId?: string
 }
 interface Agent {
   readonly sessionId: string
@@ -115,12 +121,51 @@ const toldLine = (one: Told): string => {
   return one.ok ? `sent to ${who}` : `not sent to ${who}: ${one.reason ?? 'refused'}`
 }
 
-export const entryLine = (entry: LogEntry): string =>
-  `${entry.entryId}  ${entry.kind}${entry.state ? ` [${entry.state}]` : ''}: ${entry.body.replace(/\s+/g, ' ')}${entry.answer ? ` → ${entry.answer}` : ''}`
+/** An item as a person types it. Its whole id is a UTC time and a UUID; see {@link fullItemId}. */
+export const shortItemId = (entryId: string): string =>
+  /_([0-9a-f]{8})-/.exec(entryId)?.[1] ?? entryId
+
+/** The item a short id names, from the log. Anything else is left for the server to judge. */
+export async function fullItemId(
+  client: { readonly overseer: { readonly log: Read } },
+  given: string,
+) {
+  if (!/^[0-9a-f]{8}$/.test(given)) return given
+  const log = (await client.overseer.log.query({ limit: 500 })) as {
+    entries: readonly LogEntry[]
+    items?: readonly LogEntry[]
+  } | null
+  const ids = new Set(
+    [...(log?.entries ?? []), ...(log?.items ?? [])].map(({ entryId }) => entryId),
+  )
+  const named = [...ids].filter((id) => shortItemId(id) === given)
+  return named.length === 1 && named[0] ? named[0] : given
+}
+
+/** What an entry is about, by the names people use; a session without one by its id. */
+const aboutText = (
+  { sessionId, issueId }: LogEntry,
+  names: LogNames | undefined,
+  ids = false,
+): string => {
+  const name = sessionId && names?.sessions[sessionId]
+  const about = [
+    name ? `“${name}”` : undefined,
+    sessionId && (ids || !name) ? `session ${sessionId}` : undefined,
+    issueId && names?.tasks[issueId],
+  ].filter(Boolean)
+  return about.length > 0 ? ` (${about.join(', ')})` : ''
+}
+
+/** One line of a log, at the reader's time. `ids`: with the session's id, for one who acts on it. */
+export const entryLine = (entry: LogEntry, names: LogNames | undefined, ids = false): string => {
+  const about = aboutText(entry, names, ids)
+  return `${shownTime(entry.createdAt)}  ${shortItemId(entry.entryId)}  ${entry.kind}${entry.state ? ` [${entry.state}]` : ''}: ${entry.body.replace(/\s+/g, ' ')}${entry.answer ? ` → ${entry.answer}` : ''}${about}`
+}
 
 /** An item that waits for the person, with all they need to answer it. */
-export const itemLines = (item: LogEntry): string[] => [
-  `${item.entryId}  ${item.kind}: ${item.body.replace(/\s+/g, ' ')}${item.sessionId ? ` (session ${item.sessionId})` : ''}`,
+export const itemLines = (item: LogEntry, names?: LogNames): string[] => [
+  `${shortItemId(item.entryId)}  ${item.kind}: ${item.body.replace(/\s+/g, ' ')}${aboutText(item, names)}`,
   ...(item.why ? [`  why: ${item.why.replace(/\s+/g, ' ')}`] : []),
   ...(item.options?.length
     ? [`  ${item.options.map((option, n) => `${n + 1}) ${option}`).join('  ')}`]
@@ -193,7 +238,7 @@ const promptsText = ({ yours, held }: Prompts): string =>
     ]),
     '',
     held.length > 0 ? 'Held for the person:' : 'Held for the person: none',
-    ...held.flatMap(itemLines),
+    ...held.flatMap((item) => itemLines(item)),
   ].join('\n')
 
 const statusText = (status: Status): string =>
@@ -202,7 +247,7 @@ const statusText = (status: Status): string =>
     `agents: ${status.agents.working} working, ${status.agents.idle} idle, ${status.agents.stuck} stuck`,
     `for the overseer to decide: ${status.prompts}`,
     status.items.length > 0 ? 'waits for the person:' : 'waits for the person: nothing',
-    ...status.items.flatMap(itemLines).map((line) => `  ${line}`),
+    ...status.items.flatMap((item) => itemLines(item)).map((line) => `  ${line}`),
     ...(status.instructions ? ['the person’s instructions:', status.instructions] : []),
   ].join('\n')
 
@@ -328,7 +373,10 @@ export async function runOverseerCli(
           occurrences.some(({ key }) => key !== 'item' && key !== 'json')
         )
           throw new OverseerCliError('block --item raises what is held; it takes nothing else')
-        return shown(await submit({ item }, 'raise the item'), `blocked: ${item}`)
+        return shown(
+          await submit({ item: await fullItemId(client, item) }, 'raise the item'),
+          `blocked: ${item}`,
+        )
       }
       const [text] = words('what is needed')
       const why = value('why')
@@ -340,11 +388,14 @@ export async function runOverseerCli(
         { text, why, ...(options.length > 0 ? { options } : {}), ...about() },
         'leave the item',
       )
-      return shown(result, `blocked: ${result.item}`)
+      return shown(result, `blocked: ${shortItemId(result.item)}`)
     }
     case 'clear': {
       const [item] = words('an item from `podium overseer log`')
-      return shown(await submit({ item }, 'clear the item'), `cleared: ${item}`)
+      return shown(
+        await submit({ item: await fullItemId(client, item ?? '') }, 'clear the item'),
+        `cleared: ${item}`,
+      )
     }
     case 'hold': {
       const [id] = words('the id of the prompt')
@@ -392,15 +443,22 @@ export async function runOverseerCli(
     case 'log': {
       words()
       const since = value('since')
-      const log = (await client.overseer.log.query(since ? { since } : {})) as {
+      const log = (await client.overseer.log.query(
+        since ? { since: await fullItemId(client, since) } : {},
+      )) as {
         entries: LogEntry[]
+        names?: LogNames
       } | null
-      return shown(log, log?.entries.map(entryLine).join('\n') || 'nothing logged yet')
+      return shown(
+        log,
+        log?.entries.map((entry) => entryLine(entry, log.names, true)).join('\n') ||
+          'nothing logged yet',
+      )
     }
     default: {
       const [text] = words('a text')
       const result = await submit<{ item: string }>({ text, ...about() }, 'write to the log')
-      return shown(result, `logged: ${result.item}`)
+      return shown(result, `logged: ${shortItemId(result.item)}`)
     }
   }
 }

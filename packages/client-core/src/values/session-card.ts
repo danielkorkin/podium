@@ -1,5 +1,5 @@
 import type { SessionId } from '@podium/model'
-import { machinePathBasename } from '@podium/model'
+import { machinePathBasename, OVERSEER_ROLE } from '@podium/model'
 import { issueRefText } from '@podium/protocol'
 import { relativeAgeText } from '../age'
 import { type AttentionGroup, attentionGroup, attentionSummary } from '../focus'
@@ -75,10 +75,10 @@ export function normalizeTitle(title: string): string {
 
 /** The display name for a session anywhere in the UI: user-set name beats the
  *  live title; a still-unstarted session reads "New session" (its kind already
- *  rides on the adjacent icon) rather than echoing the harness's boot title. */
-export function sessionDisplayName(
-  session: Pick<SessionView, 'name' | 'title' | 'agentKind' | 'cwd'>,
-): string {
+ *  rides on the adjacent icon) rather than echoing the harness's boot title. An overseer is no
+ *  agent of a task: it is called what it is. */
+export function sessionDisplayName(session: SessionView): string {
+  if (session.role === OVERSEER_ROLE) return 'Overseer'
   if (isUnstartedSession(session)) return 'New session'
   return session.name?.trim() || normalizeTitle(session.title) || 'untitled'
 }

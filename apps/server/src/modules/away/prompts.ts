@@ -314,7 +314,8 @@ export function choicesOfSpec(spec: InteractionAskSpec): readonly (readonly stri
 /** The prompt as the overseer is told of it. Everything an agent wrote in it is cut to size. */
 export function promptLines(prompt: AwayPrompt): string[] {
   const { row } = prompt
-  const title = row.title ? ` ("${firstLine(row.title, 80)}")` : ''
+  const name = row.name || row.title
+  const title = name ? ` ("${firstLine(name, 80)}")` : ''
   const task = row.issueId ? `, task ${row.issueId}` : ''
   if ('offer' in prompt)
     return [

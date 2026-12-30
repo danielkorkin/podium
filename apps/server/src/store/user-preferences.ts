@@ -104,6 +104,14 @@ const preferenceValue = prepared((db, t) =>
     .prepare(),
 )
 
+const preferenceTime = prepared((db, t) =>
+  db
+    .select({ updatedAt: t.userPreferences.updatedAt })
+    .from(t.userPreferences)
+    .where(onePreference(t))
+    .prepare(),
+)
+
 const preferencePlaceholders = {
   userId: sql.placeholder('userId'),
   key: sql.placeholder('key'),
@@ -236,6 +244,12 @@ export class UserPreferencesRepository {
    * write are indistinguishable — and a permissive write would let an
    * instance-tier path grow a per-user row that shadows the singleton.
    */
+  /** When this person last chose this path; absent: never. */
+  async chosenAt(userId: UserId, key: string): Promise<string | undefined> {
+    if (!isPersonalPreferenceKey(key)) return undefined
+    return (await preferenceTime(this.db).get({ userId, key }))?.updatedAt
+  }
+
   async set(userId: UserId, key: string, value: unknown, updatedAt: string): Promise<void> {
     if (!isPersonalPreferenceKey(key)) {
       throw new Error(

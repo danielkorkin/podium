@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import { resolvePlan } from './cli'
-import { helpText, OverseerCliError, type OverseerClient, runOverseerCli } from './overseer-cli'
+import {
+  helpText,
+  OverseerCliError,
+  type OverseerClient,
+  runOverseerCli,
+  shownTime,
+} from './overseer-cli'
 
 function client(result: unknown = { ok: true }) {
   const submit = vi.fn(async (_envelope: { command: string; input: unknown }) => ({
@@ -97,12 +103,28 @@ describe('podium overseer', () => {
   })
 
   it('shows the log with the id of every item', async () => {
-    const entry = { entryId: 'e1', kind: 'blocked', body: 'A key', createdAt: '', state: 'open' }
+    const createdAt = '2026-12-29T18:00:00.000Z'
+    const entry = { entryId: 'e1', kind: 'blocked', body: 'A key', createdAt, state: 'open' }
     const c = client({ entries: [entry] })
     expect(await runOverseerCli(['log', '--since', 'e0'], c.value)).toBe(
-      'e1  blocked [open]: A key',
+      `${shownTime(createdAt)}  e1  blocked [open]: A key`,
     )
     expect(c.log).toHaveBeenCalledWith({ since: 'e0' })
+  })
+
+  it('shows names and local times, and takes the short id it shows', async () => {
+    const createdAt = '2026-12-29T18:00:00.000Z'
+    const entryId = `${createdAt}_1a2b3c4d-0000-4000-8000-000000000000`
+    const entry = { entryId, kind: 'moved', body: 'On', createdAt, sessionId: 's1', issueId: 'i1' }
+    const names = { sessions: { s1: 'Checkout page' }, tasks: { i1: 'KEL-7' } }
+    const c = client({ entries: [entry], names })
+    const text = await runOverseerCli(['log'], c.value)
+    expect(text).toBe(
+      `${shownTime(createdAt)}  1a2b3c4d  moved: On (“Checkout page”, session s1, KEL-7)`,
+    )
+    expect(text).not.toContain('Z')
+    await runOverseerCli(['clear', '1a2b3c4d'], c.value)
+    expect(c.submit.mock.calls.at(-1)?.[0].input).toEqual({ item: entryId })
   })
 
   it('shows the agents, and what waits for a decision with its ids', async () => {

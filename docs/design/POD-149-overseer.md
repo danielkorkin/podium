@@ -42,7 +42,9 @@ person, held by a unique index. The `away.watch` job keeps working from rows and
   once, told to go on, and replaced when it is still stuck two minutes later. The message follows at the
   look after the interrupt ended, because the mark an interrupt leaves takes back a queued message older
   than it; what that mark took is sent again. It has auto-continue's sender, the only one besides the
-  person that is typed into a terminal whose turn failed; with auto-continue on, none is sent. A used-up plan takes no
+  person that is typed into a terminal whose turn failed; with auto-continue on, none is sent. It is taken back once
+  the overseer works again without it. Turned off and on again within one look after the third start, away
+  mode begins a new run. A used-up plan takes no
   start: it waits for the reset.
 - *End:* turning away mode off asks for the handover (`podium overseer handover`), waits up to three
   minutes, then closes the run and parks the session. Without one, Podium writes the handover from

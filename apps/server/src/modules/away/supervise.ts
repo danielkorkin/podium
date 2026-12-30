@@ -80,6 +80,14 @@ async function activityOf(store: SessionStore, row: SessionRow): Promise<number>
   return agentActivityAt(computing(row), saved.get(row.id)?.value.activityAt) ?? 0
 }
 
+/** A span and not a moment: the server does not know the reader's time zone. */
+const spanWords = (ms: number): string => {
+  const minutes = Math.max(1, Math.ceil(ms / 60_000))
+  if (minutes < 90) return `${minutes} min`
+  const hours = Math.round(minutes / 60)
+  return hours < 48 ? `${hours} hours` : `${Math.round(hours / 24)} days`
+}
+
 async function judgePlan(
   { services, row, before, now }: Examined,
   stop: string,
@@ -98,7 +106,7 @@ async function judgePlan(
     why:
       until === undefined
         ? 'its plan is used up'
-        : `its plan is used up until ${new Date(until).toISOString().slice(0, 16).replace('T', ' ')} UTC`,
+        : `its plan is used up; it resets in about ${spanWords(until - now)}`,
     stop,
     ...(until === undefined ? {} : { until }),
   }

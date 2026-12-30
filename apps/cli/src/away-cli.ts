@@ -36,8 +36,10 @@ import {
   awayLines,
   BEFORE_UPDATE,
   entryLine,
+  fullItemId,
   itemLines,
   type LogEntry,
+  type LogNames,
   policyLine,
   shownTime,
 } from './overseer-cli'
@@ -68,6 +70,7 @@ interface Log {
   readonly handover?: string
   readonly items: readonly LogEntry[]
   readonly entries: readonly LogEntry[]
+  readonly names?: LogNames
 }
 
 export function helpText(): string {
@@ -239,7 +242,10 @@ export async function runAwayCli(argv: string[], client: AwayClient): Promise<st
     }
     case 'log': {
       words()
-      const since = args.since === undefined ? {} : { since: String(args.since) }
+      const since =
+        args.since === undefined
+          ? {}
+          : { since: await fullItemId(client, String(args.since).trim()) }
       const log = (await client.overseer.log.query(since)) as Log | null
       if (!log)
         return shown(
@@ -254,7 +260,7 @@ export async function runAwayCli(argv: string[], client: AwayClient): Promise<st
           ...(log.items.length > 0
             ? [
                 'Waits for you (`podium away answer <item> "…"`):',
-                ...log.items.flatMap(itemLines),
+                ...log.items.flatMap((item) => itemLines(item, log.names)),
                 '',
               ]
             : []),
@@ -262,7 +268,7 @@ export async function runAwayCli(argv: string[], client: AwayClient): Promise<st
             ? [`Handover${log.endedAt ? `, ${shownTime(log.endedAt)}` : ''}:`, log.handover, '']
             : []),
           ...(log.entries.length > 0
-            ? log.entries.map((entry) => `${shownTime(entry.createdAt)}  ${entryLine(entry)}`)
+            ? log.entries.map((entry) => entryLine(entry, log.names))
             : ['nothing logged']),
         ].join('\n'),
       )
@@ -287,7 +293,7 @@ export async function runAwayCli(argv: string[], client: AwayClient): Promise<st
       const answered = await submitNow<{ to: 'prompt' | 'overseer' | 'session' }>(
         client,
         'overseer.answerItem',
-        { item, answer },
+        { item: await fullItemId(client, item ?? ''), answer },
         { action: 'answer the item' },
       )
       return shown(

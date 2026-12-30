@@ -140,6 +140,7 @@ export function monitorText(m: Monitor): string {
     ...(m.enabled ? [] : ['paused']),
     ...(m.once ? ['once'] : []),
     ...(m.wake ? ['wakes'] : []),
+    ...(m.deliverNotify ? ['notifies the phone'] : []),
     ...(m.groupMs === undefined ? [] : [`every ${spanText(m.groupMs)} at most`]),
     ...(m.expiresAt ? [`until ${m.expiresAt}`] : []),
     ...(m.deliverNudge || m.deliverNotify ? [] : ['silent']),

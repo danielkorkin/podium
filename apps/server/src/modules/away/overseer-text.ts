@@ -10,9 +10,10 @@
 import type { AwayPolicy } from '@podium/model'
 import type { OverseerEntryRow } from '../../store/overseer'
 import type { SessionRow } from '../../store/types'
+import type { LogNames } from '../overseer/names'
 
 export interface Waiting {
-  readonly row: Pick<SessionRow, 'id' | 'title' | 'issueId'>
+  readonly row: Pick<SessionRow, 'id' | 'name' | 'title' | 'issueId'>
   /** Names the stop: a later one of the same session differs. */
   readonly stop: string
   readonly why: string
@@ -62,10 +63,10 @@ const oneLine = (text: string, max: number): string => {
 }
 
 const waitingLines = (waiting: readonly Waiting[]): string[] =>
-  waiting.map(
-    ({ row, why }) =>
-      `- session ${row.id}${row.title ? ` ("${oneLine(row.title, 80)}")` : ''}${row.issueId ? `, task ${row.issueId}` : ', no task'}: ${why}`,
-  )
+  waiting.map(({ row, why }) => {
+    const name = row.name || row.title
+    return `- session ${row.id}${name ? ` ("${oneLine(name, 80)}")` : ''}${row.issueId ? `, task ${row.issueId}` : ', no task'}: ${why}`
+  })
 
 const entryLines = (entries: readonly OverseerEntryRow[]): string[] =>
   entries.map((entry) => {
@@ -160,13 +161,12 @@ export const wordsBody = (words: OverseerWords): string =>
   ].join('\n')
 
 /** To an overseer that hung: nobody else can tell it why its turn ended. */
-export const stuckBody = (why: string, lost: readonly string[] = []): string =>
-  [
-    `You could not go on: ${why}. That turn is over, and nobody is there to help with it, so do not try the same again: a tool that asks for permission stops you. Go on with your job. \`podium overseer prompts\` lists what you have to decide, \`podium overseer agents --stuck\` whom to look at. If you hang again, Podium replaces you.`,
-    ...(lost.length > 0
-      ? ['', 'Podium sent you this meanwhile, and it did not reach you:', '', lost.join('\n\n')]
-      : []),
-  ].join('\n')
+export const stuckBody = (why: string): string =>
+  `You could not go on: ${why}. That turn is over, and nobody is there to help with it, so do not try the same again: a tool that asks for permission stops you. Go on with your job. \`podium overseer prompts\` lists what you have to decide, \`podium overseer agents --stuck\` whom to look at. If you hang again, Podium replaces you.`
+
+/** What an interrupt took back before the overseer read it. */
+export const lostBody = (lost: readonly string[]): string =>
+  ['This was sent to you while you could not go on, and did not reach you:', '', ...lost].join('\n')
 
 export interface UnreadWords {
   readonly given: readonly OverseerEntryRow[]
@@ -296,14 +296,24 @@ export const RETURNED_BODY = `The person is back and has turned off away mode. $
 /** So they are when the time they set is up, back or not. */
 export const TIME_IS_UP_BODY = `Away mode has ended at the time the person set. They may not be back yet. ${HANDOVER_ASKED}`
 
+/** For the person: what they call things, and no times, which would be the server's. */
+const plainLines = (entries: readonly OverseerEntryRow[], names: LogNames): string[] =>
+  entries.map((entry) => {
+    const about = [
+      entry.sessionId ? names.sessions[entry.sessionId] : undefined,
+      entry.issueId ? names.tasks[entry.issueId] : undefined,
+    ].filter(Boolean)
+    return `- ${entry.kind}: ${oneLine(entry.body, 300)}${about.length > 0 ? ` (${about.join(', ')})` : ''}`
+  })
+
 /** The handover Podium writes when the overseer left none. */
-export function handoverFromLog(entries: readonly OverseerEntryRow[]): string {
+export function handoverFromLog(entries: readonly OverseerEntryRow[], names: LogNames): string {
   if (entries.length === 0) return 'Nothing was recorded while you were away.'
   const waits = entries.filter((entry) => entry.state === 'open')
   const rest = entries.filter((entry) => entry.state !== 'open')
   const text = [
-    ...(waits.length > 0 ? ['Waits for you:', ...entryLines(waits), ''] : []),
-    ...(rest.length > 0 ? ['What happened:', ...newestLines(entryLines(rest), 12_000)] : []),
+    ...(waits.length > 0 ? ['Waits for you:', ...plainLines(waits, names), ''] : []),
+    ...(rest.length > 0 ? ['What happened:', ...newestLines(plainLines(rest, names), 12_000)] : []),
   ].join('\n')
   return text.length > HANDOVER_MAX_CHARS ? text.slice(0, HANDOVER_MAX_CHARS) : text.trimEnd()
 }

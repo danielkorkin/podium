@@ -39,6 +39,7 @@ import {
 } from '../away/prompts'
 import { overseerEntryWireOf } from '../away/records'
 import { type AwayWatch, awayWatchOf, troubleOf } from '../away/watch-state'
+import { type LogNames, namesIn } from './names'
 
 export interface OverseerReadPorts {
   readonly store: SessionStore
@@ -225,7 +226,7 @@ export async function overseerAgents(
       const prefix = issue ? prefixOf(issue.repoPath) : undefined
       return {
         sessionId: row.id,
-        ...(row.title ? { title: firstLine(row.title, 80) } : {}),
+        ...(row.name || row.title ? { title: firstLine(row.name || row.title, 80) } : {}),
         ...(issue
           ? {
               issueId: issue.id,
@@ -383,11 +384,15 @@ export const OverseerLogInput = z
 export interface OverseerLogAnswer {
   readonly runId: string
   readonly entries: readonly OverseerEntryWire[]
+  /** What people call the sessions and tasks of `entries`. */
+  readonly names: LogNames
 }
+
+type LogStore = Pick<SessionStore, 'overseer' | 'sessions' | 'issues' | 'repos'>
 
 /** One page of a run's log, oldest first. */
 async function logOf(
-  store: Pick<SessionStore, 'overseer'>,
+  store: LogStore,
   run: OverseerRunRow,
   { since, limit = 100 }: z.infer<typeof OverseerLogInput>,
 ): Promise<OverseerLogAnswer> {
@@ -397,12 +402,16 @@ async function logOf(
     since === undefined
       ? entries.slice(-limit)
       : entries.filter((entry) => entry.id > since).slice(0, limit)
-  return { runId: run.id, entries: page.map(overseerEntryWireOf) }
+  return {
+    runId: run.id,
+    entries: page.map(overseerEntryWireOf),
+    names: await namesIn(store, page),
+  }
 }
 
 /** The calling overseer's own log; also while it writes its handover. */
 export async function overseerLog(
-  store: Pick<SessionStore, 'overseer'>,
+  store: LogStore,
   caller: { readonly sessionId: SessionId; readonly person: UserId },
   input: z.infer<typeof OverseerLogInput>,
 ): Promise<OverseerLogAnswer | undefined> {
@@ -426,11 +435,14 @@ export async function personLog(
 ): Promise<PersonLogAnswer | null> {
   const run = (await store.overseer.openRun(person)) ?? (await store.overseer.lastHandover(person))
   if (run === undefined) return null
+  const log = await logOf(store, run, input)
+  const items = await itemsOf(store, run)
   return {
-    ...(await logOf(store, run, input)),
+    ...log,
+    names: await namesIn(store, [...log.entries, ...items]),
     startedAt: run.startedAt,
     ...(run.endedAt !== null ? { endedAt: run.endedAt } : {}),
     ...(run.handover !== null ? { handover: run.handover } : {}),
-    items: await itemsOf(store, run),
+    items,
   }
 }

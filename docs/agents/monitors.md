@@ -122,7 +122,7 @@ use `status`, `agents`, `prompts` and `log`. `podium overseer --help` has every 
 | `block "…" --why "…" [--option "…"]…` | Leave what only the person can do. It may reach their phone |
 | `block --item <item>` | Raise something held to blocked |
 | `clear <item>` | Close an item that does not need the person any more |
-| `log [--since <item>]` | This run's log, with the id of every item |
+| `log [--since <item>]` | This run's log at your local time, with the short id of every item and the names of its session and task |
 | `handover --file <path or ->` | Leave the handover, once, when Podium asks for it |
 
 - An undecided prompt is held 20 minutes after you were told of it.

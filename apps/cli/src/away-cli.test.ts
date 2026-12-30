@@ -182,6 +182,10 @@ describe('podium away', () => {
       needs: OVERSEER_ANSWER_IN_SESSION,
     }
     const log = { items: [item], entries: [] }
+    const names = { sessions: { ses_1: 'Checkout page' }, tasks: {} }
+    const named = await runAwayCli(['log'], client(present, {}, { ...log, names }).value)
+    expect(named).toContain('(“Checkout page”)')
+    expect(named).not.toContain('ses_1')
     expect(await runAwayCli(['log'], client(present, {}, log).value)).toContain(
       `(session ses_1)\n  ${OVERSEER_ANSWER_IN_SESSION}`,
     )

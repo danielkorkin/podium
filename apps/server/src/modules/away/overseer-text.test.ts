@@ -32,7 +32,7 @@ describe('an overseer’s first message', () => {
     const prompt = overseerPrompt({
       words: { ...words, thisTime: long, standing: long },
       waiting: Array.from({ length: 20 }, (_, n) => ({
-        row: { id: asSessionId(`s${n}`), title: long, issueId: null },
+        row: { id: asSessionId(`s${n}`), name: null, title: long, issueId: null },
         stop: 'x',
         why: 'it is idle',
       })),
@@ -81,16 +81,24 @@ describe('the prompts it decides', () => {
   })
 })
 
+const NAMES = { sessions: { s1: 'Checkout page' }, tasks: { i1: 'KEL-7' } }
+
 describe('a handover from the log', () => {
   it('puts what waits for the person first, within the size a run keeps', () => {
-    const text = handoverFromLog([
-      entry('Approved its plan'),
-      entry('May I delete the old bucket?', { kind: 'asked', state: 'open' }),
-    ])
+    const text = handoverFromLog(
+      [
+        entry('Approved its plan', { sessionId: asSessionId('s1'), issueId: 'i1' as never }),
+        entry('May I delete the old bucket?', { kind: 'asked', state: 'open' }),
+      ],
+      NAMES,
+    )
+    // It is for a person: names, and no times of the server's zone.
+    expect(text).toContain('- accepted: Approved its plan (Checkout page, KEL-7)')
+    expect(text).not.toContain('2026-')
     expect(text.indexOf('old bucket')).toBeLessThan(text.indexOf('Approved its plan'))
     expect(text).toContain('Waits for you:')
     const many = Array.from({ length: 500 }, () => entry('x'.repeat(400)))
-    expect(handoverFromLog(many).length).toBeLessThanOrEqual(HANDOVER_MAX_CHARS)
-    expect(handoverFromLog([])).toContain('Nothing was recorded')
+    expect(handoverFromLog(many, NAMES).length).toBeLessThanOrEqual(HANDOVER_MAX_CHARS)
+    expect(handoverFromLog([], NAMES)).toContain('Nothing was recorded')
   })
 })

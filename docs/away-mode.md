@@ -37,10 +37,12 @@ included. For each kind you choose: Podium **accepts** the recommended option, t
 | Plans | Accept | The plan is approved |
 | Tool permissions | Accept | Allowed once, never for good |
 | Other offers | Accept | The first button that needs no text from you |
-| **Hard to undo**: a permission or an offer that merges, pushes, publishes, deploys or deletes | Overseer decides | The same, with nobody looking |
+| **Hard to undo**: a permission, an offer or a question that merges, pushes, publishes, deploys or deletes | Overseer decides | The same, with nobody looking |
 
 - **When two kinds apply, the more careful choice counts.** A permission to push is a tool permission
-  and hard to undo.
+  and hard to undo. A question counts by its own words and those of the answer that would be taken. A plan
+  is judged only as a plan, whatever it does: its long text would nearly always match. Hold plans if
+  you want to see them.
 - **Payments and sign-ins always wait for you**, whatever you choose.
 - **What has nothing to accept**, such as a question without options, goes to the Overseer, unless you
   hold that kind.
@@ -87,7 +89,8 @@ something Podium cannot answer, or when messages wait for it and it does nothing
 interrupts it once and, when that turn is over, tells it to go on. After a failed turn it is told at once;
 with auto-continue on, that does it instead. If it is still stuck 2 minutes later, Podium stops it and
 starts another, which counts as one of the three. A long turn that shows activity is not stuck. When its
-plan is used up, Podium waits and lets it go on after the reset, without a new start.
+plan is used up, Podium waits and lets it go on after the reset, without a new start. After three starts,
+turn away mode off and on again: that begins a new time away, with a new Overseer.
 
 The server enforces what it may do:
 
@@ -125,7 +128,7 @@ In a terminal:
 
 ```
 podium away status                   whether it is on, until when, how much waits
-podium away log                      what waits for you, with its ids, and what happened
+podium away log                      what waits for you, with short ids, and what happened
 podium away answer <item> "2"        an option's number, or your own words
 podium away tell "leave the docs task for me"
 ```

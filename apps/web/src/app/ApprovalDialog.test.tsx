@@ -46,6 +46,14 @@ it('names the agent and its task, and shows a monitor’s command as text by its
   )
 })
 
+it('calls the overseer what it is, whatever its session is titled', () => {
+  state.op = command
+  state.records = { session: { sessionId: 's1', agentKind: 'codex', title: '', role: 'overseer' } }
+  const { container } = render(<ApprovalDialog />)
+  expect(container.textContent).toContain('“Overseer”')
+  expect(container.textContent).not.toContain('New session')
+})
+
 it('keeps the machine of any other request, and says so when the agent is not known', () => {
   state.op = { kind: 'stop' }
   state.records = { machine: { name: 'studio' } }

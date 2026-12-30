@@ -244,6 +244,19 @@ describe('an overseer whose turn failed', () => {
     expect(await f.lines()).toEqual(lines)
     expect((await f.notices()).map((one) => one.id)).toEqual([notice!.id])
     expect(await f.says('Look at the docs')).toMatchObject({ result: { outcome: 'kept' } })
+
+    // Off and on again before a look: a new time away, with an overseer that has the words.
+    const dead = (await f.run())!
+    await f.during(ms + 6 * HOUR, async () => {
+      await f.away(false)
+      await f.away(true)
+    })
+    await f.at(ms + 6 * HOUR + 1_000)
+    const run = (await f.run())!
+    expect(run.id).not.toBe(dead.id)
+    expect(run.starts).toBe(1)
+    expect((await f.launchInput(run.sessionId!)).initialPrompt).toContain('Look at the docs')
+    expect(await f.notices()).toEqual([])
   })
 })
 
@@ -316,7 +329,7 @@ describe('an overseer whose plan is used up', () => {
     expect(await f.holds()).toBe(false)
     expect(await f.mail(f.overseer)).toEqual([])
     expect(await f.lines()).toHaveLength(1)
-    expect((await f.lines())[0]).toContain('its plan is used up until')
+    expect((await f.lines())[0]).toContain('its plan is used up; it resets in about 3 hours')
     expect(await f.notices()).toHaveLength(1)
     // What it would have decided waits for the person.
     const kept = await f.store.overseer.openItems((await f.run())!)
@@ -539,6 +552,21 @@ describe('what tells a stuck overseer to go on, on its machine', () => {
     await looks(f)
     expect(await f.trouble()).toBeUndefined()
     expect(await f.run()).toMatchObject({ starts: 1 })
+  })
+
+  it('is dropped once another message has it working again', async () => {
+    const f = await supervised()
+    await f.is('errored', 0, FAILED)
+    await looks(f)
+    const [told] = await f.rescues()
+    expect(told?.deliveryStatus).not.toBe('cancelled')
+    await f.is('working', 60_000)
+    await looks(f)
+    expect(await f.trouble()).toBeUndefined()
+    const row = await f.store.messages.getMessage(told?.id ?? '')
+    // Its machine may have it: then it is asked for it back.
+    expect(row?.retractRequestedAt ?? row?.deliveryStatus).toBeTruthy()
+    expect(row?.retractRequestedAt || row?.deliveryStatus === 'cancelled').toBeTruthy()
   })
 
   it('is left to auto-continue where the person has that on', async () => {

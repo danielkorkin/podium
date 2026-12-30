@@ -856,6 +856,13 @@ type SignInOutcome =
 /** The credential named another account; it now names the one that signed in. */
  | 'identity-changed';
 
+interface LogNames {
+    /** By session id: its name, or the title it has given itself. */
+    readonly sessions: Readonly<Record<string, string>>;
+    /** By task id: `POD-12`. */
+    readonly tasks: Readonly<Record<string, string>>;
+}
+
 /** What `cloud.capabilities` answers. */
 interface CloudMachineCapabilities {
     readonly enabled: boolean;
@@ -1454,6 +1461,8 @@ interface OverseerStatus extends AwayStatus {
 interface OverseerLogAnswer {
     readonly runId: string;
     readonly entries: readonly OverseerEntryWire[];
+    /** What people call the sessions and tasks of `entries`. */
+    readonly names: LogNames;
 }
 interface PersonLogAnswer extends OverseerLogAnswer {
     readonly startedAt: string;

@@ -45,6 +45,7 @@ import { createLogger } from '@podium/logger'
 import {
   type AwayPolicy,
   isMachinePathWithinRoot,
+  isMessagePending,
   OVERSEER_ROLE,
   type SessionId,
   type UserId,
@@ -65,6 +66,7 @@ import { closeInteractionsOfSession } from '../interactions/session-ended'
 import type { JobRunContext } from '../jobs/kinds'
 import { scheduleJob } from '../jobs/schedule'
 import { endMonitorsOf } from '../monitors/delivery'
+import { namesIn } from '../overseer/names'
 import { keepUnread, returnKeptWords, sendAgain, sendKeptWords, takeNote } from '../overseer/person'
 import { noOverseerWorks, overseerWorks } from '../overseer/push'
 import { createInterruptCommand } from '../sessions/interrupt-command'
@@ -72,6 +74,7 @@ import { spawnThroughLaunchRecord } from '../sessions/launch-submit'
 import { AWAY_ACTOR, AWAY_PREFERENCE, AWAY_UNTIL_PREFERENCE, isAwayNow } from './actor'
 import {
   handoverFromLog,
+  lostBody,
   type OverseerWords,
   overseerPrompt,
   promptsBody,
@@ -566,6 +569,7 @@ export class AwayLook {
       )
       let heard = watch?.words
       let given = watch?.given
+      if (trouble?.told && supervised.now.sessionId) await this.takeBackTold(trouble.told)
       const left = run && (await this.carryOut(run, supervised, announced, now))
       const kept = run && (supervised.stop || overseer.place) && (await this.over(run, given, now))
       if (run && overseer.place) {
@@ -791,14 +795,26 @@ export class AwayLook {
   /** The person's run. One still waiting for its handover is closed first: they left again. */
   private async openRun(now: number): Promise<OverseerRunRow> {
     const open = await this.store.overseer.openRun(this.userId)
-    if (open && open.handoverAskedAt === null) return open
+    if (open && open.handoverAskedAt === null && !(await this.isNewTime(open))) return open
     return await this.ctx.checkpoint(async () => {
-      if (open) await this.closeRun(open, now)
+      if (open) {
+        await this.closeRun(open, now)
+        await overseerWorks(this.store, this.userId)
+      }
       const at = new Date(now).toISOString()
       const run = await this.store.overseer.openOrGetRun(this.userId, at)
       await takeNote(this.store, run, at)
       return run
     })
+  }
+
+  /** The run has no overseer any more, and the person turned away mode on after that: they left
+   *  again within one look, and a new time away has starts of its own. */
+  private async isNewTime(run: OverseerRunRow): Promise<boolean> {
+    const trouble = this.state.run?.runId === run.id ? this.state.run.trouble : undefined
+    if (trouble?.kind !== 'gone' || run.starts < OVERSEER_STARTS) return false
+    const chosen = await this.store.settings.userPreferences.chosenAt(this.userId, AWAY_PREFERENCE)
+    return chosen !== undefined && Date.parse(chosen) > trouble.at
   }
 
   /** Whether the run's overseer is able to work, and what to do when it is not. `before`: what the
@@ -938,21 +954,32 @@ export class AwayLook {
     const lost = (await this.store.messages.getMessages(trouble.waited ?? [])).filter(
       (message) => message.deliveryStatus === 'cancelled',
     )
-    await this.tellOverseer(
+    // It answers the error, as auto-continue does: no other message is typed into a session whose
+    // turn failed.
+    const told = await this.tellOverseer(
       row.id,
       `stuck\u0000${now}`,
-      stuckBody(
-        trouble.why,
-        lost.filter((message) => message.fromKind !== 'operator').map((message) => message.body),
-      ),
-      // It answers the error, as auto-continue does: no other message is typed into a session
-      // whose turn failed.
+      stuckBody(trouble.why),
       AUTO_CONTINUE_SENDER,
     )
+    const others = lost.filter((message) => message.fromKind !== 'operator')
+    if (others.length > 0)
+      await this.tellOverseer(
+        row.id,
+        `lost\u0000${now}`,
+        lostBody(others.map((message) => message.body)),
+      )
     for (const message of lost)
       if (message.fromKind === 'operator')
         await sendAgain(this.ports, this.services.away.writer, this.userId, message)
-    return trouble
+    return { ...trouble, told }
+  }
+
+  /** It works again, by another message than the one that told it to go on: that one is dropped. */
+  private async takeBackTold(told: string): Promise<void> {
+    const message = await this.store.messages.getMessage(told)
+    if (message && isMessagePending(message.deliveryStatus))
+      await this.services.messages.cancel(this.services.away.writer, told)
   }
 
   /** The session of a run is over. What the person wrote and it never read is the answer; what else
@@ -1060,12 +1087,13 @@ export class AwayLook {
     about: string,
     body: string,
     sender = AWAY_SENDER,
-  ): Promise<void> {
+  ): Promise<string> {
+    const messageId = derivedMessageId(`away-overseer\u0000${sessionId}\u0000${about}`)
     await this.services.messages.sendInTransaction(
       this.services.away.writer,
       { kind: 'system', name: sender },
       {
-        messageId: derivedMessageId(`away-overseer\u0000${sessionId}\u0000${about}`),
+        messageId,
         to: { kind: 'session', id: sessionId },
         kind: 'message',
         urgency: 'next-turn',
@@ -1073,6 +1101,7 @@ export class AwayLook {
         body,
       },
     )
+    return messageId
   }
 
   /**
@@ -1183,17 +1212,18 @@ export class AwayLook {
     return true
   }
 
+  private async handoverOf(run: OverseerRunRow): Promise<string> {
+    const entries = await this.store.overseer.entries(run)
+    return handoverFromLog(entries, await namesIn(this.store, entries))
+  }
+
   /** Close a run, with a handover from its log when it has none, and park its session. */
   private async closeRun(run: OverseerRunRow, now: number): Promise<void> {
     const watch = this.state.run?.runId === run.id ? this.state.run : undefined
     const kept = await this.over(run, watch?.given, now)
     await returnKeptWords(this.store, run, kept, new Date(now).toISOString())
     if (run.handover === null)
-      await this.store.overseer.writeHandover(
-        run.id,
-        handoverFromLog(await this.store.overseer.entries(run)),
-        'log',
-      )
+      await this.store.overseer.writeHandover(run.id, await this.handoverOf(run), 'log')
     await this.store.overseer.endRun(run.id, new Date(now).toISOString())
     if (run.sessionId) await this.dismiss(run.sessionId)
     const session = run.sessionId ? await this.store.sessions.getSession(run.sessionId) : undefined

@@ -37,6 +37,8 @@ const Trouble = z.object({
   /** What waited for it then: the same mark may take one of these. */
   waited: z.array(z.string()).optional(),
   toldAt: z.number().int().optional(),
+  /** The message that told it, taken back once it works again without having read it. */
+  told: z.string().optional(),
 })
 export type Trouble = z.infer<typeof Trouble>
 export type TroubleKind = Trouble['kind']
