@@ -480,7 +480,7 @@ export function AskUserQuestionCard({
           <span
             className={cn(
               'flex items-center gap-1.5 font-mono shell-type-micro font-medium tracking-[0.12em] uppercase',
-              readOnly ? 'text-muted-foreground/80' : 'text-primary',
+              readOnly ? 'text-text-dim' : 'text-primary',
             )}
           >
             <CircleHelp size={11} aria-hidden="true" />

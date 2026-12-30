@@ -1099,14 +1099,12 @@ button.pane-branch:hover {
 .model-token[data-provenance="requested"] button > span.truncate,
 .model-token[data-provenance="requested"] .model-token-text {
   border-bottom: 1px dotted color-mix(in oklab, currentColor 55%, transparent);
-  opacity: 0.8;
 }
 /* A model or effort change still on its way (POD-6523): the menus already show
    what was asked for, wearing the same provisional mark until it is answered. */
 /* The value only: the selector's glyph and chevron keep their own ink. */
 .model-chip[data-pending="true"] button > span.truncate {
   border-bottom: 1px dotted color-mix(in oklab, currentColor 55%, transparent);
-  opacity: 0.8;
 }
 
 @media (prefers-reduced-motion: reduce) {

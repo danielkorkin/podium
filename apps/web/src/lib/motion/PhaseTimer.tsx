@@ -31,7 +31,7 @@ export function PhaseTimer({
   sinceMs,
   baseMs = 0,
   totalMs,
-  size = 9,
+  size = 11,
   showSpinner = true,
   plainLanguage = false,
   leadingSeparator = false,
@@ -46,7 +46,7 @@ export function PhaseTimer({
   baseMs?: number
   /** Cumulative compute ms for the done `∑` stamp; omitted → renders nothing when done. */
   totalMs?: number
-  /** Font size in px: 9 sidebar rows/tabs, 10 mobile menu. */
+  /** Font size in px. The default is the shell's floor, 11 (`type-micro`). */
   size?: number
   /** False when a surrounding lifecycle lockup already owns the working icon. */
   showSpinner?: boolean

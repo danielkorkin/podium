@@ -110,7 +110,7 @@ export function ReclaimConfirmDialog({
     <AlertDialog open={titles !== null} onOpenChange={onOpenChange}>
       <AlertDialogContent className="sm:max-w-md">
         <AlertDialogHeader>
-          <div className="mb-1 flex size-8 items-center justify-center rounded-full bg-amber-500/10 text-amber-500">
+          <div className="mb-1 flex size-8 items-center justify-center rounded-full bg-warning/10 text-warning">
             <AlertTriangle size={16} aria-hidden="true" />
           </div>
           <AlertDialogTitle>
@@ -128,7 +128,7 @@ export function ReclaimConfirmDialog({
             >
               <span
                 className={
-                  consequence.tone === 'cost' ? 'mt-0.5 text-amber-500' : 'mt-0.5 text-success'
+                  consequence.tone === 'cost' ? 'mt-0.5 text-warning' : 'mt-0.5 text-success'
                 }
               >
                 {consequenceIcons[consequence.icon]}

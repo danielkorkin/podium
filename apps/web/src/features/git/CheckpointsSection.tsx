@@ -138,7 +138,7 @@ const CheckpointChanges = observer(function CheckpointChanges({
       data-testid={`checkpoint-files-${checkpoint.id}`}
     >
       {checkpoint.approximate && (
-        <p className="py-1 pr-3 text-[11px] leading-snug text-muted-foreground/80">
+        <p className="py-1 pr-3 text-[11px] leading-snug text-text-dim">
           The agent was already editing when this was saved, so it may hold some of that turn’s
           changes.
         </p>
@@ -153,7 +153,7 @@ const CheckpointChanges = observer(function CheckpointChanges({
         <div className="py-1 text-[11px] text-text-dim">The files are the same as now.</div>
       ) : (
         <>
-          <div className="py-1 text-[11px] text-muted-foreground/80">
+          <div className="py-1 text-[11px] text-text-dim">
             Restoring would change {files(answer.total)}:
           </div>
           <ul>
@@ -202,9 +202,7 @@ const CheckpointChanges = observer(function CheckpointChanges({
             >
               Restore all files…
             </Button>
-            {blocked && (
-              <span className="text-[11px] leading-snug text-muted-foreground/80">{blocked}</span>
-            )}
+            {blocked && <span className="text-[11px] leading-snug text-text-dim">{blocked}</span>}
           </div>
         </>
       )}

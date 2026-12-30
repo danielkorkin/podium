@@ -183,10 +183,7 @@ export const IssueParentRow = observer(function IssueParentRow({
           />
         </div>
       </PropertyRow>
-      <p
-        className="text-[11px] text-muted-foreground/80 leading-[1.45]"
-        data-testid="reparent-scope-note"
-      >
+      <p className="text-[11px] text-text-dim leading-[1.45]" data-testid="reparent-scope-note">
         {REPARENT_SCOPE_NOTE}
       </p>
     </div>

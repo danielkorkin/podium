@@ -713,10 +713,10 @@ const SessionState = observer(function SessionState({
         <span>{sessionWordLabel(task, session, pool)}</span>
       )}
       {word === 'working' && Number.isFinite(since) && since > 0 && (
-        <PhaseTimer phase="working" sinceMs={since} size={10} showSpinner={false} mutedWorking />
+        <PhaseTimer phase="working" sinceMs={since} showSpinner={false} mutedWorking />
       )}
       {word === 'done' && session.workingMsTotal !== undefined && (
-        <PhaseTimer phase="done" sinceMs={since} totalMs={session.workingMsTotal} size={10} />
+        <PhaseTimer phase="done" sinceMs={since} totalMs={session.workingMsTotal} />
       )}
     </span>
   )

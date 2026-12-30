@@ -301,7 +301,6 @@ function UnifiedIssueRowInner({
         phase="working"
         sinceMs={timing.sinceMs}
         baseMs={timing.baseMs ?? 0}
-        size={10.5}
         showSpinner={false}
         className="flex-none"
       />

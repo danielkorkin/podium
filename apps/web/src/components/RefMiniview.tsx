@@ -421,7 +421,7 @@ export function RefCard({
                         }
                       />
                     </DropdownMenuOwner>
-                    <span className="flex-none font-mono text-[0.88em] text-muted-foreground">
+                    <span className="flex-none font-mono text-[max(11px,0.88em)] text-muted-foreground">
                       {refToken}
                     </span>
                   </span>
@@ -912,9 +912,7 @@ function SessionSummary({ session }: { session: RefSessionLike }): JSX.Element {
         )}
       </div>
       <div className="text-[13px] font-medium leading-snug">{label}</div>
-      <div className="truncate text-[11px] text-muted-foreground/80">
-        {machinePathBasename(session.cwd)}
-      </div>
+      <div className="truncate text-[11px] text-text-dim">{machinePathBasename(session.cwd)}</div>
     </div>
   )
 }

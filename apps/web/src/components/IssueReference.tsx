@@ -96,7 +96,10 @@ export function IssueReference({
         )}
       </span>
       <span
-        className={cn('flex-none font-mono text-[0.88em] text-muted-foreground', refClassName)}
+        className={cn(
+          'flex-none font-mono text-[max(11px,0.88em)] text-muted-foreground',
+          refClassName,
+        )}
         aria-hidden="true"
       >
         {model.ref}

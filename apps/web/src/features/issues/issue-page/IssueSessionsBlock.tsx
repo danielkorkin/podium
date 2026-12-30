@@ -110,7 +110,6 @@ const SessionRosterRow = observer(function SessionRosterRow({
               sinceMs={timing.sinceMs}
               {...(timing.baseMs !== undefined ? { baseMs: timing.baseMs } : {})}
               {...(timing.totalMs !== undefined ? { totalMs: timing.totalMs } : {})}
-              size={9}
               mutedWaiting={phase !== 'waiting'}
             />
           ))}
@@ -144,7 +143,7 @@ export const OtherMemberSessionRow = observer(function OtherMemberSessionRow({
         aria-hidden="true"
         className={cn(
           'size-[7px] flex-none rounded-full',
-          live ? 'bg-emerald-500' : 'border border-muted-foreground/50',
+          live ? 'bg-live' : 'border border-muted-foreground/50',
         )}
       />
       <span className="min-w-0 flex-1 truncate text-foreground/85">{summary.title}</span>
