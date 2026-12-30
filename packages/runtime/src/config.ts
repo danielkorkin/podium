@@ -2691,9 +2691,9 @@ export function resolveInstallDir(
 
 /** Daemon-injected agent-relay endpoint for a constrained agent process (env-only —
  *  set by apps/daemon per session; never configured by the operator).
- *  PODIUM_NO_RELAY forces "act as operator / not this session" — the escape hatch used
- *  by nested subagent contexts and the hermetic test harness to shed an inherited relay
- *  (so they stop acting as the parent session).
+ *  PODIUM_NO_RELAY forces "act as operator / not this session" — for the
+ *  hermetic test harness and for an agent that drives a separate instance. The CLI refuses
+ *  it where an agent would reach its own session's instance (apps/cli session-boundary.ts).
  *  Reads the new name, falling back to the legacy PODIUM_ISSUE_RELAY for one release
  *  (in-flight sessions spawned before the cutover still carry it). */
 export function resolveAgentRelay(env: EnvSource = process.env): string | undefined {

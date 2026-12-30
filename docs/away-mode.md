@@ -41,6 +41,10 @@ something. These are instructions, not a technical barrier. One session is repor
 every 10 minutes, so a session that keeps stopping does not loop. Sessions without a task get their
 prompts answered but are not reported.
 
+Podium's own limits on agents, the overseer included, prevent accidents. The `podium` command
+refuses the switch that would let an agent act as you on the Podium that runs it. But agents run
+under your account on this computer, so one that set out to get around the limits could.
+
 If the overseer ends, Podium starts it again, three times in all. When you are back it stops, and
 its task says what moved on, what it decided for you and what still waits for you.
 

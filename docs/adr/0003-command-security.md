@@ -9,6 +9,8 @@
 - **Amended by:** [Amendment 2 — a definitive answer releases the partition](0003-command-security-amendment-2.md) (POD-5430, 2026-10-03): D23 replaces D12's last sentence; an entry holds its partition only while its outcome is unknown, and a retry goes to the back
 
 **D14 operator amendment (2026-08-11):** Multi-user reopened the host-local mint decision. The accepted interim boundary makes `mint-session` fail closed before writing when an instance contains more than one account, and retires the deliberately red schema tripwire in favor of direct guard coverage. This does not claim identity binding: a same-OS-user process can still write the database directly, so full containment requires OS/process separation.
+
+**D14 guard amendment (2026-12-29, POD-252):** Away mode runs agents with nobody watching, so the accidental path is closed: inside an agent session the CLI refuses `PODIUM_NO_RELAY=1` when the command would reach the instance that runs the session. Separate instances stay reachable. D14's decision stands: this is accident prevention, not containment. See the end of D14.
 - **Related ADRs:** ADR 1 (authority/ownership matrix — conflict rules & secret classification), ADR 2 (sync protocol — mutation identity, feed/receipt horizons, heal-keeps-outbox, `expectedRevision` token), ADR 4 (representation — optimistic overlay is not a representation role), ADR 5 (peer topology — role-specific auth strategies), ADR 6 (replica storage — outbox durability bounds; shared transactional store with cursor/overlay), ADR 7 (plane inventory — command as control-plane request/reply class), ADR 8 (package topology — `packages/commands` placement)
 
 ---
@@ -536,6 +538,18 @@ rejected for single-operator Podium:
 - Verb: `apps/cli/src/auth-cli.ts` (`podium auth mint-session`)
 - Agent use of the same path: `docs/agents/driving-podium.md` (auth section)
 - Decision record: `docs/decisions/1402-host-local-mint-trust.md`
+
+**Guard on `PODIUM_NO_RELAY` (2026-12-29, POD-252).** The switch made an agent's CLI call its
+own server as the person, and two CLI messages suggested it to agents. The CLI now refuses it in
+an agent session when the target is the session's own instance (same `instanceUuid`, or same
+server address), before it claims state or runs any subcommand
+(`apps/cli/src/session-boundary.ts`). The messages name it for separate instances only.
+
+This does not reverse the rejection of an environment check on `mint-session` above. That check
+was rejected as a security boundary, and this one is not offered as one: unsetting
+`PODIUM_AGENT_RELAY`, minting a sign-in, or calling the server directly still works. It stops an
+agent from acting as the person by habit or by following a hint. Containing an agent that means
+to do so still needs a separate OS user or a sandbox.
 
 ---
 

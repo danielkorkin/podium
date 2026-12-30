@@ -140,7 +140,16 @@ PODIUM_NO_RELAY=1 podium --instance green issue ready
 ```
 
 `PODIUM_NO_RELAY=1` discards the inherited session relay and uses the selected instance's
-direct server endpoint. It is the intentional operator escape hatch, not a sharing default.
+direct server endpoint, as the person signed in there. It is for separate instances only:
+inside an agent session the CLI refuses it (exit 2) when the command would reach the instance
+that runs the session, judged by the state root's `instanceUuid` and by the server address.
+A session can inherit `PODIUM_PORT`, so selecting another instance by name may not be enough:
+set `PODIUM_PORT` to that instance's own port. Shell sessions are the person's own terminal and
+keep the switch.
+
+The refusal prevents accidents. It is not a security boundary: an agent runs as the person's OS
+user and can still get around it on purpose
+([ADR 3 D14](../adr/0003-command-security.md)).
 
 ## Explicit sharing
 
