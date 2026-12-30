@@ -1003,15 +1003,18 @@ export function createTerminalRuntime(
       id: `ask:${observation.transitionId}`,
       sessionId: session.sessionId,
       ...kindAndPayload,
-      askedAt: observation.providerAt ?? observation.receivedAt,
+      // A restarted daemon reports a wait that began before it did.
+      askedAt:
+        observation.providerAt ??
+        (observation.provenance === 'bootstrap' ? observation.state.since : observation.receivedAt),
       source: profile?.interactionsFromHooks ? 'hook' : 'screen-classifier',
       // Even a hook-SOURCED ask is answered by typing digits into a native menu,
       // and a keystroke cannot prove which menu it acted on.
       answerable: 'keystroke-emulated',
     }
     if (session.interactions.has(interaction.id) || session.answered.has(interaction.id)) return
-    closeOpenInteractions(session, interaction.askedAt, observation.provenance, null)
-    openAsk(session, interaction, observation.provenance, observation.providerCursor)
+    closeOpenInteractions(session, interaction.askedAt, null)
+    openAsk(session, interaction, observation.providerCursor)
     if (
       interaction.kind === 'question' &&
       interaction.payload.questions.every((q) => q.options.length === 0)
@@ -1063,7 +1066,7 @@ export function createTerminalRuntime(
             session,
             { t: 'interaction', ev: { ev: 'asked', interaction: enriched } },
             interaction.askedAt,
-            observation.provenance,
+            'live',
           )
         })
         .catch(() => {
@@ -1092,7 +1095,7 @@ export function createTerminalRuntime(
     provenance: ObservationProvenance,
   ): void {
     if (state.phase !== 'needs_user') {
-      closeScreenAsk(session, state.stateObservedAt ?? state.since, provenance)
+      closeScreenAsk(session, state.stateObservedAt ?? state.since)
       return
     }
     if (state.stateSource !== 'classifier') return
@@ -1106,18 +1109,14 @@ export function createTerminalRuntime(
       source: 'screen-classifier',
       answerable: 'keystroke-emulated',
     }
-    closeOpenInteractions(session, interaction.askedAt, provenance, null)
-    openAsk(session, interaction, provenance)
+    closeOpenInteractions(session, interaction.askedAt, null)
+    openAsk(session, interaction)
     session.screenAskId = id
   }
 
   /** Close a screen-opened ask once the session left that wait. Nobody typed
    *  through the contract, so a person at the terminal answered it. */
-  function closeScreenAsk(
-    session: DriverSession,
-    at: string,
-    provenance: ObservationProvenance,
-  ): void {
+  function closeScreenAsk(session: DriverSession, at: string): void {
     const id = session.screenAskId
     if (id === undefined) return
     session.screenAskId = undefined
@@ -1129,14 +1128,21 @@ export function createTerminalRuntime(
       session,
       { t: 'interaction', ev: { ev: 'answered', id, answeredBy: 'human', at } },
       at,
-      provenance,
+      'live',
     )
   }
 
+  /**
+   * AN ASK IS ALWAYS SENT AS `live` (POD-265), its closing too: it says what is on
+   * the screen now, also when a restarted daemon read it from a bootstrap
+   * snapshot. The server refuses a `bootstrap` event of a generation it already
+   * follows, and the new driver's `adopted` always comes first, so the ask it
+   * opened again was lost and the old one, whose id only the dead daemon knew,
+   * stayed open for good.
+   */
   function openAsk(
     session: DriverSession,
     interaction: PendingInteraction,
-    provenance: ObservationProvenance,
     cursor?: ProviderCursor,
   ): void {
     session.interactions.set(interaction.id, interaction)
@@ -1149,7 +1155,7 @@ export function createTerminalRuntime(
       session,
       { t: 'interaction', ev: { ev: 'asked', interaction } },
       interaction.askedAt,
-      provenance,
+      'live',
       cursor,
     )
   }
@@ -1209,7 +1215,6 @@ export function createTerminalRuntime(
   function closeOpenInteractions(
     session: DriverSession,
     at: string,
-    provenance: ObservationProvenance,
     answeredBy: 'policy' | 'agent' | 'human' | null,
   ): void {
     session.answerScript?.cancel('the menu was resolved or replaced')
@@ -1227,7 +1232,7 @@ export function createTerminalRuntime(
               : { ev: 'answered', id, answeredBy, at },
         },
         at,
-        provenance,
+        'live',
       )
     }
   }
@@ -1653,6 +1658,8 @@ export function createTerminalRuntime(
     if (state.phase === 'idle' && activeTurnPhase(prior)) {
       session.fencedTurnEpoch = Math.max(session.fencedTurnEpoch, session.turnEpoch)
       session.epochOpen = false
+      // Before the turn's end, as in `applyObservation`.
+      if (prior === 'needs_user') closeOpenInteractions(session, at, 'human')
       emit(
         session,
         {
@@ -1840,6 +1847,14 @@ export function createTerminalRuntime(
     // (`at` is computed above, ahead of the lone-close net, so both emissions
     // share the close's own instant.)
     const turn = lifecycleFromState ? null : turnEventForObservation(observation)
+    // THE ASK CLOSES BEFORE ITS TURN DOES (POD-265). Esc at a permission prompt
+    // ends the ask and the turn in one observation, and the server refuses every
+    // ask event of a turn that has already completed: sent after it, the closing
+    // was dropped and the question stayed open.
+    if (observation.transitionKind === 'turn_terminal' && observation.nextPhase !== 'needs_user') {
+      if (observation.priorPhase === 'needs_user') closeOpenInteractions(session, at, 'human')
+      else closeScreenAsk(session, at)
+    }
     if (turn) {
       if (observation.transitionKind === 'turn_opened') session.epochOpen = true
       if (observation.transitionKind === 'turn_terminal') session.epochOpen = false
@@ -1859,11 +1874,11 @@ export function createTerminalRuntime(
 
     if (observation.nextPhase === 'needs_user') askFromObservation(session, observation)
     else if (observation.priorPhase === 'needs_user') {
-      closeOpenInteractions(session, at, observation.provenance, 'human')
+      closeOpenInteractions(session, at, 'human')
     } else {
       // The causal stream's prior phase never saw a screen-only wait, so the
       // first transition out of it (the held prompt starting) closes that ask.
-      closeScreenAsk(session, at, observation.provenance)
+      closeScreenAsk(session, at)
     }
   }
 
@@ -2765,7 +2780,7 @@ export function createTerminalRuntime(
   ): DriverSession {
     const existing = sessions.get(registration.sessionId)
     if (existing) {
-      closeOpenInteractions(existing, new Date(host.now()).toISOString(), 'live', null)
+      closeOpenInteractions(existing, new Date(host.now()).toISOString(), null)
       // A reattach hands a fresh terminal; the handed one is refreshed here so
       // no per-write lookup remains.
       existing.terminal = registration.terminal

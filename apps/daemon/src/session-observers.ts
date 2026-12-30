@@ -925,6 +925,7 @@ export function createSessionObservers(deps: SessionObserversDeps) {
       latestPrompt: null,
       terminalInterrupt: null,
       assistantOutputInRange: false,
+      waitStandsInRange: false,
       compactedInRange: false,
     }
     const bootstrapOffset = capture.boundary
@@ -957,16 +958,18 @@ export function createSessionObservers(deps: SessionObserversDeps) {
     )
     let gapPromptCount =
       bootstrapAdvanced && p?.hook_event_name !== 'UserPromptSubmit' ? capture.promptCount : 0
-    // A no-native-id UserPromptSubmit may reach us before Claude flushes its
-    // user record. Its accepted checkpoint carries the hook fingerprint; when
-    // that exact record appears after the cursor, consume it as late evidence
-    // for the already-open epoch instead of manufacturing a bootstrap epoch.
+    // A UserPromptSubmit may reach us before Claude flushes its user record. Its
+    // accepted checkpoint carries the turn's native prompt id, or the hook
+    // fingerprint when the hook named none; when that exact record appears after
+    // the cursor, consume it as late evidence for the already-open epoch instead
+    // of manufacturing a bootstrap epoch.
     let reconciledLatePrompt = false
     if (
       gapPromptCount > 0 &&
-      checkpoint?.providerPromptId?.startsWith('fingerprint:') &&
+      checkpoint?.providerPromptId &&
       capture.firstPrompt &&
-      checkpoint.providerPromptId === `fingerprint:${capture.firstPrompt.payloadFingerprint}`
+      (checkpoint.providerPromptId === capture.firstPrompt.promptId ||
+        checkpoint.providerPromptId === `fingerprint:${capture.firstPrompt.payloadFingerprint}`)
     ) {
       gapPromptCount -= 1
       reconciledLatePrompt = true
@@ -980,9 +983,21 @@ export function createSessionObservers(deps: SessionObserversDeps) {
     // The checkpoint keeps the state as observed on this machine, with its observation.
     let bootstrapState: ObservedAgentState =
       checkpoint?.turnState ?? initialAgentState(new Date().toISOString())
+    // A permission prompt still on the screen (POD-265): Claude writes the tool call
+    // after the hook that announced the prompt, so the transcript grew past the
+    // checkpoint without anyone answering. Its tail reads as a bare idle; the
+    // accepted wait is the truth, and it is what the driver asks again from.
+    const waitStands =
+      checkpoint?.turnState.phase === 'needs_user' &&
+      p?.hook_event_name !== 'UserPromptSubmit' &&
+      acceptedSameSegment &&
+      gapPromptCount === 0 &&
+      capture.waitStandsInRange
     if (
       !checkpoint ||
-      (bootstrapAdvanced && (!onlyUnflushedAcceptedPrompt || capture.compactedInRange))
+      (bootstrapAdvanced &&
+        !waitStands &&
+        (!onlyUnflushedAcceptedPrompt || capture.compactedInRange))
     ) {
       // Compaction continues the accepted turn. Fold its actual state evidence
       // over that checkpoint; a bounded tail's empty/default guess proves no

@@ -117,6 +117,21 @@ const STATE_DERIVED_SOURCES: ReadonlySet<InteractionSource> = new Set(['hook', '
  */
 const TURN_BOUNDARY_RESOLVES: ReadonlySet<InteractionKind> = new Set(['login', 'recovery'])
 
+/**
+ * A DRIVER'S ASK NO DRIVER CAN CLOSE (POD-265). A person may answer in the terminal while the
+ * daemon is down. The driver that opened the ask died with the daemon, and the new one never
+ * saw it, so no `answered` event comes. The state the daemon then reports proves it instead:
+ * the agent works again, or its turn has a known ending, later than the ask. An idle WITHOUT
+ * a verdict proves nothing (a restart's guess while the prompt may still stand), and an ask
+ * newer than the state is one whose own state is still on its way.
+ */
+function movedPast(row: InteractionRow, next: AgentRuntimeState): boolean {
+  if (row.status !== 'asked' || (row.kind !== 'question' && row.kind !== 'permission')) return false
+  if (!STATE_DERIVED_SOURCES.has(row.source)) return false
+  if (next.phase !== 'working' && !(next.phase === 'idle' && next.idle)) return false
+  return Date.parse(row.askedAt) < Date.parse(next.since)
+}
+
 /** The refusal half of {@link InteractionAnswerOutcome} — the driver's own word
  *  for why it did not apply the answer. */
 type AnswerRefusalReason = Extract<InteractionAnswerOutcome, { ok: false }>['reason']
@@ -633,7 +648,7 @@ export class InteractionService {
           input.sessionId,
           input.next,
           'the session left the asking state',
-          owns,
+          (row) => owns(row) || (driverOwned === true && movedPast(row, input.next)),
         )
         return
       }
@@ -670,6 +685,24 @@ export class InteractionService {
       // NEVER THROWS INTO THE BUS. This is an observer; a fault here must not
       // break the state-change fan-out that the badge and the inbox ride on.
       log.warn('interaction synthesis failed', { err, sessionId: input.sessionId })
+    }
+  }
+
+  /**
+   * THE FIRST STATE A RESTARTED DAEMON REPORTS (POD-265). It is stored without the reactions of
+   * a live change, and it opens nothing here. But it is the only news of an ask a person
+   * answered while the daemon was down, so an ask it proves over ({@link movedPast}) closes.
+   */
+  async onStateReplayed(sessionId: SessionId, next: AgentRuntimeState): Promise<void> {
+    try {
+      await this.closeForState(
+        sessionId,
+        next,
+        'the session left the asking state while its daemon was away',
+        (row) => movedPast(row, next),
+      )
+    } catch (err) {
+      log.warn('closing the asks a restart left behind failed', { err, sessionId })
     }
   }
 

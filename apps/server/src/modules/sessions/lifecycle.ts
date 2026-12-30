@@ -1,6 +1,7 @@
 import { createLogger } from '@podium/logger'
 import type {
   AgentKind,
+  AgentRuntimeState,
   CredentialId,
   IssueId,
   MachineId,
@@ -364,6 +365,11 @@ export class SessionLifecycle {
    * change that arrived before its item is synthesized again, now with its options.
    */
   interactionQuestionStored?: (sessionId: SessionId) => Promise<void>
+  /**
+   * A RESTARTED DAEMON'S FIRST STATE WAS STORED (POD-265), late-bound like its siblings: an ask
+   * answered in the terminal while the daemon was down closes.
+   */
+  interactionStateReplayed?: (sessionId: SessionId, next: AgentRuntimeState) => Promise<void>
   /**
    * THE RESOLUTION SINK (POD-2414), late-bound like its two siblings.
    *

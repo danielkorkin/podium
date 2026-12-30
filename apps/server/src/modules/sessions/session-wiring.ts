@@ -1347,6 +1347,9 @@ export function wireSessionLifecycle(life: SessionLifecycle, deps: SessionLifecy
     reviveParkedButAlive: (session, machineId, reason) =>
       machineReconciler.reviveParkedButAlive(session, machineId, reason),
     // THE MACHINE'S OWN PARK AND RETIRE (POD-7681): applied from its `sessionEnded` report.
+    stateReplayed: async (sessionId, next) => {
+      await bag.interactionStateReplayed?.(sessionId, next)
+    },
     retiredByMachine: (sessionId) =>
       bag.sessionKill.retiredByMachine(bag.deps.writers.daemon, sessionId),
     // A closed issue's worktree is freed once its last session is gone (POD-7674).

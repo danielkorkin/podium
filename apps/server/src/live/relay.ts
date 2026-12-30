@@ -3551,6 +3551,10 @@ export class SessionRegistry {
     sessionsSvc.interactionQuestionStored = async (sessionId) => {
       await interactions.onQuestionItemStored(sessionId, liveAnswers)
     }
+    /** An ask answered in the terminal while the daemon was down (POD-265). */
+    sessionsSvc.interactionStateReplayed = async (sessionId, next) => {
+      await interactions.onStateReplayed(sessionId, next)
+    }
     /**
      * THE RESOLUTION SINK, BOUND (POD-2414). A protocol ask answered inside the
      * harness's own UI retires here; without it the aggregate could only ever

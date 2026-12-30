@@ -1762,6 +1762,49 @@ describe('InteractionService — a contract session answers through its driver (
     expect(typedAtMenu).toEqual([[{ optionIndices: [2] }]])
   })
 
+  /** Answered in the terminal while the daemon was down: no driver is left to say so (POD-265). */
+  it.each([
+    { next: 'works again', state: { phase: 'working' as const }, open: 0 },
+    {
+      next: 'ended its turn',
+      state: { phase: 'idle' as const, idle: { kind: 'interrupted' as const } },
+      open: 0,
+    },
+    // A restart's guess, not an ending: the prompt may still be on the screen.
+    { next: 'is idle without a verdict', state: { phase: 'idle' as const }, open: 1 },
+    {
+      next: 'worked before the ask, its own state still on the way',
+      state: { phase: 'working' as const, since: '2026-09-14T23:59:59.000Z' },
+      open: 1,
+    },
+  ])('leaves $open open driver asks when the agent $next', async ({ state: moved, open }) => {
+    // A restarted daemon's first state arrives as replayed; a later one is a live change.
+    for (const replayed of [true, false]) {
+      const { svc, sessions } = harness({ structured: true, contractRouted: true })
+      await svc.onInteractionResolved({
+        sessionId: S,
+        ev: {
+          ev: 'asked',
+          interaction: {
+            id: 'ask:of-a-dead-driver',
+            sessionId: S,
+            kind: 'permission',
+            payload: { v: 1, toolName: 'Bash', canAlwaysAllow: false },
+            askedAt: '2026-09-15T00:00:00.000Z',
+            source: 'hook',
+            answerable: 'keystroke-emulated',
+          },
+        },
+      })
+      const next = state({ since: '2026-09-15T00:01:00.000Z', ...moved })
+      if (replayed) {
+        sessions.stored(S, next)
+        await svc.onStateReplayed(S, next)
+      } else await svc.onStateChanged({ sessionId: S, prev: permissionState(), next })
+      expect(await svc.listOpen(S)).toHaveLength(open)
+    }
+  })
+
   /**
    * PROSE IS NOT A MENU. A recovery ask is materialized from a failed turn: no
    * request id is held open for it, and its answer is "continue where you left

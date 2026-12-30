@@ -4667,6 +4667,61 @@ describe('interactions', () => {
     expect(answeredEvents(world)).toEqual([expect.objectContaining({ answeredBy: 'human' })])
   })
 
+  it('closes the ask before the turn it ends, so the server still takes it [POD-265]', async () => {
+    const world = makeWorld()
+    const session = await world.runtime.driverFor('claude-code', CLAUDE).create(SPEC)
+    const sessionId = session.binding.sessionId
+    const need = { kind: 'permission' as const, summary: 'Bash' }
+    const since = '2026-08-14T00:00:00.000Z'
+    world.observe(sessionId, { transitionKind: 'turn_opened' })
+    world.observe(sessionId, {
+      transitionKind: 'needs_user',
+      priorPhase: 'working',
+      nextPhase: 'needs_user',
+      state: { phase: 'needs_user', since, nativeSubagentCount: 0, need },
+    })
+    // Esc at the prompt: the ask and the turn end in one observation.
+    world.observe(sessionId, {
+      transitionKind: 'turn_terminal',
+      priorPhase: 'needs_user',
+      nextPhase: 'idle',
+      state: { phase: 'idle', since, nativeSubagentCount: 0, idle: { kind: 'interrupted' } },
+    })
+    const order = world.frames.flatMap((frame) =>
+      frame.type === 'runtimeEvent' && (frame.event.t === 'turn' || frame.event.t === 'interaction')
+        ? [frame.event.ev.ev]
+        : [],
+    )
+    expect(order).toEqual(['started', 'asked', 'answered', 'completed'])
+  })
+
+  it('asks again as live from the snapshot of a restarted daemon [POD-265]', async () => {
+    const world = makeWorld()
+    const session = await world.runtime.driverFor('claude-code', CLAUDE).create(SPEC)
+    const since = '2026-08-13T23:00:00.000Z'
+    world.observe(session.binding.sessionId, {
+      transitionKind: 'snapshot',
+      provenance: 'bootstrap',
+      providerAt: null,
+      priorPhase: 'unknown',
+      nextPhase: 'needs_user',
+      state: {
+        phase: 'needs_user',
+        since,
+        nativeSubagentCount: 0,
+        need: { kind: 'permission', summary: 'Bash' },
+      },
+    })
+    const asked = world.frames.flatMap((frame) =>
+      frame.type === 'runtimeEvent' && frame.event.t === 'interaction' ? [frame.event] : [],
+    )
+    expect(asked).toHaveLength(1)
+    // The server refuses a `bootstrap` event once the new driver's `adopted` is in.
+    expect(asked[0]?.provenance).toBe('live')
+    // It has waited since it was asked, not since the daemon came back.
+    expect(asked[0]?.at).toBe(since)
+  })
+
   /**
    * A DIALOG ONLY THE SCREEN CAN SEE (POD-4632). Claude's first-run folder
    * trust runs before any hook or transcript exists, so the tracked state is

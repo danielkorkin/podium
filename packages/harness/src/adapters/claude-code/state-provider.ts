@@ -811,7 +811,13 @@ export class ClaudeCausalObserver {
     if (!this.bootstrapped || !this.epochOpen || this.closing) return null
     const phase = this.state.phase
     if (evidence.kind === 'marker') {
-      if (phase !== 'working' && phase !== 'compacting' && phase !== 'needs_user') return null
+      // A bare idle is a restart's guess from the transcript tail, not an ending
+      // (see {@link inheritedTurnUnproven}): the turn is still open, so its own
+      // interrupt record ends it. An idle with a verdict is a conclusion. [POD-265]
+      const unproven = phase === 'idle' && this.state.idle === undefined
+      if (phase !== 'working' && phase !== 'compacting' && phase !== 'needs_user' && !unproven) {
+        return null
+      }
       if (!this.interruptNamesOpenTurn(evidence)) return null
     } else {
       if (phase !== 'working' || evidence.turnEpoch !== this.turnEpoch || evidence.answered) {
@@ -949,6 +955,8 @@ export interface ClaudePromptEvidence {
   payloadFingerprint: string
   origin: ObservationInputOrigin
   hasAssistantOutputAfter: boolean
+  /** The turn Claude stamped the record with: the `prompt_id` of that turn's hooks. */
+  promptId: string | null
 }
 
 /** Claude's record of a queued prompt it ran as a turn
@@ -1045,6 +1053,15 @@ export interface ClaudeTranscriptCapture {
   terminalInterrupt: ClaudeInterruptRecord | null
   /** Whether Claude wrote any output record in that same range. */
   assistantOutputInRange: boolean
+  /**
+   * Whether the scanned range leaves a wait that was open at its start open. Claude
+   * writes the tool call it asks about AFTER it posts the PermissionRequest hook, so
+   * the call alone says nothing about the answer. Every way out of the wait (a
+   * result, a refusal, an interrupt) writes a user record. A prompt is not counted
+   * here: whether it is this turn's own or a later one is the caller's to tell
+   * from {@link prompts} and {@link firstPrompt}. [POD-265]
+   */
+  waitStandsInRange: boolean
   /** Whether the scanned range includes compaction context. */
   compactedInRange: boolean
 }
@@ -1170,6 +1187,7 @@ function collectClaudePromptEvidence(
     payloadFingerprint: fingerprintPromptPayload(prompt.payload),
     origin: prompt.origin,
     hasAssistantOutputAfter: false,
+    promptId: str(record.promptId) ?? null,
   }
   accumulator.count += 1
   accumulator.first ??= evidence
@@ -1338,6 +1356,14 @@ function conversationalTexts(record: Record<string, unknown>): string[] | null {
   return visible ? texts : null
 }
 
+function callsTool(record: Record<string, unknown>): boolean {
+  const content = (record.message as { content?: unknown } | undefined)?.content
+  return (
+    Array.isArray(content) &&
+    content.some((block) => (block as { type?: unknown } | null)?.type === 'tool_use')
+  )
+}
+
 /**
  * How a range of the transcript ends, for reading a user interrupt (POD-4633).
  * It walks the same range as the prompt scan — from where the open turn began —
@@ -1348,6 +1374,7 @@ function conversationalTexts(record: Record<string, unknown>): string[] | null {
 function createTurnEndReader() {
   let last: ClaudeRecordRow | null = null
   let assistantOutput = false
+  let answered = false
   let compaction: ClaudeRecordRow | null = null
   return {
     add(row: ClaudeRecordRow): void {
@@ -1359,7 +1386,10 @@ function createTurnEndReader() {
         return
       }
       if (row.record.type === 'assistant') assistantOutput = true
-      if (conversationalTexts(row.record)) last = row
+      if (conversationalTexts(row.record)) {
+        last = row
+        if (row.record.type === 'user' && !promptPayload(row.record)) answered = true
+      }
     },
     bootEvents(tail: Record<string, unknown>[]): AgentStateEvent[] {
       // A large summary can displace the turn's final answer or interrupt from
@@ -1382,7 +1412,7 @@ function createTurnEndReader() {
     },
     result(): Pick<
       ClaudeTranscriptCapture,
-      'terminalInterrupt' | 'assistantOutputInRange' | 'compactedInRange'
+      'terminalInterrupt' | 'assistantOutputInRange' | 'waitStandsInRange' | 'compactedInRange'
     > {
       const texts = last ? conversationalTexts(last.record) : null
       const interrupted =
@@ -1397,6 +1427,10 @@ function createTurnEndReader() {
             ? { recordBoundary: last.boundary, promptId: str(last.record.promptId) ?? null }
             : null,
         assistantOutputInRange: assistantOutput,
+        waitStandsInRange:
+          !answered &&
+          compaction === null &&
+          (last === null || last.record.type === 'user' || callsTool(last.record)),
         compactedInRange: compaction !== null,
       }
     },

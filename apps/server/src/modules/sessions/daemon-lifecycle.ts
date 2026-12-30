@@ -124,6 +124,8 @@ export interface SessionDaemonLifecyclePorts {
    * nothing to the machine (`SessionKill.retiredByMachine`).
    */
   retiredByMachine?(sessionId: SessionId): Promise<void>
+  /** A replayed state was stored: close an ask it proves over (POD-265). */
+  stateReplayed?(sessionId: SessionId, next: AgentRuntimeState): Promise<void>
   /** A `session.run` of the session is open and its machine has not reported it started. */
   runNotStarted?(sessionId: SessionId): Promise<boolean>
   /** A sandbox can lose its PTY before reporting that it parked. */
@@ -794,8 +796,12 @@ export class SessionDaemonLifecycle {
     }
     return async () => {
       this.broadcastSessions()
-      // Replayed history is stored and causes nothing (the observation path's snapshot rule).
-      if (report.replayed === true) return
+      // Replayed history is stored and causes nothing (the observation path's snapshot rule),
+      // but for an ask that ended while the daemon was down: nothing else reports that.
+      if (report.replayed === true) {
+        await this.ports.stateReplayed?.(sessionId, next)
+        return
+      }
       await this.agentStateReactions(
         session,
         prev,

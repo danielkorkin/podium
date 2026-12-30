@@ -1514,10 +1514,12 @@ describe('Claude causal daemon emission', () => {
     try {
       // Each round is a daemon restart over the same stored checkpoint.
       for (let restart = 0; restart < 5; restart++) {
-        const captureTranscript = vi.fn(async (...args: Parameters<typeof captureClaudeTranscript>) => {
-          if (file !== 'replaced') throw new Error('ENOENT')
-          return await captureClaudeTranscript(...args)
-        })
+        const captureTranscript = vi.fn(
+          async (...args: Parameters<typeof captureClaudeTranscript>) => {
+            if (file !== 'replaced') throw new Error('ENOENT')
+            return await captureClaudeTranscript(...args)
+          },
+        )
         const observers = createSessionObservers({
           ...recordInto([]),
           checkpoints: file === 'refused' ? movingUnder(checkpoints) : checkpoints,
@@ -2586,7 +2588,9 @@ describe('Claude causal daemon emission', () => {
     await writeFile(oldTranscript, rotated ? acceptedText : `${acceptedText}${appendedText}`)
     if (rotated) await writeFile(transcript, appendedText)
     const acceptedOffset = Buffer.byteLength(acceptedText)
-    const appendedOffset = Buffer.byteLength(rotated ? appendedText : `${acceptedText}${appendedText}`)
+    const appendedOffset = Buffer.byteLength(
+      rotated ? appendedText : `${acceptedText}${appendedText}`,
+    )
     const oldCapture = await captureClaudeTranscript(oldTranscript)
     const acceptedCursor = {
       segmentId: claudeTranscriptSegmentId('claude-1', oldCapture),
@@ -3041,6 +3045,7 @@ describe('Claude user interrupt ends the turn [POD-4633]', () => {
   async function openClaudeTurn(
     settleMs = 20,
     writeInput?: (sessionId: SessionId, bytes: string) => void,
+    promptFlushed = true,
   ) {
     // Where Claude really keeps it: the adapter locates the conversation under the
     // account home at spawn and points the live tail there.
@@ -3051,7 +3056,10 @@ describe('Claude user interrupt ends the turn [POD-4633]', () => {
     await mkdir(bucket, { recursive: true })
     await mkdir(cwd, { recursive: true })
     const transcript = join(bucket, 'claude-1.jsonl')
-    await writeFile(transcript, promptRecord('p-1', 'Write the numbers from 1 to 2000'))
+    await writeFile(
+      transcript,
+      promptFlushed ? promptRecord('p-1', 'Write the numbers from 1 to 2000') : '',
+    )
     const sessionId = asSessionId('podium-interrupt')
     const sent: ObserverFrame[] = []
     const tick = new ManualStatTick()
@@ -3109,7 +3117,18 @@ describe('Claude user interrupt ends the turn [POD-4633]', () => {
       observers.clearSession(sessionId)
       await rm(root, { recursive: true, force: true })
     }
-    return { sessionId, transcript, observers, observations, accept, hook, tick, cleanup }
+    return {
+      sessionId,
+      home,
+      cwd,
+      transcript,
+      observers,
+      observations,
+      accept,
+      hook,
+      tick,
+      cleanup,
+    }
   }
 
   it('ends the turn from the transcript interrupt record, and the next prompt opens a turn', async () => {
@@ -3147,6 +3166,155 @@ describe('Claude user interrupt ends the turn [POD-4633]', () => {
       expect(turn.observers.trackedState(turn.sessionId)?.phase).toBe('working')
     } finally {
       await turn.cleanup()
+    }
+  })
+
+  /**
+   * THE DAEMON RESTARTS WHILE CLAUDE WAITS AT A PERMISSION PROMPT (POD-265). Claude
+   * writes the tool call after it posts the PermissionRequest hook, so the
+   * transcript may have grown past the accepted checkpoint with nobody having
+   * answered.
+   */
+  async function restartAtPermissionPrompt(
+    beforeAsk: string,
+    afterAsk: string,
+    promptFlushed = true,
+  ) {
+    const turn = await openClaudeTurn(20, undefined, promptFlushed)
+    if (beforeAsk) await appendFile(turn.transcript, beforeAsk)
+    turn.observers.onHookPayload(turn.sessionId, {
+      hook_event_name: 'PermissionRequest',
+      session_id: 'claude-1',
+      transcript_path: turn.transcript,
+      prompt_id: 'p-1',
+      tool_name: 'Bash',
+      tool_input: { command: 'git push' },
+    })
+    await vi.waitFor(() => expect(turn.observations().at(-1)?.state.phase).toBe('needs_user'))
+    const asked = turn.observations().at(-1)!
+    const { checkpoint } = turn.accept(asked)
+    turn.observers.clearSession(turn.sessionId)
+    if (afterAsk) await appendFile(turn.transcript, afterAsk)
+
+    const sent: ObserverFrame[] = []
+    const tick = new ManualStatTick()
+    const observers = createSessionObservers({
+      ...recordInto(sent),
+      checkpoints: storeHolding(checkpoint),
+      onTranscriptDirty: vi.fn(),
+      cwdTracker: { onHookCwd: vi.fn(async () => {}) },
+      statTick: tick,
+      homeDir: turn.home,
+    })
+    observers.initSessionObservers(
+      {
+        type: 'reattach',
+        sessionId: turn.sessionId,
+        durableLabel: 'podium-podium-interrupt',
+        agentKind: 'claude-code',
+        cwd: turn.cwd,
+        lastKnownGeometry: G,
+        resume: { kind: 'claude-session', value: 'claude-1' },
+        pathHint: turn.transcript,
+        observationGeneration: 8,
+        observationBindingVersion: 2,
+      },
+      { onFrame: () => () => {} } as never,
+      claudeProvider(),
+      { seedOnFrame: false },
+    )
+    const observations = () =>
+      sent.flatMap((message) => (message.type === 'driverObservation' ? [message.observation] : []))
+    const cleanup = async () => {
+      observers.clearSession(turn.sessionId)
+      await turn.cleanup()
+    }
+    await vi.waitFor(() => expect(observations().length).toBeGreaterThanOrEqual(1))
+    const pressEsc = async () => {
+      await appendFile(
+        turn.transcript,
+        interruptRecord('p-1').replace('user]', 'user for tool use]'),
+      )
+      await vi.waitFor(() => {
+        for (const watcher of tick.watchers) watcher()
+        expect(observations().at(-1)).toMatchObject({
+          transitionKind: 'turn_terminal',
+          turnEpoch: 1,
+          state: { phase: 'idle', idle: { kind: 'interrupted' } },
+        })
+      })
+    }
+    return { asked, observations, pressEsc, cleanup }
+  }
+  const toolCall = (id: string) =>
+    line({
+      type: 'assistant',
+      message: {
+        role: 'assistant',
+        content: [{ type: 'tool_use', id, name: 'Bash', input: { command: 'git push' } }],
+      },
+    })
+  const toolResult = (id: string) =>
+    line({
+      type: 'user',
+      promptId: 'p-1',
+      message: {
+        role: 'user',
+        content: [{ type: 'tool_result', tool_use_id: id, content: 'ok' }],
+      },
+    })
+
+  it.each([
+    { when: 'before the checkpoint', beforeAsk: toolCall('t1'), afterAsk: '' },
+    { when: 'after the checkpoint', beforeAsk: '', afterAsk: toolCall('t1') },
+    // Claude writes in batches: a quick turn asks before even its own prompt is written.
+    {
+      when: 'after the checkpoint, with the prompt',
+      beforeAsk: '',
+      afterAsk: promptRecord('p-1', 'Write the numbers from 1 to 2000') + toolCall('t1'),
+      promptFlushed: false,
+    },
+  ])('a restart keeps the wait and Esc ends it, tool call written $when [POD-265]', async (row) => {
+    const run = await restartAtPermissionPrompt(row.beforeAsk, row.afterAsk, row.promptFlushed)
+    try {
+      // Still asking: this is what makes the new driver open the ask it can later close.
+      expect(run.observations()[0]).toMatchObject({
+        provenance: 'bootstrap',
+        turnEpoch: 1,
+        state: { phase: 'needs_user', need: run.asked.state.need },
+      })
+      await run.pressEsc()
+      expect(run.observations().at(-1)?.priorPhase).toBe('needs_user')
+    } finally {
+      await run.cleanup()
+    }
+  })
+
+  it('Esc ends a restarted turn whose tail proved neither a wait nor an ending [POD-265]', async () => {
+    // Two calls at once, one ran on its own: its result cannot say whether the
+    // prompt of the other was answered, so the restart reads a bare idle.
+    const run = await restartAtPermissionPrompt(
+      '',
+      toolCall('t0') + toolCall('t1') + toolResult('t0'),
+    )
+    try {
+      expect(run.observations()[0]?.state).toMatchObject({ phase: 'idle' })
+      expect(run.observations()[0]?.state.idle).toBeUndefined()
+      await run.pressEsc()
+    } finally {
+      await run.cleanup()
+    }
+  })
+
+  it('a refusal written while the daemon was down is not restored as a wait [POD-265]', async () => {
+    const run = await restartAtPermissionPrompt(
+      '',
+      toolCall('t1') + interruptRecord('p-1').replace('user]', 'user for tool use]'),
+    )
+    try {
+      expect(run.observations()[0]?.state.phase).toBe('idle')
+    } finally {
+      await run.cleanup()
     }
   })
 
