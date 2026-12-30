@@ -22,4 +22,6 @@ export const useShellApprovals = () => approvals
 export const useShellActions = () => ({
   navigateToSession: () => {},
   decideApproval: async () => {},
+  setOpenIssueId: () => {},
+  openOverseer: () => {},
 })

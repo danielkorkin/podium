@@ -13,7 +13,7 @@ export default defineConfig(async (env) => {
       ...base.resolve,
       alias: [
         {
-          find: /^\.\/shell-data$/,
+          find: /^(?:\.|@\/app)\/shell-data$/,
           replacement: fileURLToPath(new URL('./overseer-shell-data.ts', import.meta.url)),
         },
         ...(base.resolve?.alias as { find: RegExp; replacement: string }[]),

@@ -3,6 +3,7 @@
 // ?theme=light|dark&scene=row|present|leaving|away|blocked|settled|starting|back|back-log
 
 import { fullDevice } from '@podium/client-graph/full-device-fixture'
+import { showPrompts } from '@podium/client-graph/open-prompts-fixture'
 import { OverseerScreen } from '@podium/client-graph/overseer-screen'
 import { MobxPool } from '@podium/client-graph/pool'
 import { asUserId, resolveUserPreferences } from '@podium/model'
@@ -105,17 +106,7 @@ if (scene !== 'starting' && scene !== 'present' && scene !== 'leaving') {
     'The comparison page and the changelog are finished. Pricing is on its last section.',
   )
 }
-const ask = (id: string, seq: number, kind: string) =>
-  put('pendingInteraction', id, {
-    id,
-    sessionId: `s${seq}`,
-    kind,
-    payload: { reason: 'trust-prompt' },
-    answerable: 'keystroke-emulated',
-    status: 'asked',
-    askedAt: at(-seq),
-  })
-if (scene === 'leaving' && !params.has('none')) {
+if (scene === 'leaving')
   for (const [seq, name] of [
     [23, 'Pricing page refresh'],
     [21, 'Fix trial expiry banner'],
@@ -129,19 +120,6 @@ if (scene === 'leaving' && !params.has('none')) {
       cwd: '/home/person/kelvra',
       createdAt: at(-600),
     })
-  ask('ask-1', 23, 'permission')
-  ask('ask-2', 21, 'recovery')
-  for (const [seq, id] of [
-    [23, 'ask-1'],
-    [21, 'ask-2'],
-  ] as const)
-    put('noticeSession', `s${seq}`, { messages: [], interactions: [id] })
-  put('noticeCatalog', 'catalog', {
-    messages: [],
-    interactions: ['ask-1', 'ask-2'],
-    deadLetters: [],
-  })
-}
 let settled: string | null = null
 if (scene === 'terminal')
   entry(490, 'held', 'Tool permission: Bash: bun run build', {
@@ -189,6 +167,17 @@ put('userPreferences', ME, {
   },
 })
 pool.apply({ type: 'update', rows } as never)
+const ask = (id: string, seq: number, kind: string) => ({
+  id,
+  sessionId: `s${seq}`,
+  kind,
+  payload: { reason: 'trust-prompt' },
+  answerable: 'keystroke-emulated',
+  status: 'asked',
+  askedAt: at(-seq),
+})
+if (scene === 'leaving' && !params.has('none'))
+  await showPrompts(pool, [ask('a1', 23, 'permission'), ask('a2', 21, 'recovery')] as never)
 showPool(pool)
 
 const screen = new OverseerScreen(

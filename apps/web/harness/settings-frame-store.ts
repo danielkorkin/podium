@@ -486,6 +486,7 @@ export const useCommands = () => ({
   // The planned agent and a session row (`agent-rules-entry.tsx`).
   issues: { update: noop },
   sessions: { rename: noop },
+  automations: { setSubscriptionEnabled: noop, removeSubscription: noop },
 })
 export const useModelCatalog = () => ({})
 export const useModelCatalogState = () => ({ catalog: {}, status: 'unavailable' })

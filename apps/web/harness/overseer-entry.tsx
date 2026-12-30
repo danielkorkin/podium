@@ -4,6 +4,7 @@
 import '@fontsource-variable/geist'
 import '@fontsource-variable/geist-mono'
 import { referenceView } from '@podium/client-graph/issue-reference'
+import { showPrompts } from '@podium/client-graph/open-prompts-fixture'
 import { OverseerScreen } from '@podium/client-graph/overseer-screen'
 import { OVERSEER_ANSWER_IN_SESSION, subscriptionRowId } from '@podium/model'
 import { overseerRowId } from '@podium/model/browser'
@@ -174,31 +175,6 @@ monitor('m4', 'command.failed', {
   enabled: false,
 })
 
-const ask = (id: string, seq: number, kind: string) =>
-  put('pendingInteraction', id, {
-    id,
-    sessionId: `s${seq}`,
-    kind,
-    payload: { reason: 'trust-prompt' },
-    answerable: 'keystroke-emulated',
-    status: 'asked',
-    askedAt: at(-seq),
-  })
-if (scene === 'leaving' && !params.has('none')) {
-  ask('ask-1', 23, 'permission')
-  ask('ask-2', 21, 'recovery')
-  for (const [seq, id] of [
-    [23, 'ask-1'],
-    [21, 'ask-2'],
-  ] as const)
-    put('noticeSession', `s${seq}`, { messages: [], interactions: [id] })
-  put('noticeCatalog', 'catalog', {
-    messages: [],
-    interactions: ['ask-1', 'ask-2'],
-    deadLetters: [],
-  })
-}
-
 const saved = pool.row('userPreferences', ME) as unknown as { away: object }
 put('userPreferences', ME, {
   ...saved,
@@ -215,6 +191,17 @@ put('userPreferences', ME, {
   },
 })
 pool.apply({ type: 'update', rows } as never)
+const ask = (id: string, seq: number, kind: string) => ({
+  id,
+  sessionId: `s${seq}`,
+  kind,
+  payload: { reason: 'trust-prompt' },
+  answerable: 'keystroke-emulated',
+  status: 'asked',
+  askedAt: at(-seq),
+})
+if (scene === 'leaving' && !params.has('none'))
+  await showPrompts(pool, [ask('a1', 23, 'permission'), ask('a2', 21, 'recovery')] as never)
 
 const screen = new OverseerScreen(
   {
