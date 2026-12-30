@@ -13,7 +13,6 @@ import {
   AlertCircle,
   ChevronDown,
   Cloud,
-  LoaderCircle,
   Monitor,
   Moon,
   SquareTerminal,
@@ -38,6 +37,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
 import { sizeLabel } from './CloudChoices'
 import { machineOptionLabel } from './machine-choices'
@@ -240,14 +240,9 @@ export const SandboxControls = observer(function SandboxControls({
           putToSleep={() => setDialog('choose')}
           instead={
             session && (
-              <button
-                type="button"
-                className="font-medium text-text-strong hover:underline"
-                disabled={busy}
-                onClick={() => setDialog('move')}
-              >
+              <Button size="xs" variant="ghost" disabled={busy} onClick={() => setDialog('move')}>
                 Run on a machine instead
-              </button>
+              </Button>
             )
           }
         />
@@ -427,7 +422,7 @@ const DeleteDetails = observer(function DeleteDetails({
       </ul>
       {view.preview === undefined ? (
         <span role="status" className="flex items-center gap-1 text-xs">
-          <LoaderCircle size={13} className="motion-safe:animate-spin" />
+          <Spinner size={12} />
           Checking unpushed work…
         </span>
       ) : (
@@ -451,14 +446,9 @@ const DeleteDetails = observer(function DeleteDetails({
       {view.canDiscard && !view.discarding && (
         <div className="space-y-1 border-t pt-3">
           <p className="text-xs text-muted-foreground">The last save failed.</p>
-          <button
-            type="button"
-            className="text-sm font-medium text-destructive hover:underline"
-            disabled={busy}
-            onClick={() => view.reviewLoss()}
-          >
+          <Button size="xs" variant="destructive" disabled={busy} onClick={() => view.reviewLoss()}>
             Delete without saving…
-          </button>
+          </Button>
         </div>
       )}
       <DialogFooter>

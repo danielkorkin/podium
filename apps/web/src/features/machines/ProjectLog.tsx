@@ -12,7 +12,7 @@ export function ProjectLog({
   const failure = setup.failed ? 'Setup failed' : resume?.failed ? 'Resume failed' : undefined
   return (
     <details className="min-w-0 text-xs text-muted-foreground">
-      <summary className="w-fit cursor-pointer hover:text-foreground">
+      <summary className="flex min-h-6 w-fit cursor-pointer items-center hover:text-foreground">
         {failure && (
           <span className="mr-2 inline-flex items-center gap-1 align-middle text-destructive">
             <AlertCircle aria-hidden size={13} />

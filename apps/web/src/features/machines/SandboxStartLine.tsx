@@ -1,7 +1,9 @@
 import { sandboxElapsed } from '@podium/client-core/cloud-place'
 import type { startLine } from '@podium/client-graph/sandbox-view'
-import { AlertCircle, Clock, LoaderCircle, Moon } from 'lucide-react'
+import { AlertCircle, Clock, Moon } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
 import { useClock } from '@/lib/clock-hooks'
 
 function Elapsed({ since }: { since: string | null }) {
@@ -46,7 +48,7 @@ export function SandboxStartLine({
       </div>
     )
   return (
-    <div className="flex min-h-7 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-dim max-sm:[&>button]:min-h-9">
+    <div className="flex min-h-7 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-dim max-sm:[&>button]:min-h-9">
       <span
         role={line.failure ? 'alert' : 'status'}
         className="inline-flex min-w-0 items-center gap-1.5"
@@ -56,11 +58,7 @@ export function SandboxStartLine({
         ) : line.waiting ? (
           <Clock size={13} className="shrink-0" aria-hidden="true" />
         ) : line.since !== undefined ? (
-          <LoaderCircle
-            className="shrink-0 motion-safe:animate-spin"
-            size={13}
-            aria-hidden="true"
-          />
+          <Spinner size={12} />
         ) : (
           <Moon size={13} aria-hidden="true" />
         )}
@@ -72,30 +70,20 @@ export function SandboxStartLine({
       {line.waiting ? (
         <>
           {line.offerSleep && (
-            <button
-              type="button"
-              className="font-medium text-text-strong hover:underline"
-              disabled={busy}
-              onClick={putToSleep}
-            >
+            <Button size="xs" variant="outline" disabled={busy} onClick={putToSleep}>
               Put one to sleep
-            </button>
+            </Button>
           )}
           {instead}
-          <button type="button" className="hover:underline" disabled={busy} onClick={cancel}>
+          <Button size="xs" variant="ghost" disabled={busy} onClick={cancel}>
             Cancel
-          </button>
+          </Button>
         </>
       ) : line.failure ? (
         <>
-          <button
-            type="button"
-            className="font-medium text-text-strong hover:underline"
-            disabled={busy}
-            onClick={retry}
-          >
+          <Button size="xs" variant="outline" disabled={busy} onClick={retry}>
             Retry
-          </button>
+          </Button>
           {instead}
         </>
       ) : (

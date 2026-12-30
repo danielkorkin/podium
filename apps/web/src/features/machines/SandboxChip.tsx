@@ -8,6 +8,7 @@ import { observer } from 'mobx-react-lite'
 import { useContext, useEffect, useState } from 'react'
 import { usePoolMachines } from '@/app/header-data'
 import type { Trpc } from '@/app/trpc'
+import { Button } from '@/components/ui/button'
 import { useLoginTerminal } from '@/features/terminal/use-login-terminal'
 import { useSessionHandoff } from '@/lib/session-handoff'
 import { CloudContext } from './cloud-place'
@@ -173,14 +174,15 @@ const SignIn = observer(function SignIn({
   const { loginTerminalBusy, loginTerminalError, openLoginTerminal } = useLoginTerminal(session)
   return (
     <>
-      <button
-        type="button"
-        className="font-medium text-text-strong hover:underline"
-        disabled={loginTerminalBusy}
+      <Button
+        size="xs"
+        variant="outline"
+        pending={loginTerminalBusy}
+        pendingLabel="Opening…"
         onClick={() => void openLoginTerminal()}
       >
-        {loginTerminalBusy ? 'Opening…' : label}
-      </button>
+        {label}
+      </Button>
       {loginTerminalError && (
         <span role="alert" className="text-destructive">
           {loginTerminalError}

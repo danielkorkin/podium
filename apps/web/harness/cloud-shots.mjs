@@ -28,7 +28,11 @@ const bundle = await build({
 })
 const files = [bundle].flat().flatMap((part) => part.output)
 const assets = new Map(files.map((file) => ['/' + file.fileName, file]))
-const browser = await chromium.launch({ env, args: ['--disable-dev-shm-usage', '--no-sandbox'] })
+const browser = await chromium.launch({
+  env,
+  args: ['--disable-dev-shm-usage', '--no-sandbox'],
+  ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
+})
 const server = Bun.serve({
   hostname: '127.0.0.1',
   port: 0,
