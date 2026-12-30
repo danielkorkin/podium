@@ -122,12 +122,18 @@ test('issues hierarchy: nested children, epic badge + fraction, list chevron', a
   await parentRow.locator(`[aria-label="Collapse ${parentTitle}"]`).click({ timeout: 10_000 })
   await expect(list.getByText(childTitle, { exact: false })).toHaveCount(0, { timeout: 10_000 })
 
-  // Restore the Board layout for sibling specs sharing localStorage defaults.
+  // Restore the Board layout for sibling specs: the choice is kept on the shared
+  // server, so wait until it has been saved before this page closes.
+  const saved = page.waitForResponse((response) => {
+    const body = response.request().postData() ?? ''
+    return body.includes('issues.display') && body.includes('\\"layout\\":\\"board\\"')
+  })
   await page
     .getByTestId('tasks-toolbar')
     .getByRole('button', { name: 'Board', exact: true })
     .click({ timeout: 10_000 })
   await expect(list).toHaveCount(0, { timeout: 10_000 })
+  expect((await saved).ok()).toBe(true)
 
   // ---- Unified sidebar: worktree-less issues never appear there ----
   const aside = page.locator('aside').first()
