@@ -198,6 +198,7 @@ const COMMITTED_BY_CALLER: ReadonlyMap<string, string> = new Map(
           'store/events.ts:addSubscription',
           'store/events.ts:removeSubscription',
           'store/events.ts:setSubscriptionEnabled',
+          'store/events.ts:setSubscriptionEnd',
           'store/housekeeping.ts:expireQueued',
           'store/issues.ts:setIssueLabels',
           'store/issues.ts:addIssueDep',
