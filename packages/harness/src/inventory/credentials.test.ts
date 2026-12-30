@@ -28,6 +28,9 @@ let target: string
 beforeEach(() => {
   source = mkdtempSync(join(tmpdir(), 'podium-credential-source-'))
   target = mkdtempSync(join(tmpdir(), 'podium-credential-target-'))
+  // On a Mac an unset runner reads the developer's own login. This one refuses
+  // every call; a Keychain test replaces it with the answers it expects.
+  claudeKeychainSeams.runner = new FakeSecurityRunner([])
 })
 
 afterEach(() => {
@@ -300,7 +303,14 @@ describe('Darwin Claude Keychain routing', () => {
   })
 })
 
+/** What a read found, without its contents: a failed assertion prints this. */
+async function readKind(...args: Parameters<typeof readPortableCredential>) {
+  return (await readPortableCredential(...args))?.kind ?? null
+}
+
 describe('inventory credential fixtures (fresh / stale / absent / foreign-env)', () => {
+  // The file layout is the subject; on darwin Claude's login is in the Keychain (below).
+  const platform = 'linux' as const
   const FRESH: Record<string, string> = {
     'claude-code': claudeAuth(200),
     codex: codexAuth(200),
@@ -325,8 +335,7 @@ describe('inventory credential fixtures (fresh / stale / absent / foreign-env)',
     const { dir, file } = LAYOUT[kind] as { dir: string; file: string }
     mkdirSync(join(source, dir), { recursive: true })
     writeFileSync(join(source, dir, file), FRESH[kind] as string)
-    const bundle = await readPortableCredential(kind, source)
-    expect(bundle?.kind).toBe(kind)
+    expect(await readKind(kind, source, { platform })).toBe(kind)
   })
 
   it.each([
@@ -337,7 +346,7 @@ describe('inventory credential fixtures (fresh / stale / absent / foreign-env)',
     const { dir, file } = LAYOUT[kind] as { dir: string; file: string }
     mkdirSync(join(source, dir), { recursive: true })
     writeFileSync(join(source, dir, file), STALE[kind] as string)
-    await expect(readPortableCredential(kind, source, { guarded: true })).resolves.toBeNull()
+    expect(await readKind(kind, source, { platform, guarded: true })).toBeNull()
   })
 
   it.each([
@@ -345,7 +354,23 @@ describe('inventory credential fixtures (fresh / stale / absent / foreign-env)',
     'codex',
     'grok',
   ] as const)('reports an absent %s credential as null, never as an error', async (kind) => {
-    await expect(readPortableCredential(kind, source)).resolves.toBeNull()
+    expect(await readKind(kind, source, { platform })).toBeNull()
+  })
+
+  it.each([
+    ['a stale', () => present(STALE['claude-code'] as string), { guarded: true }],
+    ['an absent', absent, {}],
+  ] as const)('reports %s claude-code Keychain login as null on darwin', async (_name, answer, options) => {
+    const runner = new FakeSecurityRunner([answer()])
+    claudeKeychainSeams.runner = runner
+    expect(
+      await readKind('claude-code', source, {
+        ...options,
+        platform: 'darwin',
+        env: { USER: 'native-user' },
+      }),
+    ).toBeNull()
+    expect(runner.calls).toHaveLength(1)
   })
 
   it.each([
@@ -362,9 +387,8 @@ describe('inventory credential fixtures (fresh / stale / absent / foreign-env)',
     mkdirSync(redirected, { recursive: true })
     writeFileSync(join(redirected, file), FRESH[kind] as string)
     const env = { [envVar]: redirected }
-    const bundle = await readPortableCredential(kind, source, { env })
-    expect(bundle?.kind).toBe(kind)
-    await expect(readPortableCredential(kind, source, { env, realHome: true })).resolves.toBeNull()
+    expect(await readKind(kind, source, { platform, env })).toBe(kind)
+    expect(await readKind(kind, source, { platform, env, realHome: true })).toBeNull()
   })
 })
 

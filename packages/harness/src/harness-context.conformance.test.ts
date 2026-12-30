@@ -520,6 +520,10 @@ async function managedInstallOnMachine(
     const base = managedCheckPorts(managedInstallEnv(machineEnv), {
       vendorOrigins: host.origins,
       fetchImpl: loopbackOnly,
+      // The fake vendors publish only this build; the host's own would be a 404.
+      platform: 'linux',
+      arch: 'x64',
+      isMusl: async () => false,
     })
     const check: HarnessCheckPorts = {
       ...base,

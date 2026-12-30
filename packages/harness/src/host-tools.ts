@@ -28,6 +28,7 @@ import {
 } from 'node:child_process'
 import { accessSync, constants } from 'node:fs'
 import { delimiter, isAbsolute, join } from 'node:path'
+import { TEST_RUNTIME_ENV } from '@podium/runtime/live-state-guard'
 import type { HarnessEnvironment } from './manifest.js'
 
 /** Every OS tool an adapter runs. A new one is added here, on purpose. */
@@ -125,7 +126,10 @@ export function hostTools(
     if (resolved.has(tool)) return resolved.get(tool)
     const fixed = fixedPaths[tool]
     let found: string | undefined
-    if (fixed) found = executable(fixed) ? fixed : undefined
+    // No test may reach the person's own keychain (POD-260): `security` is missing in a test
+    // run, and a test that needs an answer from it passes its own runner.
+    if (tool === 'security' && process.env[TEST_RUNTIME_ENV] === '1') found = undefined
+    else if (fixed) found = executable(fixed) ? fixed : undefined
     else {
       for (const dir of (env.PATH ?? '').split(delimiter)) {
         if (!dir || !isAbsolute(dir)) continue

@@ -354,6 +354,10 @@ const SESSION_AGGREGATE_KEYS = [
   // has a column (`concertmaster`), nothing derives it, it reads the same for
   // every viewer of the session, and it is no provenance and no right.
   'concertmaster',
+  // POD-127: the session whose conversation this one goes on with (`continues_session_id`).
+  // Durable truth: written once at the start, the same for every viewer, not derived, no
+  // provenance and no right.
+  'continuesSessionId',
   'createdAt',
   'createdBy',
   'cwd',

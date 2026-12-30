@@ -54,14 +54,16 @@ describe('listFilesRecursive', () => {
   test('lists accepted files in deterministic order', async () => {
     const root = await mkdtemp(join(tmpdir(), 'podium-list-'))
     await mkdir(join(root, 'nested'), { recursive: true })
-    await writeFile(join(root, 'b.jsonl'), '{}\n')
+    // Code-unit order puts B before a; a locale order would not. Two different
+    // letters, because macOS disks hold b.jsonl and B.jsonl as one file.
+    await writeFile(join(root, 'a.jsonl'), '{}\n')
     await writeFile(join(root, 'B.jsonl'), '{}\n')
     await writeFile(join(root, 'a.txt'), 'ignore')
     await writeFile(join(root, 'nested', 'a.jsonl'), '{}\n')
 
     await expect(listFilesRecursive(root, (file) => file.endsWith('.jsonl'))).resolves.toEqual([
       join(root, 'B.jsonl'),
-      join(root, 'b.jsonl'),
+      join(root, 'a.jsonl'),
       join(root, 'nested', 'a.jsonl'),
     ])
   })

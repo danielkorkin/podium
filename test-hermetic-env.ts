@@ -33,7 +33,7 @@
  */
 import { type ChildProcess, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -299,7 +299,9 @@ if (!tmpState.exitHandlersInstalled) {
 export function mintHermeticFileScope(): void {
   // Anchor to the host root the process started with, not `tmpdir()` / TMPDIR — otherwise
   // file 2's container nests inside file 1's and vanishes when file 1's is released.
-  const containerDir = mkdtempSync(join(tmpState.hostTmpdir, 'podium-test-run-'))
+  // Resolved here, once: macOS links /tmp to /private/tmp, and code under test (git, realpath,
+  // process inspection) answers with the real path, which must equal what the test built.
+  const containerDir = realpathSync(mkdtempSync(join(tmpState.hostTmpdir, 'podium-test-run-')))
   tmpState.containers.push(containerDir)
   tmpState.activeContainer = containerDir
   // Publish the pre-containment tmpdir BEFORE overriding TMPDIR. The e2e harness

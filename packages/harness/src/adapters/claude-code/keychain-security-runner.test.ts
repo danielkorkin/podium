@@ -2,7 +2,13 @@ import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
 import { describe, expect, it, vi } from 'vitest'
-import { createSecurityRunner, SECURITY_PATH, type SecuritySpawn } from './keychain-security'
+import { hostTools } from '../../host-tools'
+import {
+  createSecurityRunner,
+  productionSecurityRunner,
+  SECURITY_PATH,
+  type SecuritySpawn,
+} from './keychain-security'
 
 function fakeChild(): ChildProcessWithoutNullStreams {
   return Object.assign(new EventEmitter(), {
@@ -12,6 +18,17 @@ function fakeChild(): ChildProcessWithoutNullStreams {
     kill: vi.fn(() => true),
   }) as unknown as ChildProcessWithoutNullStreams
 }
+
+describe('the real security command in a test run', () => {
+  it('is a missing tool, for every adapter', async () => {
+    expect(process.env.PODIUM_TEST_RUNTIME).toBe('1')
+    expect(hostTools({}, 'darwin').path('security')).toBeUndefined()
+    // `help` touches no keychain item, should the refusal ever be lost.
+    const result = await productionSecurityRunner.run(['help'])
+    expect(result).toMatchObject({ failedToSpawn: true, exitCode: null })
+    expect(result.stdout.length).toBe(0)
+  })
+})
 
 describe('production security runner buffer ownership', () => {
   it('clears source stream chunks after copying bounded output', async () => {
