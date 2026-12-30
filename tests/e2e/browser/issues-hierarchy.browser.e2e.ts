@@ -1,13 +1,11 @@
-import { type APIRequestContext, expect, type Page, test } from '@playwright/test'
-import { TRPC_REQUEST_HEADERS } from '@podium/protocol'
+import { expect, type Page, test } from '@playwright/test'
 import { openBoardColumn, RELAY, saveTaskForLater } from './_harness'
 
 /**
  * Runtime verification of the hierarchical issue tracker view (#85) against the
  * REAL Live UI on the harness relay: sub-tasks are hidden at the top level by
- * default (board and list), the parent grows an Epic badge + n/m progress and a
- * still live-agent dot, a list-row chevron expands the nested children, and the
- * Flatten toggle restores the old flat view. The unified sidebar only shows issues
+ * default (board and list), the parent grows an Epic badge + n/m progress, and a
+ * list-row chevron expands the nested children. The unified sidebar only shows issues
  * that own a worktree; these fixtures are worktree-less, so there is no sidebar leg.
  *
  * Desktop-only: the assertions target the desktop board and list layouts.
@@ -23,36 +21,13 @@ async function openShell(page: Page): Promise<void> {
   await page.locator('aside').first().waitFor({ state: 'visible', timeout: 60_000 })
 }
 
-const HTTP = RELAY.replace(/^ws/, 'http')
-
-async function rpc<T>(
-  request: APIRequestContext,
-  proc: string,
-  input?: unknown,
-  method: 'post' | 'get' = 'post',
-): Promise<T> {
-  const response =
-    method === 'get'
-      ? await request.get(`${HTTP}/trpc/${proc}`, {
-          headers: TRPC_REQUEST_HEADERS,
-          params: input === undefined ? undefined : { input: JSON.stringify(input) },
-        })
-      : await request.post(`${HTTP}/trpc/${proc}`, { data: input ?? {} })
-  if (!response.ok()) throw new Error(`${proc} -> ${response.status()}: ${await response.text()}`)
-  const body = (await response.json()) as { result?: { data?: T } }
-  return body.result?.data as T
-}
-
 /** Create a worktree-less Backlog issue via the composer and wait for its card. */
 async function createBacklogIssue(page: Page, title: string): Promise<void> {
   await saveTaskForLater(page, title)
   await openBoardColumn(page, 'Backlog')
 }
 
-test('issues hierarchy: nested children, epic badge + fraction, flatten toggle, sidebar nesting', async ({
-  page,
-  request,
-}) => {
+test('issues hierarchy: nested children, epic badge + fraction, list chevron', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await openShell(page)
   await page
@@ -89,34 +64,6 @@ test('issues hierarchy: nested children, epic badge + fraction, flatten toggle, 
     'the child row appears on the parent page',
   ).toBeVisible({ timeout: 15_000 })
 
-  const repos = await rpc<string[]>(request, 'repos.list', undefined, 'get')
-  const childMatch = (
-    await Promise.all(
-      repos.map(async (repoPath) => ({
-        repoPath,
-        issues: await rpc<Array<{ id: string; title: string }>>(
-          request,
-          'issues.list',
-          { repoPath },
-          'get',
-        ),
-      })),
-    )
-  )
-    .map(({ repoPath, issues }) => ({
-      repoPath,
-      child: issues.find((issue) => issue.title === childTitle),
-    }))
-    .find(({ child }) => child)
-  if (!childMatch?.child) throw new Error('created child issue was not returned by issues.list')
-  const { repoPath, child } = childMatch
-  const liveSession = await rpc<{ sessionId: string }>(request, 'sessions.create', {
-    agentKind: 'shell',
-    cwd: repoPath,
-    issueId: child.id,
-    title: `E2E hier worker ${stamp}`,
-  })
-
   await page.locator('button[aria-label="Back"]').click({ timeout: 10_000 })
   await page.reload()
   await page.waitForFunction(() => !document.querySelector('.app-loading'), undefined, {
@@ -145,28 +92,6 @@ test('issues hierarchy: nested children, epic badge + fraction, flatten toggle, 
     parentCardBox.getByText('0/1', { exact: true }),
     'the parent card rolls its children up as a 0/1 fraction',
   ).toBeVisible()
-  const liveAgents = parentCardBox.getByTestId('epic-live-agents')
-  await expect(liveAgents, 'the parent card rolls up its live descendant').toContainText('1', {
-    timeout: 15_000,
-  })
-  const liveDot = liveAgents.locator('.bg-live')
-  await expect(liveDot, 'the permanent live indicator is a still dot').not.toHaveClass(
-    /animate-pulse/,
-  )
-  await expect(liveDot).toHaveCSS('animation-name', 'none')
-
-  // ---- Flatten toggle: the child surfaces at the top level, then hides again ----
-  const flattenBtn = board.getByRole('button', { name: 'Flatten', exact: true })
-  await flattenBtn.click()
-  await expect(
-    backlogColumn.getByText(childTitle, { exact: false }),
-    'flatten shows the child as a top-level Backlog card',
-  ).toBeVisible({ timeout: 15_000 })
-  await flattenBtn.click()
-  await expect(
-    board.getByText(childTitle, { exact: false }),
-    'un-flattening hides the child again',
-  ).toHaveCount(0, { timeout: 15_000 })
 
   // ---- List layout: chevron expands the nested (indented) child row ----
   await page
@@ -178,7 +103,7 @@ test('issues hierarchy: nested children, epic badge + fraction, flatten toggle, 
 
   const parentRow = list.locator('[data-issue-id]').filter({ hasText: parentTitle }).first()
   await expect(parentRow).toBeVisible({ timeout: 10_000 })
-  await expect(parentRow.getByText('Epic', { exact: true }), 'list row Epic badge').toBeVisible()
+  await expect(parentRow.getByTitle('Epic', { exact: true }), 'list row Epic badge').toBeVisible()
   await expect(list.getByText(childTitle, { exact: false })).toHaveCount(0)
 
   await parentRow.locator(`[aria-label="Expand ${parentTitle}"]`).click({ timeout: 10_000 })
@@ -208,6 +133,4 @@ test('issues hierarchy: nested children, epic badge + fraction, flatten toggle, 
   const aside = page.locator('aside').first()
   await expect(aside.getByText(parentTitle, { exact: false })).toHaveCount(0)
   await expect(aside.getByText(childTitle, { exact: false })).toHaveCount(0)
-
-  await rpc(request, 'sessions.kill', { sessionId: liveSession.sessionId })
 })

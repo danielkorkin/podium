@@ -331,7 +331,7 @@ test('issues board: flag an issue for human, badge appears live, then resolve', 
   await page.getByRole('button', { name: 'Flag task' }).click()
 
   // The page now shows the needs-human banner with the question prominently.
-  await expect(page.getByText(question, { exact: false })).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByTestId('needs-human').getByText(question)).toBeVisible({ timeout: 10_000 })
 
   // Return to the board (the issue page REPLACES it in-view, so the card is only in
   // the DOM once we're back) — the card now grows a needs-human icon live.
@@ -346,10 +346,10 @@ test('issues board: flag an issue for human, badge appears live, then resolve', 
   // ---- Reopen the page and Resolve → the flag clears ----
   await flaggedCard.click()
   await expect(issuePage).toBeVisible({ timeout: 10_000 })
-  await expect(page.getByText(question, { exact: false })).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByTestId('needs-human').getByText(question)).toBeVisible({ timeout: 10_000 })
   await page.getByRole('button', { name: 'Resolve' }).click({ timeout: 10_000 })
   // The banner (with its question) is gone from the page.
-  await expect(page.getByText(question, { exact: false })).toBeHidden({ timeout: 10_000 })
+  await expect(page.getByTestId('needs-human').getByText(question)).toBeHidden({ timeout: 10_000 })
 
   // Back on the board, the card's needs-human indicator has disappeared.
   await page.locator('button[aria-label="Back"]').click({ timeout: 10_000 })
