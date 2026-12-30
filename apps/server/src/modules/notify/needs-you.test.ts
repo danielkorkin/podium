@@ -363,3 +363,44 @@ it('an ownerless or unknown source needs nobody', async () => {
   expect(await agentNeed(store, asSessionId('gone'))).toBeUndefined()
   expect(asUserId(OWNER)).toBe(OWNER)
 })
+
+describe('a person who is away with an overseer at work', () => {
+  const OVERSEER = asSessionId('overseer-session')
+  const back = async () =>
+    await write(async () => {
+      await store.settings.userPreferences.set(OWNER, 'away.enabled', false, at)
+    })
+  beforeEach(async () => {
+    await seedAgentSessions(store, [OVERSEER])
+    await session(OVERSEER, {
+      role: 'overseer',
+      ownerUserId: OWNER,
+      status: 'live',
+      agentState: phase('working'),
+      agentStateLive: true,
+    })
+    await write(async () => {
+      await store.settings.userPreferences.set(OWNER, 'away.enabled', true, at)
+      const run = await store.overseer.openOrGetRun(OWNER, at)
+      await store.overseer.startSession(run.id, OVERSEER, at)
+    })
+    await alerts()
+  })
+
+  it('is pushed no offer and no review, and none of them later', async () => {
+    await offer(WORKER, 'Ready to merge')
+    expect(await alerts()).toEqual([])
+    // Their open browsers are still told, as of any other turn.
+    await vi.waitFor(() => expect(shown).toHaveLength(1))
+    await back()
+    await session(WORKER, { agentState: idle('done') })
+    expect(await alerts()).toEqual([])
+    await offer(WORKER, 'Another one', '2026-12-01T10:05:00.000Z')
+    expect(await alerts()).toEqual(['worker has an offer for you'])
+  })
+
+  it('is never told that the overseer itself waits', async () => {
+    await session(OVERSEER, { agentState: idle('question') })
+    expect(await agentNeed(store, OVERSEER)).toBeUndefined()
+  })
+})
