@@ -5,12 +5,13 @@ import { join } from 'node:path'
 import {
   boundaryHookResponse,
   createBoundaryContext,
+  type HeldHookReply,
   HOOK_BODY_MAX_BYTES,
   type HookIngest,
   startHookIngest,
 } from '@podium/harness/driver/host'
 import { asSessionId, type SessionId } from '@podium/model'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { composeResponders } from './mail-injector'
 
 describe('hook ingest', () => {
@@ -384,6 +385,77 @@ describe('hook-ingest respondTo', () => {
     } finally {
       await ing.close()
     }
+  })
+})
+
+describe('a permission hook that waits', () => {
+  const S = asSessionId('s1')
+  const held: HeldHookReply[] = []
+  let ingest: HookIngest
+  afterEach(async () => {
+    held.length = 0
+    await ingest.close()
+  })
+  const ask = (marked = true, signal?: AbortSignal) => {
+    const url = ingest.endpointFor(S)
+    const answer = fetch(marked ? `${url}?hold=permission` : url, {
+      method: 'POST',
+      body: JSON.stringify({ hook_event_name: 'PermissionRequest', tool_name: 'Bash' }),
+      ...(signal ? { signal } : {}),
+    }).then(async (res) => await res.text())
+    answer.catch(() => {})
+    return answer
+  }
+  const start = async (
+    hold: (reply: HeldHookReply) => Promise<void> = async (reply) => void held.push(reply),
+  ) => {
+    ingest = await startHookIngest({
+      port: 0,
+      onPayload: () => {},
+      respondTo: async () => '{"ordinary":true}',
+      respondTimeoutMs: 20,
+      holdPermission: async (_session, _payload, reply) => await hold(reply),
+    })
+  }
+  const waiting = async (count: number) => await vi.waitFor(() => expect(held).toHaveLength(count))
+
+  it('outlasts the responders’ limit and takes one answer', async () => {
+    await start()
+    const answer = ask()
+    await waiting(1)
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    expect(held[0]?.send('{"first":true}')).toBe(true)
+    expect(held[0]?.send('{"second":true}')).toBe(false)
+    expect(await answer).toBe('{"first":true}')
+    expect(held[0]?.closed.aborted).toBe(false)
+  })
+
+  it('is only a hook that says it may wait', async () => {
+    await start()
+    expect(await ask(false)).toBe('{"ordinary":true}')
+    expect(held).toEqual([])
+  })
+
+  it('says when the program ended it, and takes no answer after', async () => {
+    await start()
+    const person = new AbortController()
+    void ask(true, person.signal)
+    await waiting(1)
+    person.abort()
+    await vi.waitFor(() => expect(held[0]?.closed.aborted).toBe(true))
+    expect(held[0]?.send('{}')).toBe(false)
+  })
+
+  it('gets no decision when its holder fails or the ingest closes', async () => {
+    await start(async () => await Promise.reject(new Error('broken')))
+    expect(await ask()).toBe('{}')
+    await ingest.close()
+    await start()
+    const answers = [ask(), ask()]
+    await waiting(2)
+    await ingest.close()
+    expect(await Promise.all(answers)).toEqual(['{}', '{}'])
+    expect(held.map((reply) => reply.send('{"late":true}'))).toEqual([false, false])
   })
 })
 
