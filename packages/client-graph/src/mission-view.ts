@@ -491,7 +491,9 @@ const matchedWorking = (row: MissionDeckIssueModel) =>
   row.sessions.some((session) =>
     row.works(session.sessionId, row.roleOf(session.sessionId), 'atWork'),
   )
-const matchedNeedsYou = (row: MissionDeckIssueModel) => own.needsYou(row) > 0
+// The filter lists what the counts count: under a live coordinator, only what it lets through.
+const matchedNeedsYou = (row: MissionDeckIssueModel) =>
+  (row.underCoordinator ? own.needsYouDelegated(row) : own.needsYou(row)) > 0
 const collapsedCrew: (row: MissionDeckIssueModel) => SessionView[] = (
   row: MissionDeckIssueModel,
 ): SessionView[] => {
@@ -847,6 +849,10 @@ export class MissionDeckIssueModel implements FlightDeckRow {
   @lazy get coordinated() {
     return this.view.coordinated(this.facts)
   }
+  /** A live coordinator runs a row above this one in the deck. */
+  @lazy get underCoordinator(): boolean {
+    return this.deck.coordinatedBelow.has(this.id)
+  }
   /** The session's role on this row, or null on an uncoordinated row. */
   roleOf(sessionId: string): SeatRole | null {
     return !this.coordinated
@@ -877,7 +883,12 @@ export class MissionDeckIssueModel implements FlightDeckRow {
   }
   @lazy({ equals: compareShallow }) get askingSessionIds() {
     return this.matches('needs-you')
-      ? this.crewIds.filter((id) => this.asks(this.view.pool.sessionObject(id)))
+      ? this.crewIds.filter((id) =>
+          this.asks(
+            this.view.pool.sessionObject(id),
+            this.underCoordinator ? 'delegate' : this.roleOf(id),
+          ),
+        )
       : []
   }
   sessionIds(mode: FlightDeckMode): readonly string[] {
@@ -1144,6 +1155,28 @@ export class MissionDeckModel {
     (id: string) => debugName(() => `MissionDeckModel@${this.id}.depth@${id}`),
     (id: string): number => requireLoaded(this.topology).depths.get(id) ?? 0,
   )
+  /**
+   * The rows a live coordinator above them runs, along every way down from the
+   * root, as the counts walk it. A graft has several parents and the one
+   * {@link parentIn} prefers may stand outside this deck, so it cannot answer this.
+   */
+  @lazy({ equals: compareStructural }) get coordinatedBelow(): ReadonlySet<string> {
+    const run = new Set<string>()
+    const seen = new Set<string>([this.id])
+    const todo = [this.id]
+    while (todo.length) {
+      const id = todo.pop()!
+      const row = this.model(id)
+      const passes = run.has(id) || row.coordinated
+      for (const child of requireLoaded(row.deckChildren)) {
+        if (child === this.id || run.has(child) || (seen.has(child) && !passes)) continue
+        seen.add(child)
+        if (passes) run.add(child)
+        todo.push(child)
+      }
+    }
+    return run
+  }
   /** The row's children in the drawn tree, LOADING until the shape settles. */
   childrenIn(id: string): readonly string[] | typeof LOADING {
     return this.childrenKey(id)

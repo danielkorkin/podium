@@ -104,10 +104,7 @@ export class FullDeckTask {
   }
   /** A live coordinator runs a task above this one. */
   @lazy get underCoordinator(): boolean {
-    const id = this.parentId
-    if (id === null) return false
-    const parent = this.deck.task(id)
-    return parent.row.coordinated || parent.underCoordinator
+    return this.row.underCoordinator
   }
   /**
    * The task word (D6), rolled up from its crew and its sub-issues.

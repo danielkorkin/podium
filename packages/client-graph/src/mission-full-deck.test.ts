@@ -6,7 +6,7 @@ import { fullDevice } from './full-device-fixture'
 import type { FullDeck } from './mission-full-deck'
 import { MissionScreen } from './mission-screen'
 import { attachMissionTestPreferences } from './mission-screen.test.fixture'
-import { settled } from './mission-view'
+import { missionView, settled } from './mission-view'
 import { MobxPool, type PoolLazyOptions } from './pool'
 import { attachPreferenceSource } from './preference-source'
 import { needsYou } from './worklist/needs-you'
@@ -390,6 +390,19 @@ describe('under a live coordinator (POD-222)', () => {
       'blocked',
     ])
     expect(tracked(() => full.counts['needs-you'])).toBe(1)
+  })
+
+  it('the phone and the timeline list what they count, on every way down to a task', async () => {
+    const fixture = offered({})
+    // A follow-up of the review, whose own parent stands outside this mission.
+    fixture.issues.push(
+      issue('elsewhere', 6, null),
+      issue('graft', 7, 'elsewhere', { stage: 'review', startedBySession: 'hand' }),
+    )
+    const { pool } = await open(fixture)
+    const deck = missionView(pool).deck('root', 'needs-you')
+    expect(tracked(() => deck.rowIds('needs-you'))).toEqual(['root', 'part', 'choose'])
+    expect(tracked(() => deck.model('root').actionableCount)).toBe(1)
   })
 
   it('the coordinator sitting on a sub-task reads Needs you there, and is counted', async () => {

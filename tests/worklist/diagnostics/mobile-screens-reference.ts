@@ -11,6 +11,7 @@ import {
   isSessionWorking,
   issueNeedsHuman,
   isVacatedOrigin,
+  liveSpinOffTip,
   missionDepartures,
   missionRootFor,
   missionSessions,
@@ -20,6 +21,7 @@ import {
   sessionAsksOnIssue,
   sessionAtWork,
   sessionNeedsHuman,
+  sessionPresentOnTask,
   sessionsForIssueNav,
   tallyMissionBuckets,
   taskProgressMap,
@@ -30,6 +32,7 @@ import { asIssueId, dedupeSessionsByResume, isFinished } from '@podium/model'
 import {
   coordinatedSeat,
   coordinatorLive,
+  epicUnderWayAbove,
   leafTasks,
   sessionWorkingFact,
   taskOwnAsks,
@@ -71,7 +74,9 @@ type Issue = IssueNavigationModel
 // derivation across the same corpus roots and modes, then discard it with that
 // publication; rebuilding it for every opening adds no independent evidence.
 const publications = new WeakMap<ReferenceState, Issue[]>()
-const decks = new WeakMap<ReferenceState, Map<string, FlightDeckRow[]>>()
+/** `asks`: the row itself needs you, as its count and the filter both read it. */
+type ReferenceRow = FlightDeckRow & { asks: boolean }
+const decks = new WeakMap<ReferenceState, Map<string, ReferenceRow[]>>()
 const boardFacts = new WeakMap<
   ReferenceState,
   {
@@ -206,6 +211,12 @@ function referenceDeck(
       }
       return members
     }
+    // A review is a signpost once its work STARTED elsewhere. A follow-up that is
+    // only filed leaves it to be looked at.
+    const movedOn = (issue: Issue, own: ReferenceState['sessions']) =>
+      Boolean(issue.supersededBy ?? issue.duplicateOf) ||
+      (!own.some((session) => session.issueId === issue.id && sessionPresentOnTask(session)) &&
+        liveSpinOffTip(issue, byId, sessions) !== null)
     const ancestors = new Map<string, string[]>()
     for (const parent of rows)
       for (const childId of parent.descendantIds) {
@@ -213,7 +224,8 @@ function referenceDeck(
         chain.push(parent.issue.id)
         ancestors.set(childId, chain)
       }
-    full = rows.map((row) => {
+    const asking = new Set<string>()
+    const counted = rows.map((row, index) => {
       const ids = new Set<string>([row.issue.id, ...row.descendantIds])
       let actionableCount = 0,
         waitingAgentCount = 0,
@@ -245,11 +257,25 @@ function referenceDeck(
             ? sessionAsksOnIssue(child.issue, session)
             : verdict(session).asks
         const waiting = child.sessions.filter(asks).length
-        actionableCount += Number(
-          delegated
-            ? taskOwnAsks(child.issue) || waiting > 0
-            : issueNeedsHuman(child.issue, child.sessions, byId, asks),
-        )
+        const asksItself = delegated
+          ? taskOwnAsks({
+              ...child.issue,
+              epicUnderWay: epicUnderWayAbove<string>(child.issue.parentId, (above) =>
+                byId.get(above),
+              ),
+              staffed: child.sessions.some(
+                (session) => session.agentKind !== 'shell' && sessionPresentOnTask(session),
+              ),
+            }) || waiting > 0
+          : issueNeedsHuman(
+              { ...child.issue, movedOn: movedOn(child.issue, child.sessions) },
+              child.sessions,
+              byId,
+              asks,
+            )
+        actionableCount += Number(asksItself)
+        // The first row is the epic, whose scope holds every coordinator above a task.
+        if (index === 0 && asksItself) asking.add(id)
         waitingAgentCount += waiting
         workingAgentCount += child.sessions.filter((session) =>
           roleOf(session) === null
@@ -259,6 +285,7 @@ function referenceDeck(
       }
       return { ...row, actionableCount, waitingAgentCount, workingAgentCount }
     })
+    full = counted.map((row) => ({ ...row, asks: asking.has(row.issue.id) }))
     roots.set(rootId, full)
   }
   if (mode === 'full') return full
@@ -286,12 +313,7 @@ function referenceDeck(
       )
     const matched =
       mode === 'needs-you'
-        ? issueNeedsHuman(
-            row.issue,
-            row.sessions,
-            undefined,
-            coordinated ? (session) => verdict(session).asks : undefined,
-          )
+        ? row.asks
         : row.sessions.some((session) =>
             coordinated
               ? !session.archived && session.status !== 'exited' && verdict(session).working

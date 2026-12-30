@@ -2,8 +2,8 @@
 
 exports[`old and pool header rendering > preserves the working sentence, roster names, refs, order and machine numbers after addressed changes > working roster and machines 1`] = `
 {
-  "bytes": 13354,
-  "sha256": "aa68f607e3dd0b865ea8eba693d2880e8c1baddbfde8391ac9ea61ac693b63c6",
+  "bytes": 13380,
+  "sha256": "33e9b79f28f84b121d9e56d729feb3a33aa4f8eebab82eb28b137430a7515455",
 }
 `;
 

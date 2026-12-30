@@ -570,7 +570,7 @@ describe('SetupGate', () => {
       ok: true,
       json: async () => ({ needsSetup: false }),
     })
-    await vi.advanceTimersByTimeAsync(60_000)
+    await act(() => vi.advanceTimersByTimeAsync(60_000))
 
     expect(screen.getByText('APP-READY')).toBeTruthy()
   })
