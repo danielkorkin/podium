@@ -74,7 +74,7 @@ import {
 import { GitReadOp } from './discovery'
 import { canonicalAssetType, DirListAnswer, FileReadAnswer } from './files'
 import { GitConflictAnswer } from './git-conflict'
-import { GitCredentialAsk, GitCredentialExportAnswer, GitIdentityAnswer } from './git-credential'
+import { GitCredentialAsk, GitCredentialExportAnswer, GitIdentityAnswer } from './git-login-queries'
 import { GitOverlapAnswer, GitOverlapRequest, GitProbeTargetWire } from './git-probe'
 import {
   GITHUB_LIST_MAX,

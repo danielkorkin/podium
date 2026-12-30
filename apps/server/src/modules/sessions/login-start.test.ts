@@ -1,18 +1,13 @@
 /**
  * A START IN A CLOUD SANDBOX WAITS FOR ITS LOGIN (POD-9336): the run is created only when the
  * copy ended, a copy that fails is the start's failure with its sentence, and with nothing usable
- * the start waits for the sign-in. The two machines are folders behind the real login handlers,
+ * the start waits for the sign-in. The two machines are folders behind the daemon's real query handlers,
  * so what lands in the sandbox is what a daemon would write. Every token is obviously fake.
  */
 import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import {
-  type CredentialHandlerPorts,
-  handleSandboxLoginExport,
-  handleSandboxLoginInstall,
-} from '@podium/harness/inventory'
 import {
   asMachineId,
   asSessionId,
@@ -23,6 +18,11 @@ import {
 import type { AnyMachineQueryKind } from '@podium/protocol'
 import { fixtureWriteScope } from '@podium/sync/testing'
 import { afterEach, describe, expect, it } from 'vitest'
+import '../../../../daemon/src/control/credentials'
+import {
+  machineQueryKinds,
+  type QueryRunContext,
+} from '../../../../daemon/src/machine-queries/kinds'
 import { SessionRegistry } from '../../live/relay'
 import type { SessionStore } from '../../store'
 import { testRunner } from '../../test-support/jobs'
@@ -48,6 +48,8 @@ const ORIGIN = 'https://git.example/example/sandboxed.git'
 const REPO = '/src/sandboxed'
 const REFRESH = 'FAKE-refresh-token'
 const END = Date.now() + 6 * 60 * 60_000
+
+const SANDBOX_LOGIN_QUERIES = new Set(['login.sandbox-export', 'login.sandbox-install'])
 
 type Harness = 'codex' | 'cursor' | 'claude-code'
 
@@ -149,20 +151,22 @@ async function rig(opts: { laptop?: Parameters<typeof inventoryOf>[0]; repo?: bo
     await mkdir(dirname(file), { recursive: true })
     await writeFile(file, contents)
   }
-  const ports = (machine: MachineId): CredentialHandlerPorts => ({
-    homeDir: join(root, machine),
-    snapshotRuntime: async () => ({ env: {}, versions: new Map() }),
-    reportInventory: () => {},
-  })
+  /** The part of a daemon's query context its login handlers read. */
+  const daemonOf = (machine: MachineId) =>
+    ({
+      credentials: () => ({
+        homeDir: join(root, machine),
+        snapshotRuntime: async () => ({ env: {}, versions: new Map() }),
+        reportInventory: () => {},
+      }),
+    }) as unknown as QueryRunContext
   const asked: string[] = []
   const queries = {
     ask: async (kind: AnyMachineQueryKind, machine: MachineId, request: never) => {
       asked.push(`${kind.kind} ${machine}`)
-      if (kind.kind === 'login.sandbox-export')
-        return await handleSandboxLoginExport(ports(machine), request)
-      if (kind.kind === 'login.sandbox-install')
-        return await handleSandboxLoginInstall(ports(machine), request)
-      throw new Error(`unexpected ${kind.kind}`)
+      const served = SANDBOX_LOGIN_QUERIES.has(kind.kind) && machineQueryKinds.get(kind.kind)
+      if (!served) throw new Error(`unexpected ${kind.kind}`)
+      return await served.handler(request, daemonOf(machine))
     },
   } as unknown as Pick<MachineQueryService, 'ask'>
 

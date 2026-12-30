@@ -95,7 +95,7 @@ import {
   taskRun,
   turnSeats,
 } from './start-options'
-import { oneLine } from './text'
+import { escapeLineBreaks } from './text'
 import { literal, ToolRefusal } from './tool-refusal'
 import type { AskSubject, AssistantTask, AssistantTool, AssistantToolContext } from './tools'
 import {
@@ -187,7 +187,8 @@ export const issueUrl = (ctx: AssistantToolContext, ref: string): string =>
 export async function readTask(ctx: AssistantToolContext, ref: string): Promise<TaskReport> {
   // No task ref holds whitespace, a quote or a control; refuse one that does
   // here, quoted, before a refusal could echo it bare (POD-6334).
-  if (/[\s"\\]/.test(ref) || oneLine(ref) !== ref) throw new ToolRefusal(`no task ${literal(ref)}`)
+  if (/[\s"\\]/.test(ref) || escapeLineBreaks(ref) !== ref)
+    throw new ToolRefusal(`no task ${literal(ref)}`)
   const report = await command<TaskReport | null>(ctx, 'get', { id: ref })
   if (!report) throw new ToolRefusal(`no task ${literal(ref)}`)
   ctx.noteTask(report.id)
@@ -368,11 +369,11 @@ export function askLine(ask: AskView): string {
   const words = askedWords(text.payload)
   const said =
     ask.kind === 'offer'
-      ? `${quoted(String(text.message ?? ''))}; actions: ${(text.actions as Array<{ label: string }>).map((a) => quoted(a.label, 80)).join(', ')}`
+      ? `${quotedLine(String(text.message ?? ''))}; actions: ${(text.actions as Array<{ label: string }>).map((a) => quotedLine(a.label, 80)).join(', ')}`
       : ask.kind === 'needs-human'
-        ? quoted(String(text.question ?? ''))
-        : `${quoted(ask.interactionKind ?? 'question', 40)} waiting for an answer${words ? `: ${quoted(words, 1_000)}` : ''}${ask.unanswerable ? ` (not answerable from here: ${ask.unanswerable.detail}: ${ask.unanswerable.url})` : ''}`
-  return `Ask ${oneLine(ask.id)} (${ask.kind}, agent text): ${said}`
+        ? quotedLine(String(text.question ?? ''))
+        : `${quotedLine(ask.interactionKind ?? 'question', 40)} waiting for an answer${words ? `: ${quotedLine(words, 1_000)}` : ''}${ask.unanswerable ? ` (not answerable from here: ${ask.unanswerable.detail}: ${ask.unanswerable.url})` : ''}`
+  return `Ask ${escapeLineBreaks(ask.id)} (${ask.kind}, agent text): ${said}`
 }
 
 // ---------------------------------------------------------------------------
@@ -453,7 +454,7 @@ function mergeLine(report: TaskReport, merge: ReturnType<typeof mergeView>): str
  * repo-written interpolation in text output and refusals goes through this or
  * `literal`; structured content keeps the exact text under `agentText`.
  */
-export const quoted = (text: string, max = 280): string => {
+export const quotedLine = (text: string, max = 280): string => {
   const flat = text.replace(/\s+/g, ' ').trim()
   return literal(flat.length > max ? `${flat.slice(0, max - 1)}…` : flat)
 }
@@ -754,7 +755,7 @@ async function startFailure(
   const paths = (await ctx.reads.repos()).map((repo) => repo.path)
   // A fault's text is not written for a caller (`failedOf`, issues/work-effects.ts).
   return last.error?.message && last.error.code !== 'failed'
-    ? oneLine(withRepoNames(last.error.message, paths))
+    ? escapeLineBreaks(withRepoNames(last.error.message, paths))
     : 'Podium could not start the agent'
 }
 
@@ -1107,7 +1108,7 @@ const startTask: AssistantTool = {
     const runsWith = running?.run ?? null
     const failure =
       reason && filed?.machineId && runsWith?.machine
-        ? reason.replaceAll(filed.machineId, oneLine(runsWith.machine))
+        ? reason.replaceAll(filed.machineId, escapeLineBreaks(runsWith.machine))
         : reason
     // Filed only: no agent is on its way.
     const waits =
@@ -1132,7 +1133,7 @@ const startTask: AssistantTool = {
           : line.agentState === 'queued'
             ? `queued on ${literal(runsWith?.machine ?? '')}, which is offline; it starts when that is back`
             : line.agentState === 'failed'
-              ? `is filed, but its agent did not start: ${quoted(failure ?? '')}. The same start_task call tries again`
+              ? `is filed, but its agent did not start: ${quotedLine(failure ?? '')}. The same start_task call tries again`
               : line.agentState === 'starting'
                 ? 'filed, its agent is starting'
                 : 'started'
@@ -1437,7 +1438,7 @@ const listTasks: AssistantTool = {
       nextCursor,
     }
     const lines = tasks.flatMap((t) => [
-      `${t.task} ${stateLabel(t.wordLabel, t.agentState)} · ${t.stage} · ${quoted(t.title, 80)} · ${literal(t.repo)}${t.machines.map((m) => ` · on ${quoted(m.name, 60)}${m.online ? '' : ' (offline)'}`).join('')}${t.draft ? ' · draft' : ''}${t.turn ? ` · its agent ${turnWords(t.turn)}` : ''}`,
+      `${t.task} ${stateLabel(t.wordLabel, t.agentState)} · ${t.stage} · ${quotedLine(t.title, 80)} · ${literal(t.repo)}${t.machines.map((m) => ` · on ${quotedLine(m.name, 60)}${m.online ? '' : ' (offline)'}`).join('')}${t.draft ? ' · draft' : ''}${t.turn ? ` · its agent ${turnWords(t.turn)}` : ''}`,
       ...t.asks.map((ask) => `  ${askLine(ask)}`),
     ])
     const head =
@@ -1594,7 +1595,7 @@ const getTask: AssistantTool = {
       artifacts,
     }
     const lines = [
-      `${ref} ${quoted(report.title, 100)}: ${stateLabel(state.wordLabel, structured.sessions[0]?.state)} · ${state.stage}${report.closedReason ? ` (${report.closedReason})` : ''}`,
+      `${ref} ${quotedLine(report.title, 100)}: ${stateLabel(state.wordLabel, structured.sessions[0]?.state)} · ${state.stage}${report.closedReason ? ` (${report.closedReason})` : ''}`,
       structured.url,
       ...(turn ? [`Its agent ${turnWords(turn)}`] : []),
       ...(result ? [answerLine(result)] : []),
@@ -1602,9 +1603,11 @@ const getTask: AssistantTool = {
       ...(landing ? [landing] : []),
       ...structured.sessions.map((run) => `Agent (${run.state}): ${runLine(run)}`),
       ...asks.map(askLine),
-      ...(structured.latest ? [`Latest (agent text): ${quoted(report.activityNotes ?? '')}`] : []),
+      ...(structured.latest
+        ? [`Latest (agent text): ${quotedLine(report.activityNotes ?? '')}`]
+        : []),
       ...artifacts.map(
-        (a) => `Artifact (agent text) ${quoted(String(a.agentText.name), 80)}: ${a.url}`,
+        (a) => `Artifact (agent text) ${quotedLine(String(a.agentText.name), 80)}: ${a.url}`,
       ),
     ]
     return textResult(lines.join('\n'), structured)

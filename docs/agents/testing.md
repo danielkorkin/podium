@@ -533,7 +533,7 @@ The lexical response-contract behavior remains protected by deterministic tests.
 The lane starts real programs, so a bare machine fails it in ways that look like product faults
 (POD-9259). Each need below names itself when it is missing:
 
-- **Chromium.** Three files start it: `apps/web/test/app-sheet-layers.integration.test.ts`,
+- **Chromium.** Three files start it: `tests/e2e/app-sheet-layers.integration.test.ts`,
   `tests/e2e/live-connection.integration.test.ts` and
   `tests/worklist/harness/browser/runtime-pool.integration.test.ts`. Playwright's Chromium must be
   installed with its system libraries. Without root, unpack them below

@@ -1874,6 +1874,7 @@
         "$TURBO_ROOT$/packages/logger/src/**",
         "$TURBO_ROOT$/packages/model/src/**",
         "$TURBO_ROOT$/packages/protocol/src/**",
+        "$TURBO_ROOT$/packages/pty/src/**",
         "$TURBO_ROOT$/packages/runtime/src/**",
         "$TURBO_ROOT$/packages/sync/src/**",
         "$TURBO_ROOT$/packages/telemetry/src/**",

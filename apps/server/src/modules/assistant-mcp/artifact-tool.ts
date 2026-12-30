@@ -23,7 +23,7 @@ import {
 import {
   issueUrl,
   literal,
-  quoted,
+  quotedLine,
   readTask,
   type TaskReport,
   ToolRefusal,
@@ -183,7 +183,7 @@ export const READ_ARTIFACT_TOOL: AssistantTool = {
           : `${artifacts.length} attached to ${ref} (names are agent text):`,
         ...artifacts.map(
           (each) =>
-            `${each.id ?? '(link only)'} ${quoted(each.agentText.title ?? each.agentText.name, 80)}: ${each.url}`,
+            `${each.id ?? '(link only)'} ${quotedLine(each.agentText.title ?? each.agentText.name, 80)}: ${each.url}`,
         ),
       ]
       return textResult(words.join('\n'), { task: ref, url: issueUrl(ctx, ref), artifacts })
@@ -242,7 +242,10 @@ export const READ_ARTIFACT_TOOL: AssistantTool = {
     const picture = imageTypeOf(bytes)
     if (picture) {
       const structured = answer('image', bytes.length, {})
-      const result = textResult(`${quoted(entry, 80)} (agent text) from ${ref}: ${url}`, structured)
+      const result = textResult(
+        `${quotedLine(entry, 80)} (agent text) from ${ref}: ${url}`,
+        structured,
+      )
       return {
         ...result,
         content: [

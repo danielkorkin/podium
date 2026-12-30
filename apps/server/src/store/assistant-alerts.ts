@@ -48,9 +48,6 @@ export interface StoredAlerts {
   readonly settings: AlertSettings | null
 }
 
-/** `connection:` of a task's creator, cut off by the join below. */
-const ACTOR_PREFIX = 'connection:'
-
 /** A task, its session and the live connection that started it and wants alerts; three rows by key. */
 const alertsWantedFor = prepared((db, t) =>
   db
@@ -67,7 +64,8 @@ const alertsWantedFor = prepared((db, t) =>
       t.assistantConnections,
       and(
         sameWorkspace(t.assistantConnections, t.issues),
-        sql`${t.assistantConnections.id} = substr(${t.issues.createdByActor}, ${sql.raw(String(ACTOR_PREFIX.length + 1))})`,
+        // The creator reads `connection:<id>`; the id starts at character 12.
+        sql`${t.assistantConnections.id} = substr(${t.issues.createdByActor}, 12)`,
       ),
     )
     .where(

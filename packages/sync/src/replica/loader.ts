@@ -28,7 +28,6 @@
  * collection definition, never a branch in this file.
  */
 
-import { createLogger } from '@podium/logger'
 import { COLLECTIONS, FetchBudget, recordOf } from '@podium/model'
 import { instanceKey } from './cache-state'
 import { SideMap, SideSet } from './side-state'
@@ -40,8 +39,6 @@ import type {
   ReplicaEvent,
   StubRow,
 } from './types'
-
-const log = createLogger('sync:loader')
 
 /** The batch window: requests within it load in one request. */
 export const LOADER_WINDOW_MS = 50
@@ -98,8 +95,18 @@ export type LoaderChange = 'markers' | 'stubs' | 'connection'
 /** Who asks: a visible view goes first. */
 export type LoadPriority = 'visible' | 'background'
 
+/** POD-9397 — a reader asked for records by an argument that has no value. */
+export interface MalformedRead {
+  readonly collection: string
+  readonly argument: string
+  /** Where the reader asked. */
+  readonly stack: string | undefined
+}
+
 export interface LoaderOptions {
   readonly replica: LoaderReplica
+  /** Told once per malformed instance. The Replica role has no logger; its owner logs this. */
+  readonly onMalformedRead?: (read: MalformedRead) => void
   readonly windowMs?: number
   readonly schedule?: LoaderSchedule
   /** The platform may know the network is down before the feed socket closes. */
@@ -151,6 +158,7 @@ export class CollectionLoader {
   private readonly replica: LoaderReplica
   private readonly schedule: LoaderSchedule
   private readonly connectivity: LoaderOptions['connectivity']
+  private readonly onMalformedRead: LoaderOptions['onMalformedRead']
   private readonly stopConnectivity: (() => void) | undefined
   private readonly queue = new SideMap<string, Queued>('loader.queue')
   /** Sent and not answered yet; a key here is never sent again. */
@@ -192,6 +200,7 @@ export class CollectionLoader {
     this.connected = isConnected(this.replica.posture)
     this.fresh = !this.replica.canFetch
     this.connectivity = options.connectivity
+    this.onMalformedRead = options.onMalformedRead
     this.wasOnline = this.online
     this.stopConnectivity = this.connectivity?.subscribe(() => {
       if (this.disposed) return
@@ -670,7 +679,7 @@ export class CollectionLoader {
       const key = instanceKey(spec)
       if (!this.reported.has(key)) {
         this.reported.add(key)
-        log.error('a reader asked for records without an argument', {
+        this.onMalformedRead?.({
           collection: spec.collection,
           argument: name,
           stack: new Error().stack,

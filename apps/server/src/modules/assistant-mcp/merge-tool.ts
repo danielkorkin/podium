@@ -31,7 +31,7 @@ import { ISSUE_GIT_KIND, type IssueMergeInput } from '../issues/issue-git-comman
 import {
   issueUrl,
   literal,
-  quoted,
+  quotedLine,
   readTask,
   TASK_LINE_PROPERTIES,
   type TaskReport,
@@ -113,7 +113,7 @@ async function mergeRecord(
 
 async function machineName(ctx: AssistantToolContext, row: EffectRow): Promise<string> {
   if (row.machineId === undefined) return 'its machine'
-  return quoted(await ctx.services.machines.machineName(row.machineId), 80)
+  return quotedLine(await ctx.services.machines.machineName(row.machineId), 80)
 }
 
 /** Git's last words, with no path of the machine in them. */
@@ -294,7 +294,7 @@ export const mergeTool = (waitMs: number): AssistantTool => ({
       said,
       ...(structured.branchHead ? [`The branch is at ${literal(structured.branchHead)}.`] : []),
       ...(structured.next ? [structured.next] : []),
-      ...(ended?.detail ? [`git (agent text): ${quoted(ended.detail, 600)}`] : []),
+      ...(ended?.detail ? [`git (agent text): ${quotedLine(ended.detail, 600)}`] : []),
       structured.url,
     ]
     return textResult(lines.join('\n'), structured)

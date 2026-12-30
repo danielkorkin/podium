@@ -1,3 +1,4 @@
+import { createLogger } from '@podium/logger'
 import { asUserId } from '@podium/model'
 import type { OutboxStorePort } from '@podium/sync/outbox'
 import {
@@ -50,6 +51,8 @@ import {
 import { decideLegacyAdoption, type LegacyIdentityEvidence } from './adoption'
 import { ReplicaGateError } from './failure'
 import { SyncProgressStore } from './progress'
+
+const log = createLogger('client-core:replica-assembly')
 
 export const STORE_REFRESH_NOTICE = 'Refreshing your data after the upgrade — this happens once.'
 
@@ -449,6 +452,8 @@ export async function openReplicaAssembly<T extends ReplicaDataStore>(
     const dom = hasDomWindow() ? window : undefined
     loader = new CollectionLoader({
       replica: replicaKernel,
+      onMalformedRead: (read) =>
+        log.error('a reader asked for records without an argument', { ...read }),
       ...(dom === undefined
         ? {}
         : {

@@ -29,6 +29,7 @@ import {
   ISOLATE_MAX_FETCHES,
   type LoaderOptions,
   type LoaderSchedule,
+  type MalformedRead,
   oneRecord,
 } from './loader'
 import { Replica } from './replica'
@@ -1048,6 +1049,25 @@ describe('a malformed entry fails alone', () => {
     expect(d.loader.isComplete(oneRecord(ISSUE, 'I1'))).toBeDefined()
     expect(d.loader.isComplete(oneRecord(ISSUE, 'I2'))).toBeDefined()
     expect(d.loader.wasRefused(NO_ID)).toBe(true)
+  })
+
+  it('tells its owner about a lookup without an id once, and says where it came from', async () => {
+    const { d } = await liveDevice(1)
+    const reads: MalformedRead[] = []
+    const loader = new CollectionLoader({
+      replica: d.replica,
+      schedule: d.timer.schedule,
+      onMalformedRead: (read) => reads.push(read),
+    })
+    loader.request([NO_ID, NO_ID], 'visible')
+    expect(loader.wasRefused(NO_ID)).toBe(true)
+    expect(reads).toEqual([
+      {
+        collection: 'issueProjection.one',
+        argument: 'id',
+        stack: expect.stringContaining('loader.test'),
+      },
+    ])
   })
 
   it('a batch the server calls malformed loads all but the entry at fault, with no wait', async () => {

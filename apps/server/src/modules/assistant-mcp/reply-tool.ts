@@ -41,7 +41,7 @@ import {
   asksOf,
   issueUrl,
   literal,
-  quoted,
+  quotedLine,
   readTask,
   TASK_LINE_PROPERTIES,
   type TaskReport,
@@ -195,7 +195,7 @@ function pickAction<T extends { label: string }>(actions: readonly T[], option: 
     if (byNumber) return byNumber
   }
   throw new ToolRefusal(
-    `The offer has no action ${literal(wanted)}. Its actions are: ${actions.map((a, i) => `${i + 1}) ${quoted(a.label, 80)}`).join(', ')}.`,
+    `The offer has no action ${literal(wanted)}. Its actions are: ${actions.map((a, i) => `${i + 1}) ${quotedLine(a.label, 80)}`).join(', ')}.`,
   )
 }
 
@@ -252,12 +252,12 @@ async function replyToOffer(
   const action = pickAction(actions, option)
   if (action.input && !input?.trim()) {
     throw new ToolRefusal(
-      `${quoted(action.label, 80)} takes the person's words: pass them as choice.input. Nothing was sent.`,
+      `${quotedLine(action.label, 80)} takes the person's words: pass them as choice.input. Nothing was sent.`,
     )
   }
   if (!action.input && input?.trim()) {
     throw new ToolRefusal(
-      `${quoted(action.label, 80)} takes no input. Send it without choice.input, or send your words as text. Nothing was sent.`,
+      `${quotedLine(action.label, 80)} takes no input. Send it without choice.input, or send your words as text. Nothing was sent.`,
     )
   }
   const body = action.input ? composeOfferPrompt(action.prompt, input ?? '') : action.prompt
@@ -269,7 +269,7 @@ async function replyToOffer(
   })
   if (sent.disposition === 'dead_letter') {
     throw new ToolRefusal(
-      `${quoted(action.label, 80)} was not delivered: ${sent.reason ? quoted(sent.reason) : 'the session cannot take it'}.`,
+      `${quotedLine(action.label, 80)} was not delivered: ${sent.reason ? quotedLine(sent.reason) : 'the session cannot take it'}.`,
     )
   }
   return await answer(
@@ -277,7 +277,7 @@ async function replyToOffer(
     report,
     'delivered',
     { kind: 'offer', askId, messageId: sent.id, disposition: sent.disposition },
-    `${quoted(action.label, 80)} sent to the agent as the person's answer to its offer.`,
+    `${quotedLine(action.label, 80)} sent to the agent as the person's answer to its offer.`,
   )
 }
 
@@ -344,7 +344,7 @@ async function replyToInteraction(
 /** An answer that did not go through, in its own words: they may quote the agent's options. */
 const notAnswered = (result: Extract<AnswerOutcome, { ok: false }>): ToolRefusal =>
   new ToolRefusal(
-    `The answer was not delivered (${quoted(result.reason, 80)}${result.detail ? `: ${literal(result.detail)}` : ''}).`,
+    `The answer was not delivered (${quotedLine(result.reason, 80)}${result.detail ? `: ${literal(result.detail)}` : ''}).`,
   )
 
 async function replyToNeedsHuman(
@@ -414,7 +414,7 @@ async function sendText(
   })
   if (sent.disposition === 'dead_letter') {
     throw new ToolRefusal(
-      `The message was not delivered: ${sent.reason ? quoted(sent.reason) : 'the task cannot take it'}.`,
+      `The message was not delivered: ${sent.reason ? quotedLine(sent.reason) : 'the task cannot take it'}.`,
     )
   }
   return await answer(

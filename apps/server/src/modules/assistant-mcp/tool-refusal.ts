@@ -1,7 +1,7 @@
 /** What every assistant tool refuses with, and how it quotes a value it does not trust. */
 
 import { CLIENT_REFUSAL, type RefusalCode } from '../../client-refusal'
-import { oneLine } from './text'
+import { escapeLineBreaks } from './text'
 
 /** A tool's own refusal. Its words are for the caller, so the endpoint passes them on. */
 export class ToolRefusal extends Error {
@@ -16,4 +16,4 @@ export class ToolRefusal extends Error {
  * close it early, and every control or line-breaking character is escaped, so
  * it can never start a line of its own (POD-6334).
  */
-export const literal = (text: string): string => oneLine(JSON.stringify(text))
+export const literal = (text: string): string => escapeLineBreaks(JSON.stringify(text))

@@ -33,7 +33,7 @@ import type { SessionStore } from '../../store'
 import type { SessionRow } from '../../store/types'
 import { assistantReads } from '../assistant-mcp/reads'
 import { assistantRunReads } from '../assistant-mcp/run-control'
-import { asksOf, issueUrl, quoted, readTask, taskState } from '../assistant-mcp/task-tools'
+import { asksOf, issueUrl, quotedLine, readTask, taskState } from '../assistant-mcp/task-tools'
 import type { AssistantToolContext } from '../assistant-mcp/tools'
 import { answerOf, shownText } from '../assistant-mcp/turns'
 import { type JobKinds, type JobRunContext, jobKinds } from '../jobs/kinds'
@@ -156,7 +156,7 @@ async function bodyOf(
       kind,
       task,
       title: report.title,
-      quotedTitle: quoted(report.title, 120),
+      quotedTitle: quotedLine(report.title, 120),
       url: issueUrl(tool, task),
       status: word,
       openTodos: state?.idle?.kind === 'open_todos',

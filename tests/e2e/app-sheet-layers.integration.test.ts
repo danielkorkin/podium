@@ -1,38 +1,11 @@
-import { fileURLToPath } from 'node:url'
 import { chromium, expect as expectBrowser } from '@playwright/test'
-import tailwindcss from '@tailwindcss/vite'
-import react from '@vitejs/plugin-react'
 import { createServer } from 'vite'
 import { expect, it } from 'vitest'
-import { chromiumLibraryEnv } from '../../../scripts/chromium-library-env'
+import fixtureServer from '../../apps/web/vite.app-sheet-layers.config'
+import { chromiumLibraryEnv } from '../../scripts/chromium-library-env'
 
 it('keeps utility sheet controls clickable over an update offer until the sheet closes', async () => {
-  const appRoot = fileURLToPath(new URL('../', import.meta.url))
-  const server = await createServer({
-    configFile: false,
-    root: appRoot,
-    plugins: [
-      react(),
-      tailwindcss(),
-      {
-        name: 'app-sheet-layers-fixture',
-        configureServer(vite) {
-          vite.middlewares.use('/sheet-test', async (_request, response) => {
-            response.setHeader('Content-Type', 'text/html')
-            response.end(
-              await vite.transformIndexHtml(
-                '/sheet-test',
-                '<div id="root"></div><script type="module" src="/test/app-sheet-layers.browser.tsx"></script>',
-              ),
-            )
-          })
-        },
-      },
-    ],
-    resolve: { alias: { '@': `${appRoot}src` }, dedupe: ['react', 'react-dom'] },
-    optimizeDeps: { entries: ['test/app-sheet-layers.browser.tsx'] },
-    server: { host: '127.0.0.1', port: 0, hmr: false },
-  })
+  const server = await createServer(fixtureServer)
   let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined
   try {
     await server.listen()

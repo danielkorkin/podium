@@ -36,7 +36,7 @@ import {
   issueUrl,
   literal,
   mergeView,
-  quoted,
+  quotedLine,
   readTask,
   type TaskReport,
   ToolRefusal,
@@ -314,7 +314,7 @@ async function readChanges(
   want: { all: boolean; file?: string | undefined },
 ): Promise<Read> {
   const machineId = await machineOf(ctx, report)
-  const machine = quoted(await ctx.services.machines.machineName(machineId), 80)
+  const machine = quotedLine(await ctx.services.machines.machineName(machineId), 80)
   const git = gitOf(ctx, machineId, machine)
   const range = await rangeOf(report, landed, git)
   // What lies there is any work's, and this connection reads only what it started.

@@ -37,7 +37,7 @@ import {
   derivedUuid,
   literal,
   mergeView,
-  quoted,
+  quotedLine,
   RETRY_WINDOW_MS,
   startMutationId,
   TASK_TOOLS,
@@ -45,7 +45,7 @@ import {
   ToolRefusal,
 } from './task-tools'
 import { assistantHarness } from './test-support'
-import { oneLine } from './text'
+import { escapeLineBreaks } from './text'
 import type { AssistantToolContext } from './tools'
 
 afterEach(async () => {
@@ -933,12 +933,12 @@ describe('untrusted text stays on its marked line (POD-6334)', () => {
     contained(await h.refused('start_task', { repo: HOSTILE, instructions: 'x' }))
   })
 
-  it('oneLine, literal and quoted keep the text and escape what breaks a line', () => {
-    expect(oneLine('Café — ok 👍')).toBe('Café — ok 👍')
-    expect(oneLine('a\u2028b\n')).toBe('a\\u2028b\\u000a')
+  it('escapeLineBreaks, literal and quotedLine keep the text and escape what breaks a line', () => {
+    expect(escapeLineBreaks('Café — ok 👍')).toBe('Café — ok 👍')
+    expect(escapeLineBreaks('a\u2028b\n')).toBe('a\\u2028b\\u000a')
     expect(JSON.parse(literal(HOSTILE))).toBe(HOSTILE)
-    expect(quoted('a\n\n  b')).toBe('"a b"')
-    expect(quoted('abcdef', 4)).toBe('"abc…"')
+    expect(quotedLine('a\n\n  b')).toBe('"a b"')
+    expect(quotedLine('abcdef', 4)).toBe('"abc…"')
   })
 
   it('a tool’s refusal is written for the caller, so the endpoint passes it on', () => {

@@ -13,7 +13,7 @@ const isLineBreaking = (code: number): boolean =>
   (code >= 0x2066 && code <= 0x2069)
 
 /** `text` with each such character as a visible `\uXXXX` escape. */
-export function oneLine(text: string): string {
+export function escapeLineBreaks(text: string): string {
   let out = ''
   for (const char of text) {
     const code = char.codePointAt(0) ?? 0

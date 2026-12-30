@@ -75,7 +75,7 @@ import {
   protectedResourceMetadata,
 } from './resource'
 import { assistantRunReads } from './run-control'
-import { oneLine } from './text'
+import { escapeLineBreaks } from './text'
 import {
   bearerToken,
   checkAssistantToken,
@@ -310,7 +310,7 @@ async function errorText(
     error instanceof SyncSubmitRefusedError
       ? error.message
       : failureTextLogged(error, log, `assistant tool ${tool} failed`, false)
-  return oneLine(withRepoNames(words, await store.repos.listRepoPaths().catch(() => [])))
+  return escapeLineBreaks(withRepoNames(words, await store.repos.listRepoPaths().catch(() => [])))
 }
 
 /** The requests whose answer carries the server's instructions, in either protocol era. */
