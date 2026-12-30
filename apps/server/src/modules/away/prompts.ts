@@ -362,7 +362,11 @@ export function answeredText(spec: InteractionAskSpec, answer: InteractionAnswer
       ? 'Approved its plan'
       : `Rejected its plan${answer.feedback ? `: ${firstLine(answer.feedback)}` : ''}`
   if (answer.kind === 'recovery') return `How to go on: ${answer.choice}`
-  return `Answered a ${spec.kind} prompt`
+  const what = spec.kind === 'login' ? 'a sign-in' : 'a form'
+  const given =
+    (answer.kind === 'login' && answer.outcome === 'completed') ||
+    (answer.kind === 'elicitation' && answer.action === 'accept')
+  return `${given ? 'Answered' : 'Refused'} ${what}`
 }
 
 // ---------------------------------------------------------------------------

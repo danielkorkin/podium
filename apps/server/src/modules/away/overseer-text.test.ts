@@ -11,6 +11,7 @@ import {
   wordsBody,
   wordsThatFit,
 } from './overseer-text'
+import { answeredText } from './prompts'
 
 const words = { policy: AwayPolicy.parse({}), thisTime: '', standing: '', until: '' }
 
@@ -100,5 +101,15 @@ describe('a handover from the log', () => {
     const many = Array.from({ length: 500 }, () => entry('x'.repeat(400)))
     expect(handoverFromLog(many, NAMES).length).toBeLessThanOrEqual(HANDOVER_MAX_CHARS)
     expect(handoverFromLog([], NAMES)).toContain('Nothing was recorded')
+  })
+})
+
+describe('the line for an answer', () => {
+  it('says refused where Podium cancelled a sign-in or declined a form', () => {
+    const login = { kind: 'login', payload: { provider: 'x', reason: 'expired' } } as never
+    const form = { kind: 'elicitation', payload: { message: 'Name?' } } as never
+    expect(answeredText(login, { kind: 'login', outcome: 'cancelled' })).toBe('Refused a sign-in')
+    expect(answeredText(login, { kind: 'login', outcome: 'completed' })).toBe('Answered a sign-in')
+    expect(answeredText(form, { kind: 'elicitation', action: 'decline' })).toBe('Refused a form')
   })
 })
