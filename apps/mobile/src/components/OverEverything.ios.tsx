@@ -9,11 +9,17 @@ const NativeOverlay = FullWindowOverlay as ComponentType<{
 }>
 
 /**
- * Draws its children over every screen and native sheet. VoiceOver must still reach the screen
- * behind, so the overlay does not claim to be modal.
+ * Draws its children over every screen and native sheet. VoiceOver still reaches the screen
+ * behind, unless `modal` says the children cover it.
  */
-export function OverEverything({ children }: { children: ReactNode }) {
+export function OverEverything({
+  children,
+  modal = false,
+}: {
+  children: ReactNode
+  modal?: boolean
+}) {
   return (
-    <NativeOverlay unstable_accessibilityContainerViewIsModal={false}>{children}</NativeOverlay>
+    <NativeOverlay unstable_accessibilityContainerViewIsModal={modal}>{children}</NativeOverlay>
   )
 }

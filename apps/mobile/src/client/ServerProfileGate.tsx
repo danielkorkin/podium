@@ -46,7 +46,6 @@ import {
   View,
 } from 'react-native'
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context'
-import { ActivityModal as Modal } from '../components/ActivityModal'
 import { KeyboardAvoidingRoot } from '../components/KeyboardAvoidingRoot'
 import { AppText } from '../components/kit/AppText'
 import { Button } from '../components/kit/Button'
@@ -54,6 +53,7 @@ import { MembershipDeniedView } from '../components/MembershipDeniedView'
 import { PairingScanner } from '../components/PairingScanner'
 import { PodiumMark } from '../components/PodiumMark'
 import { PressableScale } from '../components/PressableScale'
+import { ServerSetupWindow } from '../components/ServerSetupWindow'
 import { tabLinkHref } from '../lib/navigation'
 import { setKnownPodiumOrigins } from '../lib/podium-link'
 import { startupTiming } from '../lib/startup-timing'
@@ -1857,9 +1857,7 @@ export function ServerProfileGate({ children }: { children: ReactNode }) {
       {/* Keep the activated navigator mounted: replacing it with setup resets
           NativeTabs to Work and loses the presenting Servers stack on Cancel. */}
       {setupOpen ? (
-        <Modal visible presentationStyle="fullScreen" onRequestClose={cancelSetup}>
-          {setup}
-        </Modal>
+        <ServerSetupWindow onRequestClose={cancelSetup}>{setup}</ServerSetupWindow>
       ) : null}
     </ServerProfileContext.Provider>
   )
