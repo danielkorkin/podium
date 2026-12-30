@@ -184,7 +184,7 @@ it('mounts the concern footer through SwiftUI Text, without a raw text native ch
   expect(expoUI.config.apple.modules).toContain('ExpoUIModule')
   render(<IssueCloseSheet issue={issue} reason="done" onClose={vi.fn()} onConfirm={vi.fn()} />)
   const footer = screen.getByText(
-    'Closing is still available, but it should be an explicit decision.',
+    'Some work here is not finished.',
   )
   expect(footer.getAttribute('data-native-view')).toBe('TextView')
   expect(footer.parentElement?.getAttribute('data-slot')).toBe('footer')
