@@ -1201,16 +1201,52 @@ describe('oracle: sendText / resumeAndSend', () => {
       agentKind: 'claude-code',
       geometry: { cols: 80, rows: 24 },
     })
+    // A transcript item is a conversation. Without one this agent never started, and a
+    // send wakes it afresh instead (the next case).
+    await confirmUserTurn(unsupported, unsupportedId, 'a real turn')
     await unsupported.reg.gateway.routeDaemonFrame(unsupported.reg.sessionStore.hostMachine!.id, {
       type: 'agentExit',
       sessionId: unsupportedId,
       code: 1,
     })
+    unsupported.daemon.length = 0
 
     expect(
       await unsupported.call.sessions.sendText({ sessionId: unsupportedId, text: 'cannot resume' }),
     ).toEqual({ ok: false, reason: 'no resume ref', disposition: 'dead_letter' })
     expect(await unsupported.store.sync.listQueuedMessages(unsupportedId)).toEqual([])
+    expect(unsupported.daemon.filter((message) => message.type === 'spawn')).toEqual([])
+  })
+
+  /**
+   * The other half of "no resume ref" (POD-9362): an agent that provably never had a
+   * conversation loses nothing by starting over, so its message is accepted. Queued alone
+   * would be a message that waits forever; the wake and the hand-over are the claim.
+   */
+  it(`${MUST_NOT_CHANGE}: a send to a dead agent that never had a conversation starts it afresh and hands the message on`, async () => {
+    const o = await makeOracle()
+    const machineId = o.reg.sessionStore.hostMachine!.id
+    const { sessionId } = await o.call.sessions.create({ agentKind: 'claude-code', cwd: '/p' })
+    await runStarted(o.reg, sessionId)
+    await o.reg.gateway.routeDaemonFrame(machineId, { type: 'agentExit', sessionId, code: 1 })
+    expect(await o.meta(sessionId)).toMatchObject({ status: 'exited', neverBound: true })
+    o.daemon.length = 0
+
+    expect(await o.call.sessions.sendText({ sessionId, text: 'start over' })).toMatchObject({
+      ok: true,
+      queued: true,
+    })
+    await waitFor(
+      () => o.daemon.some((message) => message.type === 'spawn'),
+      'the wake of the never-started agent',
+    )
+    const spawns = o.daemon.filter((message) => message.type === 'spawn')
+    expect(spawns).toHaveLength(1)
+    expect(spawns[0]).not.toHaveProperty('resume')
+
+    await goLive(o, sessionId)
+    const [send] = await durableSendsOnceHandedOn(o, sessionId, 1)
+    expect(send).toMatchObject({ text: 'start over', deliveryRecovery: false })
   })
 
   // biome-ignore format: oracle-tags.test.ts reads the tag off the declaration line
