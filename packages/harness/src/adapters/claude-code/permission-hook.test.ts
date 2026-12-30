@@ -35,6 +35,14 @@ describe('a permission request of Claude Code', () => {
     expect(input('Bash', { command: 'ls', path: '/b' })).toBeUndefined()
   })
 
+  it('says in its one line where a search looks', () => {
+    const line = (input: object) => ask(input, { tool_name: 'Grep' })?.inputSummary
+    expect(line({ pattern: 'KEY', path: '.env' })).toBe('KEY in .env')
+    expect(line({ pattern: 'KEY', glob: '.env*' })).toBe('KEY in .env*')
+    expect(line({ pattern: 'KEY', path: 'src', glob: '*.ts' })).toBe('KEY in src *.ts')
+    expect(line({ pattern: 'KEY' })).toBe('KEY')
+  })
+
   it('says what the command does not', () => {
     const harmless = { command: 'ls', description: 'x', timeout: 5, run_in_background: true }
     expect(ask(harmless)).not.toHaveProperty('cautions')

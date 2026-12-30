@@ -495,6 +495,24 @@ const go: Rule = (args, place) =>
 // podium
 // ---------------------------------------------------------------------------
 
+const SHARED_FILE = new RegExp(
+  `\\.(?:${CODE}|png|jpe?g|gif|webp|svg|pdf|txt|log|json|csv|ya?ml|toml|patch|diff|mp4|webm|mov)$`,
+  'i',
+)
+const PICTURE_FOLDER = /(?:^|\/)(?:shots|screenshots|images|pictures|mockups|evidence)(?:\/|$)/
+
+/** What may be put on a task: one file, known by its ending; or a folder of code or pictures below
+ *  the project. Of any other folder all goes along, a `.env` and `.git` too. */
+const shares: Check = (word, place) => {
+  if (word.glob || !reads(word, place)) return false
+  if (word.text === '-' || SHARED_FILE.test(word.text)) return true
+  return place.at.every((from) => {
+    if (!isInside(word.text, place.folder, from)) return false
+    const rest = resolvePath(word.text, from).slice(resolvePath(place.folder, '/').length + 1)
+    return !/(?:^|\/)\./.test(rest) && (CODE_FOLDER.test(rest) || PICTURE_FOLDER.test(rest))
+  })
+}
+
 /** The server checks what a session may do with tasks and sessions. `--out` would write a file of
  *  this machine, and a monitor's `--run` a command: neither is here. */
 const podium: Rule = (args, place) => {
@@ -509,7 +527,7 @@ const podium: Rule = (args, place) => {
     {
       words:
         '--json --outside-scope --expect-response --expect-reply --claim --help --idle --stuck --working --once',
-      values: { ...said, '--add': reads, '--file': reads },
+      values: { ...said, '--add': shares, '--file': reads },
     },
     (word) => !word.glob && !isSecretPath(word.text, place.folder),
   )(args, place)

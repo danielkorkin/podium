@@ -362,6 +362,7 @@ describe('the overseer’s own prompt', () => {
       'podium issue show 1 > x',
       'podium issue artifact 1 --add ~/.ssh/id_rsa',
       'podium overseer handover --file ~/.netrc',
+      'podium issue artifact 1 --add .',
       "podium monitor add x --run 'touch pwned'",
       'podium issue show 1; podium issue show 2',
       'podium issue comment 1 --file - <<EOF\n$(touch pwned)\nEOF',

@@ -190,12 +190,22 @@ function offersAlwaysAllow(suggestions: unknown): boolean {
   return Array.isArray(suggestions) && suggestions.length > 0
 }
 
+/** The line for a card and the log. A search says where it looks beside what it looks for. */
+function permissionLine(toolInput: unknown): string | undefined {
+  const subject = permissionSubject(toolInput)
+  if (subject === undefined) return undefined
+  const { command, file_path, pattern, path, glob } = toolInput as Record<string, unknown>
+  const where = [str(path), str(glob)].filter((it) => it !== undefined)
+  return str(command) || str(file_path) || !str(pattern) || where.length === 0
+    ? oneLine(subject)
+    : oneLine(`${pattern} in ${where.join(' ')}`)
+}
+
 /** What a PermissionRequest payload asks consent for. */
 export function permissionAskOf(p: Record<string, unknown>): AgentPermissionAsk | undefined {
   const toolName = str(p.tool_name)
   if (toolName === undefined) return undefined
-  const subject = permissionSubject(p.tool_input)
-  const detail = subject && oneLine(subject)
+  const detail = permissionLine(p.tool_input)
   return {
     toolName,
     ...(detail ? { detail } : {}),

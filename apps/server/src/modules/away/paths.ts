@@ -119,7 +119,7 @@ const SECRET_FILES = [
   /^\.dev\.vars(?:\.|$)/,
   /\.tfstate(?:\.|$)/,
   /^kubeconfig(?:\.|$)/,
-  /recovery.*codes?(?:\.(?:txt|json|csv|md|pdf))?$/,
+  /recovery.*code(?!.*\.(?:[cm]?[jt]sx?|py|go|rs|rb|java|kt|swift|cs|php|vue|svelte|css|sql)$)/,
   /\.ovpn$/,
 ]
 /** Folders of a project's code carry these names. */
