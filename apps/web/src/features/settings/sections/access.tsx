@@ -232,8 +232,8 @@ const WorkspaceAccess = observer(function WorkspaceAccess({
               ) : (
                 <p className="settings-list-note settings-prose">
                   {filter === 'phones'
-                    ? 'No phones are signed in in this list.'
-                    : 'No browsers, desktops or phones are signed in in this list.'}
+                    ? 'No phone is signed in.'
+                    : 'No browser, desktop app or phone is signed in.'}
                 </p>
               )}
               <p className="settings-list-note settings-prose">

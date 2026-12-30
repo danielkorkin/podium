@@ -287,7 +287,6 @@ function HarnessModelRow({
           <Button
             type="button"
             variant="outline"
-            size="sm"
             className="w-full justify-between font-normal"
             aria-label={label}
           >

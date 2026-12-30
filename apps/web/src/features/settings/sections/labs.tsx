@@ -57,13 +57,15 @@ export const LabsSection = observer(function LabsSection({
             description={
               <>
                 {flag.description}
-                {flag.locked && (
-                  <span className="settings-micro mt-1 block">Set by config file</span>
-                )}
-                {showDevBadge && (
-                  <Badge variant="outline" size="sm" className="ml-2">
-                    Dev
-                  </Badge>
+                {(flag.locked || showDevBadge) && (
+                  <span className="settings-micro mt-1 flex items-center gap-2">
+                    {flag.locked && 'Set by config file'}
+                    {showDevBadge && (
+                      <Badge variant="outline" size="sm">
+                        Dev
+                      </Badge>
+                    )}
+                  </span>
                 )}
               </>
             }
