@@ -51,6 +51,10 @@ describe('a permission request of Claude Code', () => {
       'It asks to run outside Claude Code’s sandbox.',
     ])
     expect(ask({ command: 'ls', newInput: 1 })?.cautions).toEqual(['It also sets “newInput”.'])
+    const many = Object.fromEntries(Array.from({ length: 14 }, (_, at) => [`extra${at}`, 1]))
+    const notes = ask({ command: 'ls', ...many })?.cautions
+    expect(notes).toHaveLength(10)
+    expect(notes?.at(-1)).toBe('There are 5 more such notes.')
     expect(ask({ command: 'ls' }, { permission_mode: 'default' })).not.toHaveProperty('cautions')
     expect(ask({ command: 'ls' }, { permission_mode: 'auto' })?.cautions).toHaveLength(1)
   })

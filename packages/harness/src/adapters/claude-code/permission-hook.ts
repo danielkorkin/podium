@@ -8,6 +8,7 @@
  * ONE CALL ONLY. The program would also take `updatedInput` (another call than the one asked for)
  * and `updatedPermissions` (a rule that lasts). Neither is ever sent.
  */
+import { MAX_PERMISSION_CAUTIONS } from '@podium/model/pending-interaction'
 import type { TerminalPermissionHook } from '../../manifest.js'
 import { hookEventName } from '../shared/hook-fields.js'
 import { permissionAskOf, permissionSubject } from './instrumentation.js'
@@ -43,7 +44,7 @@ function cautionsOf(payload: Record<string, unknown>, toolName: string): string[
     SHELL_TOOLS.has(toolName) && typeof input === 'object' && input !== null
       ? Object.entries(input).filter(([key, value]) => value && !SHELL_INPUTS.has(key))
       : []
-  return [
+  const said = [
     ...set.map(([key]) =>
       key === 'dangerouslyDisableSandbox'
         ? 'It asks to run outside Claude Code’s sandbox.'
@@ -51,6 +52,9 @@ function cautionsOf(payload: Record<string, unknown>, toolName: string): string[
     ),
     ...(payload.permission_mode === 'auto' ? ['Claude Code asks for a person here.'] : []),
   ]
+  if (said.length <= MAX_PERMISSION_CAUTIONS) return said
+  const kept = said.slice(0, MAX_PERMISSION_CAUTIONS - 1)
+  return [...kept, `There are ${said.length - kept.length} more such notes.`]
 }
 
 export const claudePermissionHook: TerminalPermissionHook = {

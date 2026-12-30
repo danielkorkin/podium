@@ -143,6 +143,9 @@ export function hasTranscriptCard(row: {
  */
 const ASK_VERSION = { v: z.literal(1) } as const
 
+/** How many cautions one ask carries; the sender counts the rest in its last one. */
+export const MAX_PERMISSION_CAUTIONS = 10
+
 /**
  * `permission` — a tool call awaiting consent.
  *
@@ -171,7 +174,7 @@ export const PermissionAsk = z.object({
   input: z.string().optional(),
   inputCut: z.literal(true).optional(),
   /** What lets the call do more than its text says, in words. */
-  cautions: z.array(z.string()).optional(),
+  cautions: boundedArray(z.string(), MAX_PERMISSION_CAUTIONS).optional(),
   /** Did the harness offer an always-allow alongside this ask? */
   canAlwaysAllow: z.boolean(),
   /**
