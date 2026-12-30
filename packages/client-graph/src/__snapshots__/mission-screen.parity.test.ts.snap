@@ -2,15 +2,15 @@
 
 exports[`opens corpus missions with the bundle's answers at 1x with cold crews: views, folds, search, archive > mission screen answers at 1x with cold crews 1`] = `
 {
-  "bytes": 872951,
-  "sha256": "343b0df2a3bdea066e1b838aae74773a74f5966a191671d89cfa10e09321e22c",
+  "bytes": 813874,
+  "sha256": "71230327a642cf355012cc508c77a15b4cf4023ca2dcc65133c92ed31a68cc23",
 }
 `;
 
 exports[`opens corpus missions with the bundle's answers at 1x: views, folds, search, archive > mission screen answers at 1x 1`] = `
 {
-  "bytes": 1576273,
-  "sha256": "b0873f3ccc09bb5895ae49a874050b5cc650336ac54e95ea0ab5dc62a051d65c",
+  "bytes": 1502084,
+  "sha256": "dead20b91b46520b1bfd59de9ac6b6514a0dde07ac972fb9addd86633ab4cde1",
 }
 `;
 
@@ -23,7 +23,7 @@ exports[`opens corpus missions with the bundle's answers at 4x: views, folds, se
 
 exports[`opens phone missions with the phone bundle's answers: crew, header issue, progress, deck lists > phone mission answers 1`] = `
 {
-  "bytes": 907666,
-  "sha256": "eec3f45c2194ba8860a41f0de850091ef5b60e18e2541cd3062c45c3359096cf",
+  "bytes": 835778,
+  "sha256": "d0c4cca97a2a7049749d154a818e952d49fafb217baebf5655c1efec3d66f60d",
 }
 `;
