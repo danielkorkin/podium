@@ -45,6 +45,7 @@ import './modules/sessions/workspace-peek'
 import './modules/credentials/removal-commands'
 import './modules/cloud/prepare-sleep'
 import './modules/cloud/project-hooks'
+import './modules/cloud/project-setup-end'
 import './modules/desktop/sign-ins'
 // A desktop action (POD-8123): the live control kind `desktop.act`, acted from any role's process
 // and sent by the one that holds the machine's link.

@@ -216,6 +216,21 @@ export const PORTABLE_CREDENTIAL_HARNESS_KINDS = [
   'opencode',
 ] as const
 
+/**
+ * THE AGENTS OF THE SANDBOX IMAGE, by harness kind. The image recipe installs this list
+ * (podium-cloud `sandbox-image/provision.sh`), and a sandbox whose daemon has not reported yet is
+ * judged by it (`harnessRejection`): it has no inventory of its own.
+ */
+export const SANDBOX_IMAGE_HARNESSES = [
+  'claude-code',
+  'codex',
+  'opencode',
+  'pi',
+  'grok',
+  'cursor',
+  'antigravity',
+] as const satisfies readonly HarnessAgent[]
+
 /** Harnesses that answer without any login, on a free model of their own. */
 export const LOGIN_OPTIONAL_HARNESS_KINDS: readonly AgentKind[] = ['opencode']
 

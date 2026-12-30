@@ -1205,6 +1205,15 @@ const PLANNER_CHOICES: ReadonlyMap<string, PlannerChoice> = new Map<string, Plan
       ] as const,
   ),
   [
+    'apps/server/src/store/messages.ts:delegationInStatusPage',
+    {
+      off: NESTED_LOOP_ONLY,
+      reads: 'idx_messages_delivery_order',
+      reason:
+        "One assistant connection's messages in one status on their way to an agent, a page in delivery order (POD-9278). On the seed nearly one row in ten has each status and the delegation has one, so the planner takes the status range through a bitmap and sorts what is left. With no sort allowed it reads the (workspace, status) range of idx_messages_delivery_order in its order and stops at the page.",
+    },
+  ],
+  [
     'apps/server/src/store/messages.ts:settleNotifiable',
     {
       off: NESTED_LOOP_ONLY,

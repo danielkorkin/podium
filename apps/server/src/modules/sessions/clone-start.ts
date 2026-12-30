@@ -54,7 +54,7 @@ import { sandboxSetupForRun } from '../machines/sandbox-setup'
 import type { CloneOfStart, CloneOutcome } from '../repos/clone-follow-ups'
 import type { SourceRepo } from '../repos/ensure-on-machine'
 import { ensureDeliverCommands } from './deliver-command'
-import { loginHoldOf, wantHeld } from './login-start'
+import { loginHoldOf, wantHeld } from './login-hold'
 import { SESSION_RUN_KIND, sessionPartition } from './run-command'
 
 /**

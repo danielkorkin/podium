@@ -123,7 +123,7 @@ import {
 import { createdByForBinding } from './command-plane'
 import { CredentialRefusal, type SessionLaunchConfig } from './launch-config'
 import { NO_LONGER_ALLOWED } from './lifecycle-wish'
-import { loginHoldOf, wantHeld } from './login-start'
+import { loginHoldOf, wantHeld } from './login-hold'
 import { normalizeAgentName } from './naming'
 import { runCommandId, SESSION_RUN_KIND, sessionPartition } from './run-command'
 import type { SessionWriter } from './session-lifecycle-types'

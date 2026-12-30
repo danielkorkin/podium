@@ -2264,6 +2264,11 @@ describe('harness-vendor-boundary (POD-4467)', () => {
         refused: "const selected = 'cursor'",
       },
       {
+        file: 'apps/server/src/modules/assistant-mcp/wait-tool.ts',
+        source: "const schema = { type: 'object', required: ['cursor', 'tasks'] }",
+        refused: "const agents = ['cursor']",
+      },
+      {
         file: 'apps/server/src/workspace-composition.ts',
         source: "type Authority = Pick<AuthorityPort, 'cursor' | 'head'>",
         refused: "if (agentKind === 'cursor') return",

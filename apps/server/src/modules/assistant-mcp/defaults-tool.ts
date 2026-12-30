@@ -8,6 +8,7 @@ import {
   askedOf,
   CHOICE_FIELDS,
   type ChoiceField,
+  EXAMPLE_AGENTS,
   type RememberedView,
   readerOf,
   readFleet,
@@ -54,7 +55,7 @@ const said = (field: ChoiceField) => ({
   ...START_CHOICE_PROPERTIES[field],
   description: {
     machine: 'The computer to use from now on, as the person says it, e.g. "flatblock", "my Mac".',
-    agent: 'The coding agent, e.g. "Codex". A model alone is enough.',
+    agent: `The coding agent, e.g. "${EXAMPLE_AGENTS.codex}". A model alone is enough.`,
     model:
       'The model, in the person’s words, e.g. "GPT-6.3 Astra", "Opus". The one it names now is kept, not each newer version.',
     effort: 'How hard the model thinks, e.g. "low", "high", "max".',

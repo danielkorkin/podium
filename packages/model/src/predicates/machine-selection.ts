@@ -16,11 +16,8 @@
  * and no type in this file grows an owner field.
  */
 
-import {
-  type CloudMachineWire,
-  cloudSleepState,
-  SANDBOX_IMAGE_HARNESSES,
-} from '../entities/cloud-machine'
+import { SANDBOX_IMAGE_HARNESSES } from '../entities/agent'
+import { type CloudMachineWire, cloudSleepState } from '../entities/cloud-machine'
 import {
   type AgentProbeError,
   type MachineComponent,

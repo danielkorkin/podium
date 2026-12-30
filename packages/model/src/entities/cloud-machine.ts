@@ -9,7 +9,6 @@
  */
 import { z } from 'zod'
 import { IssueIdField, MachineIdField, UserIdField } from '../ids'
-import type { HarnessAgent } from './agent'
 
 export const CLOUD_MACHINE_SIZES = ['small', 'medium', 'large'] as const
 export const CloudMachineSize = z.enum(CLOUD_MACHINE_SIZES)
@@ -63,21 +62,6 @@ export type CloudPlace = z.infer<typeof CloudPlace>
 
 /** The size a sandbox gets when nobody chose one. */
 export const DEFAULT_CLOUD_SIZE: CloudMachineSize = 'medium'
-
-/**
- * THE AGENTS OF THE SANDBOX IMAGE, by harness kind. The image recipe installs this list
- * (podium-cloud `sandbox-image/provision.sh`), and a sandbox whose daemon has not reported yet is
- * judged by it (`harnessRejection`): it has no inventory of its own.
- */
-export const SANDBOX_IMAGE_HARNESSES = [
-  'claude-code',
-  'codex',
-  'opencode',
-  'pi',
-  'grok',
-  'cursor',
-  'antigravity',
-] as const satisfies readonly HarnessAgent[]
 
 export const DEFAULT_CLOUD_SLEEP_AFTER_MINUTES = 10
 export const CLOUD_SLEEP_SETTING = 'cloud.sleepAfterMinutes'

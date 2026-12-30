@@ -10,7 +10,7 @@ The `descriptor` and `catalog` Adapter sections (spec §4.1/§4.5) are NOT rows 
 
 | section | claude-code | codex | grok | opencode | cursor | pi | antigravity |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `credentials` | supported | supported | supported | declined | declined | supported | supported |
+| `credentials` | supported | supported | supported | supported | declined | supported | supported |
 | `usage` | supported | supported | supported | declined | declined | declined | supported |
 | `install` | supported | supported | supported | declined | declined | declined | supported |
 | `managedInstall` | supported | supported | supported | supported | supported | supported | supported |
@@ -97,16 +97,15 @@ The `descriptor` and `catalog` Adapter sections (spec §4.1/§4.5) are NOT rows 
 - `transcript.sqliteLocator`: this harness stores transcripts in files — there is no database to locate
 - `credentials.transfer`: Grok credentials live in a plain file; no platform transfer applies
 
-## opencode — supported 16/36
+## opencode — supported 17/37
 
-- `credentials`: OpenCode credential portability is not supported yet
 - `usage`: OpenCode exposes no vendor quota endpoint and stores transcripts in SQLite — no harvest layout to declare yet
 - `install`: OpenCode is distributed through npm, brew, and its own standalone installer — no single vendor install script to run
 - `instrumentation`: opencode posts no hook payloads; observation is poll-only over its event stream and store
-- `composer`: opencode needs no composer readiness heuristic; sessions drive through its server protocol
+- `composer`: OpenCode confirms terminal submission through the native user message
 - `handoffTranscript`: cross-machine handoff is not supported for opencode sessions
 - `classifyBrowserOpen`: no catalogued opencode login/link domains yet — the daemon generic redirect_uri heuristic decides (POD-738)
-- `inventory.loginCommandProbe`: OpenCode login detection still uses its local authentication database
+- `inventory.loginCommandProbe`: OpenCode login detection reads its local database and auth.json
 - `inventory.loginIdentity`: OpenCode does not expose a stable local account identity yet
 - `inventory.portableCredential`: OpenCode credential portability is not supported yet
 - `runtime.embedded`: opencode ships a server, not a library to host in-process
@@ -119,6 +118,7 @@ The `descriptor` and `catalog` Adapter sections (spec §4.1/§4.5) are NOT rows 
 - `transcript.recordRuntime`: opencode reports no model, effort or context use in its records
 - `transcript.recordColor`: opencode has no identity-colour record
 - `transcript.chainPaths`: opencode stores transcripts in SQLite — there are no files to chain
+- `credentials.transfer`: OpenCode credentials live in a plain file; no platform transfer applies
 
 ## cursor — supported 10/34
 

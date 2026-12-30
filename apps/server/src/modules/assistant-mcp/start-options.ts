@@ -29,6 +29,9 @@ import {
   type AgentKind,
   type AgentRuntimeState,
   agentExecutionRejection,
+  CLAUDE_CODE_HARNESS_KIND,
+  CODEX_HARNESS_KIND,
+  GROK_HARNESS_KIND,
   type IssueDeckNode,
   type IssueReport,
   isAgentFieldSet,
@@ -142,6 +145,13 @@ export async function readFleet(
 }
 
 export const agentName = (kind: string): string => bundledDescriptorFor(kind)?.label ?? kind
+
+/** Agents named as examples in the tools' descriptions, spelled as a refusal spells them. */
+export const EXAMPLE_AGENTS = {
+  claudeCode: agentName(CLAUDE_CODE_HARNESS_KIND),
+  codex: agentName(CODEX_HARNESS_KIND),
+  grok: agentName(GROK_HARNESS_KIND),
+} as const
 
 /** A model as people say it: its label without the vendor in front ("Opus 5.5"). */
 export const spokenModel = (model: ModelChoiceWire): string =>
@@ -373,8 +383,7 @@ export const START_CHOICE_PROPERTIES = {
     type: 'string',
     minLength: 1,
     maxLength: 100,
-    description:
-      'Only when the person named a coding agent, e.g. "Claude Code", "Codex", "Grok". A model alone is enough: Podium takes the agent that offers it.',
+    description: `Only when the person named a coding agent, e.g. "${EXAMPLE_AGENTS.claudeCode}", "${EXAMPLE_AGENTS.codex}", "${EXAMPLE_AGENTS.grok}". A model alone is enough: Podium takes the agent that offers it.`,
   },
   model: {
     type: 'string',

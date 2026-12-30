@@ -102,8 +102,22 @@ export const SITES: CompositionSite[] = [
     id: 'issue-deck',
     file: 'apps/server/src/modules/issues/service/deck.ts',
     kind: 'constructor',
-    container: 'readDeck',
+    container: 'readDecks',
     note: 'Deck assembly orders visibility, topology, crew and rollups before its wire result.',
+  },
+  {
+    id: 'spawn-plan',
+    file: 'apps/server/src/modules/messages/handlers/spawn-agent.ts',
+    kind: 'constructor',
+    container: 'planSpawn',
+    note: 'An agent spawn is decided in order: its issue, budget, folder, profile, agent, machine and credential, each from the ones before.',
+  },
+  {
+    id: 'server-job-kinds',
+    file: 'apps/server/src/modules/jobs/server-kinds.ts',
+    kind: 'constructor',
+    container: 'loadServerJobKinds',
+    note: 'The flat list of modules that declare a job kind when imported. It builds no local service, so there are no declarations to order.',
   },
   {
     id: 'store-executor',

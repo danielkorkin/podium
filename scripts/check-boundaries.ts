@@ -615,6 +615,7 @@ function nonHarnessCursorLiteralPositions(file: string, source: string): Readonl
     'apps/mobile/src/lib/conversation-presentation.ts',
     'apps/daemon/src/db/item-positions.ts',
     'apps/server/src/gateway/feed-position.ts',
+    'apps/server/src/modules/assistant-mcp/wait-tool.ts',
     'apps/server/src/modules/workspace-package/tables.ts',
     'apps/server/src/store/chat-items.ts',
     'apps/server/src/store/events.ts',
@@ -698,6 +699,15 @@ function nonHarnessCursorLiteralPositions(file: string, source: string): Readonl
       )
     }
     if (file === 'apps/daemon/src/desktop/manager.ts') return ts.isCaseClause(parent)
+    if (file === 'apps/server/src/modules/assistant-mcp/wait-tool.ts') {
+      // The tool's own paging cursor among its schema's required fields, not the harness.
+      return (
+        ts.isArrayLiteralExpression(parent) &&
+        parent.elements.includes(node) &&
+        ts.isPropertyAssignment(parent.parent) &&
+        path(parent.parent.name) === 'required'
+      )
+    }
     if (file === 'apps/server/src/modules/workspace-package/tables.ts') {
       // The steward's cursor row key in the autoinc reference table, not the harness.
       return (

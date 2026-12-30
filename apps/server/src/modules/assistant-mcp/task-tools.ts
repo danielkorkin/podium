@@ -79,6 +79,7 @@ import {
   askedOf,
   choiceKey,
   choiceOf,
+  EXAMPLE_AGENTS,
   holdsChoice,
   pathForMachine,
   REMEMBERED_USED_SCHEMA,
@@ -989,8 +990,7 @@ async function startNew(
 const startTask: AssistantTool = {
   name: 'start_task',
   title: 'Start a coding task',
-  description:
-    'Start a coding task: pass repo and the instructions in full for new work, or task alone for one already filed in Podium. A coding agent takes it up and the ref comes back at once; agentState, failure and runsWith say whether it started and what it runs with. What this connection remembers (set_defaults), then the person’s defaults choose agent, model and machine, so name none by yourself. When the person names one for this task, pass their words (model "Opus", machine "my Mac", agent "Codex") without a lookup; a name that does not fit is refused with the ones that do. Pass a requestId: a retry with the same id and arguments never starts a second task.',
+  description: `Start a coding task: pass repo and the instructions in full for new work, or task alone for one already filed in Podium. A coding agent takes it up and the ref comes back at once; agentState, failure and runsWith say whether it started and what it runs with. What this connection remembers (set_defaults), then the person’s defaults choose agent, model and machine, so name none by yourself. When the person names one for this task, pass their words (model "Opus", machine "my Mac", agent "${EXAMPLE_AGENTS.codex}") without a lookup; a name that does not fit is refused with the ones that do. Pass a requestId: a retry with the same id and arguments never starts a second task.`,
   inputSchema: {
     type: 'object',
     properties: {

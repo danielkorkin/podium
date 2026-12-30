@@ -43,6 +43,7 @@ import { agentNameOf, namedSeat, SESSION_ARG, seatOf } from './seats'
 import {
   agentName,
   choiceOf,
+  EXAMPLE_AGENTS,
   matchAgent,
   matchModelChoice,
   plannedStart,
@@ -513,8 +514,7 @@ export const CHANGE_MODEL_TOOL: AssistantTool = {
         type: 'string',
         minLength: 1,
         maxLength: 100,
-        description:
-          'Only when the person wants another agent program on the task, e.g. "Codex" in place of "Claude Code". That always takes restart "new-agent".',
+        description: `Only when the person wants another agent program on the task, e.g. "${EXAMPLE_AGENTS.codex}" in place of "${EXAMPLE_AGENTS.claudeCode}". That always takes restart "new-agent".`,
       },
       restart: {
         type: 'string',

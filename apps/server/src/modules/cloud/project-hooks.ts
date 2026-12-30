@@ -12,10 +12,10 @@ import {
   type MachineCommandView,
   onCommandEnded,
 } from '../machine-commands/kinds'
-import { releaseStartWaits, startsWaitingOn } from '../sessions/login-start'
 import { sandboxProject } from './project-environment'
 
-const SETUP = 'cloud.projectSetup'
+/** Its end is in `project-setup-end.ts`: it releases session starts, which import this file. */
+export const SETUP = 'cloud.projectSetup'
 const RESUME = 'cloud.projectResume'
 for (const kind of [SETUP, RESUME] as const) {
   defineCommandKind({ kind, schema: ProjectHookBody, recheck: true })
@@ -94,7 +94,7 @@ export async function orderProjectResumes(
   }
 }
 
-function report(command: MachineCommandView) {
+export function hookReportOf(command: MachineCommandView) {
   const parsed = ProjectHookReport.safeParse(command.result)
   return parsed.success ? parsed.data : failed('The sandbox did not finish the script.')
 }
@@ -106,17 +106,7 @@ onCommandEnded(RESUME, async (command, { store }) => {
     if (receipt)
       await store.settings.saveProjectReceipt(command.machineId, {
         ...receipt,
-        resume: report(command),
+        resume: hookReportOf(command),
       })
   }
-})
-
-onCommandEnded(SETUP, async (command, { store }) => {
-  const { machineId, id } = command
-  const body = ProjectHookBody.parse(command.body)
-  await store.settings.saveProjectReceipt(machineId, { ...body, setup: report(command) })
-  const rows = await startsWaitingOn(store, machineId, id)
-  if (!rows.length) return
-  const now = new Date(command.endedAt ?? Date.now()).toISOString()
-  await releaseStartWaits(store, machineId, rows, now)
 })
