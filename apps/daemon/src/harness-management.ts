@@ -20,6 +20,7 @@ import type { DaemonContext } from './control/context'
 import type { DaemonHarnessRuntime } from './harness-runtime.js'
 import { ownLoginHomes, snapshotHomeFacts } from './homes/own-login'
 import type { HomeRegistry } from './homes/registry'
+import type { LocalModels } from './local-models'
 import type { DaemonMachineRuntime } from './runtime/machine-runtime'
 
 /**
@@ -80,6 +81,7 @@ export type HarnessManagementContext = Pick<
       | 'inventoryValues'
       | 'machineHarnessVersionReport'
       | 'machineModels'
+      | 'localModels'
       | 'quotaReporting'
     >
   > & {
@@ -137,10 +139,13 @@ export interface ManagementAccount {
    * `AccountReadScope.homeDirs`. Empty or absent without homes or a snapshot.
    */
   readonly ownLoginHomes?: Readonly<Partial<Record<HomeHarness, string>>>
+  /** This machine's own model servers, for {@link ownLoginContextFor}. */
+  readonly localModels?: Pick<LocalModels, 'apply'>
 }
 
 type ManagementAccountSource = Pick<HarnessManagementContext, 'accountHome' | 'homeDir'> & {
   homes?: Pick<HomeRegistry, 'podiumHomeAt'> | undefined
+  localModels?: Pick<LocalModels, 'apply'> | undefined
   harnessRuntime?:
     | {
         current(): Promise<ResolvedHarnessInventory>
@@ -169,6 +174,7 @@ export async function resolveManagementAccount(
     home,
     machineEnv,
     ...(snapshot ? { snapshot } : {}),
+    ...(ctx.localModels ? { localModels: ctx.localModels } : {}),
     ownLoginHomes: snapshot
       ? ownLoginHomes(ctx.homes, managementHomeFacts(ctx, { home, machineEnv, snapshot }))
       : {},
@@ -245,9 +251,12 @@ export function ownLoginContextFor(
   kind: BuiltinHarnessKind,
 ): HarnessContext | undefined {
   const dir = account.ownLoginHomes?.[kind as HomeHarness]
-  if (!dir) return managementContextFor(account, kind)
-  const context = managementContextFor(account, kind, 'podium')
-  return context && withHarnessHome(context, { id: podiumHomeId(kind as HomeHarness), dir })
+  const found = managementContextFor(account, kind, dir ? 'podium' : 'person')
+  if (!found) return undefined
+  const context = dir
+    ? withHarnessHome(found, { id: podiumHomeId(kind as HomeHarness), dir })
+    : found
+  return account.localModels?.apply(context) ?? context
 }
 
 /**

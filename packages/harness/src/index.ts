@@ -74,6 +74,13 @@ export {
   parseJsonc,
   prepareOpencodeHomeLaunch,
 } from './adapters/opencode/home.js'
+export {
+  type LocalModelScope,
+  type LocalProviders,
+  readLocalProviders,
+  takesLocalModels,
+  withLocalProviders,
+} from './adapters/opencode/local-models.js'
 export * from './adapters/opencode/state.js'
 export { opencodePromptTextMatches } from './adapters/opencode/transcript.js'
 export { piHomeSharing, piPodiumHomeFill } from './adapters/pi/home.js'

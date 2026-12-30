@@ -651,6 +651,8 @@ async function readModelCatalog(
     // the child will run as — the provisioned native-account HOME when present —
     // never the operator's ambient HOME and never a server-side secret.
     const account = await resolveManagementAccount(ctx)
+    // Asked again, so "check now" lists what the local servers have now.
+    await ctx.localModels?.refresh()
     signal.throwIfAborted()
     // Contexts for the CLI-probed harnesses, picked by the probeable set
     // itself (POD-4737) — Claude probes through its OAuth token, never a CLI,

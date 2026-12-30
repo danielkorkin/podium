@@ -201,6 +201,7 @@ async function harness(
     resumeOk?: boolean
     resumeReason?: string
     homePath?: string | null
+    signedOut?: boolean
   } = {},
 ) {
   const store = await openTestStore(':memory:')
@@ -227,7 +228,7 @@ async function harness(
     agents: BUILTIN_HARNESS_KINDS.map((kind) => ({
       kind,
       installed: true,
-      login: { state: 'in' as const },
+      login: { state: opts.signedOut ? ('out' as const) : ('in' as const) },
     })),
     tools: [],
   }
@@ -951,5 +952,18 @@ describe('AutomationsService.remove', () => {
     expect(await h.service.list()).toEqual([])
     expect(await h.service.runs(a.id)).toEqual([])
     expect(await h.service.remove(a.id)).toEqual({ removed: false })
+  })
+})
+
+describe('placing an automation on a signed-out agent', () => {
+  it('takes OpenCode, which runs free and local models, and refuses one that needs a login', async () => {
+    const { store, machines, machineId } = await harness({
+      homePath: '/home/person',
+      signedOut: true,
+    })
+    const place = (kind: 'opencode' | 'codex') =>
+      placeAutomation(store, machines, TEST_PRINCIPAL, null, kind)
+    expect(await place('opencode')).toEqual({ machineId, cwd: '/home/person' })
+    await expect(place('codex')).rejects.toThrow('no assigned machine')
   })
 })

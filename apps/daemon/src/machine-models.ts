@@ -30,6 +30,16 @@ export class MachineModels {
     this.inventorySeen = true
     if (first) this.schedule()
     if (!first && !changed) return
+    this.again()
+  }
+
+  /** What the lists are made from changed. Before the first inventory there is no list yet. */
+  outdated(): void {
+    if (this.inventorySeen && !this.abort.signal.aborted) this.again()
+  }
+
+  /** List now, or once more after the listing that runs. */
+  private again(): void {
     if (this.pending) this.inventoryChanged = true
     else this.background()
   }

@@ -15,6 +15,7 @@ import {
   harnessSupportsHandoff,
   launchPosture,
   manifestFor,
+  takesLocalModels,
 } from '@podium/harness'
 import type {
   DaemonClaudeSdkRuntime,
@@ -234,6 +235,7 @@ import { HarnessUpdater } from './installs/updater'
 import type { DaemonInstanceBootstrap } from './instance-bootstrap'
 import { createKeepAwake } from './keep-awake'
 import { createLidHold } from './keep-awake/lid'
+import { LocalModels } from './local-models'
 import { registerLogLevelSetting } from './log-level-setting'
 import { dumpLoopTotals, reportLongTick, startLoopAttribution } from './loop-attribution'
 import { ChatgptCallbackRelay, chatgptListenCommand } from './machine-commands/chatgpt-listen'
@@ -3022,6 +3024,28 @@ export async function createDaemonHostRuntime(args: {
       })
     : undefined
   if (machineModels) ctx.machineModels = machineModels
+  // Only a daemon that reports models looks for servers: a hand-built one asks no port.
+  const localModels = machineModels
+    ? new LocalModels({
+        settingsDir: ctx.settingsDir,
+        scope: async () => {
+          const account = await resolveManagementAccount(ctx)
+          const installs = account?.snapshot
+          const taken = [
+            ...(installs?.executables.keys() ?? []),
+            ...(installs?.managed?.keys() ?? []),
+          ]
+          return account && taken.some(takesLocalModels)
+            ? { home: account.home, env: account.machineEnv }
+            : undefined
+        },
+        changed: () => machineModels.outdated(),
+      })
+    : undefined
+  if (localModels) {
+    ctx.localModels = localModels
+    localModels.start()
+  }
   inventoryValuesSet = (changed) => {
     readiness.inventoryValuesSet()
     machineModels?.inventoryProbed(changed)
@@ -3277,6 +3301,7 @@ export async function createDaemonHostRuntime(args: {
     loopMinuteSink?.close()
     stopInventoryRefresh()
     machineModels?.close()
+    localModels?.close()
     quotaReporting?.close()
     harnessUpdater?.stop()
     workerClient.stop()

@@ -86,6 +86,8 @@ export interface DaemonContext {
   refreshCheckouts?: () => Promise<boolean>
   inventoryValues?: import('./inventory').InventoryReports
   machineModels?: import('../machine-models').MachineModels
+  /** The model servers of this machine, given to the harnesses that can use them (POD-273). */
+  localModels?: import('../local-models').LocalModels
   /** Where per-session hook settings files are written. */
   settingsDir: string
   /** Discovery homeDir override (tests / isolated HOME); undefined = real home. */

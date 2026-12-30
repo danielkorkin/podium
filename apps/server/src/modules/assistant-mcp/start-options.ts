@@ -35,6 +35,7 @@ import {
   type IssueDeckNode,
   type IssueReport,
   isAgentFieldSet,
+  LOGIN_OPTIONAL_HARNESS_KINDS,
   type MachineId,
   type ModelChoiceWire,
   preferredMachineChoices,
@@ -138,7 +139,12 @@ export async function readFleet(
       online: machine.online && machine.availability?.daemon !== false,
       agents: (machine.inventory?.agents ?? [])
         .filter((agent) => agent.installed === true && bundledDescriptorFor(agent.kind))
-        .map((agent) => ({ kind: agent.kind, signedIn: agent.login.state !== 'out' })),
+        .map((agent) => ({
+          kind: agent.kind,
+          // One that runs without a login (free and local models) is never held back for it.
+          signedIn:
+            agent.login.state !== 'out' || LOGIN_OPTIONAL_HARNESS_KINDS.includes(agent.kind),
+        })),
       models: catalogs.get(machine.id)?.byAgent ?? {},
     })),
   }

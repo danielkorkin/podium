@@ -3,6 +3,7 @@ import {
   agentExecutionRejection,
   harnessRejection,
   isMachinePathWithinRoot,
+  LOGIN_OPTIONAL_HARNESS_KINDS,
   structuralRejection,
 } from '@podium/model'
 import type { CommandPrincipal } from '../../command-principal'
@@ -41,6 +42,7 @@ export async function placeAutomation(
       agentExecutionRejection(machine) !== 'agents-disabled' &&
       !harnessRejection(machine, agentKind) &&
       (agentKind === 'shell' ||
+        LOGIN_OPTIONAL_HARNESS_KINDS.includes(agentKind) ||
         machine.inventory?.agents.find((agent) => agent.kind === agentKind)?.login.state !== 'out'),
   )
   const target = eligible.find((machine) => machine.availability?.daemon) ?? eligible[0]

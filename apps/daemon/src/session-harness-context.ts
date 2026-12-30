@@ -49,10 +49,13 @@ import { recordedInstallation } from './session-installs'
 const log = createLogger('daemon:harness-context')
 
 type ContextSource = Pick<DaemonContext, 'harnessRuntime' | 'accountHome' | 'homeDir'> &
-  Partial<Pick<DaemonContext, 'access' | 'homes' | 'sessionInstalls'>>
+  Partial<Pick<DaemonContext, 'access' | 'homes' | 'sessionInstalls' | 'localModels'>>
 
 type HomeSource = Partial<
-  Pick<DaemonContext, 'access' | 'homes' | 'harnessRuntime' | 'accountHome' | 'homeDir'>
+  Pick<
+    DaemonContext,
+    'access' | 'homes' | 'harnessRuntime' | 'accountHome' | 'homeDir' | 'localModels'
+  >
 >
 
 /** A session's credential names a home this machine does not hold. */
@@ -139,7 +142,8 @@ export function sessionHomeFor(
  * first turn is not a setup screen.
  *
  * `build` returns the context for that side in the account's own folders;
- * this moves it into the home.
+ * this moves it into the home, and adds this machine's own model servers
+ * where the harness takes them (`LocalModels`).
  */
 export function inSessionHome(
   ctx: HomeSource,
@@ -148,8 +152,9 @@ export function inSessionHome(
   build: (side: HarnessHomeSide) => HarnessContext,
   machine: MachineHomeFacts = settledHomeFacts(ctx),
 ): HarnessContext {
+  const withLocalModels = (context: HarnessContext) => ctx.localModels?.apply(context) ?? context
   const home = sessionHomeFor(ctx, sessionId, kind, machine)
-  if (!home) return build(defaultFolderSide(ctx, sessionId, kind, machine))
+  if (!home) return withLocalModels(build(defaultFolderSide(ctx, sessionId, kind, machine)))
   const context = build('podium')
   const shareFrom = isPodiumHome(home) ? undefined : shareSourceFor(ctx, home, context, machine)
   const access = sessionId ? ctx.access?.current(sessionId) : undefined
@@ -159,7 +164,7 @@ export function inSessionHome(
       ? { deliveredEnv: { [access.delivery.variable]: access.delivery.secret } }
       : {}),
   })
-  return withHarnessHome(context, { id: home.homeId, dir: home.dir })
+  return withLocalModels(withHarnessHome(context, { id: home.homeId, dir: home.dir }))
 }
 
 /** Where a sign-in folder shares from: the Podium home on Podium's side (§4.6). */

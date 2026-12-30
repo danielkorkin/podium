@@ -31,6 +31,26 @@ An installed agent offers these ways:
 - **Use a saved credential** makes that credential your default for the agent, on every machine.
 - Decide later: a session asks when it starts.
 
+## Use models on your own computer
+
+Models served by your own computer run through **OpenCode**. Start the server, and its models appear in
+OpenCode's model menu within a minute. No sign-in is needed.
+
+| Server | What Podium needs |
+|---|---|
+| [Ollama](https://ollama.com) | Nothing. `OLLAMA_HOST` is followed when your shell sets it |
+| oMLX | Nothing. The address and key come from oMLX's own settings |
+| LM Studio | Its local server switched on, at the usual port |
+| Another OpenAI-compatible server (vLLM, llama.cpp, …) | A provider in your own `~/.config/opencode/opencode.json`, at an address on this computer or your private network |
+
+- The server has to run on the machine the session runs on, or be reachable from it.
+- Podium does not start the server, and does not change your OpenCode settings. Agents get a server's
+  key from a file that only your account can read.
+- Pick a model that can use tools, and give it room: coding agents need a context of about 64,000
+  tokens or more. Ollama's default can be far smaller; `OLLAMA_CONTEXT_LENGTH=64000 ollama serve`
+  raises it. With too little, OpenCode keeps summarizing or loses the start of the conversation.
+- Several sessions on one local model share its speed and memory.
+
 ## Your credentials
 
 **Settings → Credentials** lists your keys and subscriptions, and those others shared with you. **Add**
