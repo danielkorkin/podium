@@ -67,7 +67,7 @@ function VisibleIssueCloseSheet({
             <Icon as={AlertTriangle} size={15} color={color.needsYouText} />
           </View>
           <Text style={styles.title} numberOfLines={2}>
-            {closeTitle(reason, concerns.length, pending)}
+            {closeTitle(reason, pending)}
           </Text>
           <Text style={styles.subtitle}>{closeSubtitle(concerns.length, pending)}</Text>
         </View>

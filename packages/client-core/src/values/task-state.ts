@@ -157,7 +157,10 @@ export function taskStateWord(
     case 'deleted':
       return { text: 'deleted', tone: 'alert' }
     case 'needs-human':
-      return { text: top.reason ? needsYouLabel(top.reason) : NEEDS_YOU_LABEL, tone: 'attention' }
+      return {
+        text: top.reason ? needsYouLabel(top.reason) : NEEDS_YOU_LABEL,
+        tone: top.reason === 'failed' ? 'alert' : 'attention',
+      }
     case 'blocked':
       return { text: 'blocked', tone: 'alert' }
     case 'blocking':

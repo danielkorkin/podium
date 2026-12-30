@@ -9,13 +9,8 @@ export interface IssueCloseSheetProps {
   onClose: () => void
 }
 
-export function closeTitle(
-  reason: IssueCloseReason | null,
-  count: number,
-  pending: boolean,
-): string {
+export function closeTitle(reason: IssueCloseReason | null, pending: boolean): string {
   if (pending) return 'Checking this task…'
-  if (count > 0) return 'This task still needs attention'
   return reason && reason !== 'done'
     ? `Close this task as ${ISSUE_STATUS_LABELS[reason].toLowerCase()}?`
     : 'Close this task?'
@@ -23,9 +18,7 @@ export function closeTitle(
 
 export function closeSubtitle(count: number, pending: boolean): string {
   if (pending) return 'Waiting for the latest task status.'
-  return count > 0
-    ? 'Closing is still available, but it should be an explicit decision.'
-    : 'Nothing unresolved is left on it.'
+  return count > 0 ? 'Some work here is not finished.' : 'Nothing unresolved is left on it.'
 }
 
 export function closeConfirmLabel(

@@ -3892,6 +3892,14 @@ button.pane-branch:hover {
   font-weight: 600;
   line-height: 16px;
 }
+/* A failed agent is red, here as everywhere. */
+.offer-card-eyebrow[data-reason="failed"] {
+  color: var(--destructive-ink);
+}
+.offer-card-eyebrow[data-reason="failed"] .offer-card-dot {
+  background: var(--destructive);
+  box-shadow: none;
+}
 /* Pending, but not on you: the gold stays for what is. */
 .offer-card-eyebrow[data-with-coordinator="true"] {
   color: var(--muted-foreground);

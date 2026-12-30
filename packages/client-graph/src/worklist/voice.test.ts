@@ -80,9 +80,10 @@ describe('Work voice projections', () => {
     })
     // Another agent at work, or a real need, says more.
     expect(rowVoice({ ...base, stoppedByYou: true, working: true }).word).toBe('Working')
-    expect(rowVoice({ ...base, stoppedByYou: true, needs: 'failed' }).word).toBe(
-      'Needs you · failed',
-    )
+    expect(rowVoice({ ...base, stoppedByYou: true, needs: 'failed' })).toMatchObject({
+      tone: 'error',
+      word: 'Needs you · failed',
+    })
   })
 
   it('reads progress for the word only when a finished child set can change it', () => {

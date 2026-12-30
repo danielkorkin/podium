@@ -56,6 +56,7 @@ import { SandboxChip, TaskSandboxes } from '@/features/machines/SandboxChip'
 import { throughRestarts } from '@/lib/chunk-recovery'
 import { lazy } from '@/lib/lazy-surface'
 import { MENU_HEADER, MENU_HEADER_REF, MENU_RULE } from '@/lib/menu-surface'
+import { needsYouInk } from '@/lib/needs-you-icon'
 import type { ContextMenuAnchor } from '@/lib/session-context-menu'
 import { cn } from '@/lib/utils'
 import { SessionNameEditor, sessionDisplayName, WorkerLabel } from '@/lib/WorkerLabel'
@@ -269,12 +270,19 @@ const SessionNeedsYou = observer(function SessionNeedsYou({
         {WITH_COORDINATOR_LABEL}
       </span>
     )
+  const reason = pool ? agentNeedsYou(pool, sessionId) : null
   return (
     <span
-      className="shell-type-micro flex-none rounded-full border border-attention/45 bg-attention/10 px-1.5 py-[2px] font-semibold text-attention"
+      className={cn(
+        'shell-type-micro flex-none rounded-full border px-1.5 py-[2px] font-semibold',
+        reason === 'failed'
+          ? 'border-destructive/45 bg-destructive/10'
+          : 'border-attention/45 bg-attention/10',
+        needsYouInk(reason),
+      )}
       data-testid="dock-session-needs-you"
     >
-      {needsYouLabel(pool ? agentNeedsYou(pool, sessionId) : null)}
+      {needsYouLabel(reason)}
     </span>
   )
 })
@@ -427,7 +435,7 @@ export const IssueDecisionBand = observer(function IssueDecisionBand({
           'flex items-baseline gap-1.5 rounded-md border border-attention/40 bg-attention/[0.07] px-2.5 py-2',
         )}
       >
-        <span className="flex-none font-semibold text-attention">
+        <span className={cn('flex-none font-semibold', needsYouInk(need?.reason))}>
           {needsYouLabel(need?.reason)}
         </span>
         <span className="line-clamp-2 min-w-0 flex-1 text-foreground/85">

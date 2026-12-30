@@ -37,6 +37,8 @@ import { IconButton } from '@/components/ui/icon-button'
 import { copyToClipboard } from '@/lib/clipboard'
 import { useConfirm } from '@/lib/hooks/use-confirm'
 import { WorkingMark } from '@/lib/motion'
+import { needsYouDot, needsYouInk } from '@/lib/needs-you-icon'
+import { cn } from '@/lib/utils'
 import { issueRefLong } from '../issue-card'
 import type { IssuePageCommands } from '../issue-page-commands'
 import { repoMatesOf } from '../issue-page-model'
@@ -152,8 +154,16 @@ export const IssueDetailHeader = observer(function IssueDetailHeader({
       {(asks || working > 0) && (
         <div className="ml-1 flex min-w-0 items-center gap-2.5 self-center border-hairline-bar border-l py-1 pl-2.5">
           {asks && (
-            <span className="flex flex-none items-center gap-1.5 text-[11px] leading-none text-attention">
-              <span className="size-[5px] rounded-full bg-attention" aria-hidden="true" />
+            <span
+              className={cn(
+                'flex flex-none items-center gap-1.5 text-[11px] leading-none',
+                needsYouInk(need?.reason),
+              )}
+            >
+              <span
+                className={cn('size-[5px] rounded-full', needsYouDot(need?.reason))}
+                aria-hidden="true"
+              />
               {needsYouLabel(need?.reason)}
             </span>
           )}

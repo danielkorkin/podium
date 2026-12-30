@@ -147,8 +147,8 @@ export function issueCloseConcernsFromCounts(
     if (attributedDirty > 0) {
       concerns.push({
         key: 'dirty',
-        label: `${attributedDirty} dirty file${attributedDirty === 1 ? '' : 's'} attributed to this issue`,
-        detail: 'Commit, discard, or explicitly accept leaving this work behind.',
+        label: `${attributedDirty} ${attributedDirty === 1 ? 'file is' : 'files are'} not committed`,
+        detail: 'Commit or discard them first, or leave them behind.',
         blocking: true,
         icon: 'git',
       })
@@ -157,10 +157,13 @@ export function issueCloseConcernsFromCounts(
     if (delivery > 0 && git.merged !== true) {
       concerns.push({
         key: 'delivery',
-        label: `${delivery} commit${delivery === 1 ? '' : 's'} awaiting delivery`,
+        // On a shared checkout there is no branch of its own to merge.
+        label: git.shared
+          ? `${delivery} commit${delivery === 1 ? '' : 's'} from this task`
+          : `${delivery} ${delivery === 1 ? 'commit is' : 'commits are'} not merged`,
         detail: git.shared
-          ? 'Attributed commits have not yet been reconciled with issue completion.'
-          : `The issue branch has not been merged into ${issue.parentBranch}.`,
+          ? 'Check that they are complete before you close it.'
+          : `This branch has not been merged into ${issue.parentBranch}.`,
         blocking: true,
         icon: 'git',
       })

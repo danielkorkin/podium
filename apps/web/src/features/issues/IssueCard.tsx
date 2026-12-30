@@ -27,6 +27,7 @@ import { IssueFleetSummary } from '@/components/IssueFleetSummary'
 import { NotSavedMark } from '@/components/NotSavedMark'
 import { Button } from '@/components/ui/button'
 import { WorkingMark } from '@/lib/motion'
+import { needsYouDot, needsYouInk } from '@/lib/needs-you-icon'
 import { cn } from '@/lib/utils'
 import {
   type CardStateSlot,
@@ -52,8 +53,14 @@ function StateSlot({ slot }: { slot: CardStateSlot }): JSX.Element | null {
       )
     case 'needs-human':
       return (
-        <span className="flex items-center gap-1 text-[11px] text-attention" title="Needs you">
-          <span className="size-[5px] rounded-full bg-attention" aria-hidden="true" />
+        <span
+          className={cn('flex items-center gap-1 text-[11px]', needsYouInk(slot.reason))}
+          title="Needs you"
+        >
+          <span
+            className={cn('size-[5px] rounded-full', needsYouDot(slot.reason))}
+            aria-hidden="true"
+          />
           {needsYouLabel(slot.reason)}
         </span>
       )

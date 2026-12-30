@@ -413,7 +413,7 @@ describe('IssueCompactControls', () => {
     fireEvent.click(screen.getByLabelText('Status'))
     fireEvent.click(await screen.findByText('Done'))
 
-    expect(await screen.findByText('This task still needs attention')).toBeTruthy()
+    expect(await screen.findByText('Close this task?')).toBeTruthy()
     expect(closeIssue).not.toHaveBeenCalled()
   })
 

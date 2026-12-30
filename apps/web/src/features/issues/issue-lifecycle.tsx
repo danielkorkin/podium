@@ -217,11 +217,9 @@ function OpenIssueCloseDialog({
                 would make the common path read like a special case. */}
             {pending
               ? 'Checking this task…'
-              : blockers.length > 0 && !stopping
-                ? 'This task still needs attention'
-                : reason && reason !== 'done'
-                  ? `Close this task as ${ISSUE_STATUS_LABELS[reason].toLowerCase()}?`
-                  : 'Close this task?'}
+              : reason && reason !== 'done'
+                ? `Close this task as ${ISSUE_STATUS_LABELS[reason].toLowerCase()}?`
+                : 'Close this task?'}
           </AlertDialogTitle>
           <AlertDialogDescription>
             {pending
@@ -229,7 +227,7 @@ function OpenIssueCloseDialog({
               : stopping
                 ? workingWords(working, 'this')
                 : blockers.length > 0
-                  ? 'Review what remains. Closing is still available, but it should be an explicit decision.'
+                  ? 'Some work here is not finished.'
                   : 'No unresolved decisions, active work, open sub-tasks, or attributable delivery work were found.'}
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -362,24 +360,21 @@ function OpenIssueBulkCloseDialog({
             <AlertTriangle size={16} aria-hidden="true" />
           </div>
           <AlertDialogTitle>
-            {/* The headline counts what is WRONG when something is, because that
-                is the number the decision turns on — "3 of 12" is a different
-                press from "12 of 12". */}
             {pending
               ? 'Checking selected tasks…'
-              : summary.flagged.length > 0 && !stopping
-                ? `${summary.flagged.length} of ${count} tasks still need attention`
-                : ending
-                  ? `Close ${count} tasks as ${ending}?`
-                  : `Close ${count} tasks?`}
+              : ending
+                ? `Close ${count} tasks as ${ending}?`
+                : `Close ${count} tasks?`}
           </AlertDialogTitle>
           <AlertDialogDescription>
+            {/* Counted, because the decision turns on it: "3 of 12" is a different
+                press from "12 of 12". */}
             {pending
               ? 'Waiting for the selected tasks’ current close concerns.'
               : stopping
                 ? workingWords(summary.working, 'these tasks')
                 : summary.flagged.length > 0
-                  ? 'Review what remains. Closing is still available, but it should be an explicit decision.'
+                  ? `Some work in ${summary.flagged.length} of ${count} tasks is not finished.`
                   : 'No unresolved decisions, active work, open sub-tasks, or attributable delivery work were found in the selection.'}
           </AlertDialogDescription>
         </AlertDialogHeader>

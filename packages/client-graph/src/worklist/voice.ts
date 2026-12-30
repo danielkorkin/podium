@@ -67,7 +67,8 @@ export interface RowVoiceState extends RowVoice {
 }
 
 function needsYouState(reason: NeedsYouReason): RowVoiceState {
-  return { tone: 'needs', word: needsYouLabel(reason), sub: null, fraction: 'detail' }
+  const tone = reason === 'failed' ? 'error' : 'needs'
+  return { tone, word: needsYouLabel(reason), sub: null, fraction: 'detail' }
 }
 
 export function rowVoiceState(input: RowVoiceInput): RowVoiceState {
@@ -205,6 +206,9 @@ export function concertmasterVoice(
       gesture: 'wait',
       face: 'waiting',
     }
+  // A failed agent needs the person, whatever else is still working.
+  if (voice.tone === 'error')
+    return { tone: 'error', word: voice.word, sub, gesture: 'stop', face: 'stopped' }
   // The row needs the person for another reason (a decision, an agent's question).
   if (voice.tone === 'needs')
     return {
@@ -223,14 +227,6 @@ export function concertmasterVoice(
       sub,
       gesture: murmur?.tone === 'live' ? murmur.gesture : 'think',
       face: 'live',
-    }
-  if (voice.tone === 'error')
-    return {
-      tone: 'error',
-      word: murmur?.tone === 'stopped' ? murmur.phrase : voice.word,
-      sub,
-      gesture: 'stop',
-      face: 'stopped',
     }
   // Not computing: a still pose. A live murmur here (waking, helpers still
   // running) keeps its words and hue, never its motion.

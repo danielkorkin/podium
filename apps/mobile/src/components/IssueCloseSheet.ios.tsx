@@ -90,7 +90,7 @@ function VisibleIssueCloseSheet({
             >
               <Form>
                 <Section
-                  title={closeTitle(reason, concerns.length, pending)}
+                  title={closeTitle(reason, pending)}
                   footer={
                     concerns.length > 0 ? (
                       <Text>{closeSubtitle(concerns.length, pending)}</Text>

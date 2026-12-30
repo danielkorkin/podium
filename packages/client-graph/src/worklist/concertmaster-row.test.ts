@@ -49,6 +49,13 @@ describe('concertmasterVoice', () => {
     expect(helpers).toMatchObject({ word: 'Waiting on my helpers', face: 'live', gesture: 'wait' })
   })
 
+  it('says a failed agent before anything still at work', () => {
+    const failed: RowVoice = { tone: 'error', word: 'Needs you · failed', sub: null }
+    expect(
+      concertmasterVoice(failed, task, { asks: 0, murmur: murmurOf('working'), working: true }),
+    ).toEqual({ ...failed, gesture: 'stop', face: 'stopped' })
+  })
+
   it('rests quietly when idle or hibernated', () => {
     expect(concertmasterVoice(active, task, { asks: 0, murmur: null, working: false })).toEqual({
       tone: 'idle',

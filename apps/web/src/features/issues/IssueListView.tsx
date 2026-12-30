@@ -16,6 +16,7 @@ import { NotSavedMark } from '@/components/NotSavedMark'
 import { Badge } from '@/components/ui/badge'
 import { IconButton } from '@/components/ui/icon-button'
 import { memberDisplayName, useMemberRoster } from '@/lib/member-roster'
+import { needsYouInk } from '@/lib/needs-you-icon'
 import { cn } from '@/lib/utils'
 import { BoardPoolRow } from './board-pool-row'
 import { CardAge } from './CardAge'
@@ -41,7 +42,9 @@ const ListRowNeed = observer(function ListRowNeed({ id }: { id: IssueId }) {
   const pool = useWorklistPool()
   const reason = pool ? taskNeedsYou(pool, id) : null
   return reason === null ? null : (
-    <span className="flex-none text-[11px] text-attention">{needsYouLabel(reason)}</span>
+    <span className={cn('flex-none text-[11px]', needsYouInk(reason))}>
+      {needsYouLabel(reason)}
+    </span>
   )
 })
 

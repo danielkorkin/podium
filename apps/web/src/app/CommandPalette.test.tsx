@@ -271,7 +271,7 @@ describe('CommandPalette', () => {
 
     // Nothing has closed yet — the dialog is standing where the close was.
     expect(fixture.store.closeIssue).not.toHaveBeenCalled()
-    expect(screen.getByText('This task still needs attention')).toBeTruthy()
+    expect(screen.getByText('Close this task?')).toBeTruthy()
     expect(within(screen.getByTestId('issue-close-concerns')).getByText('2 open sub-tasks'))
 
     fireEvent.click(screen.getByRole('button', { name: 'Close anyway' }))

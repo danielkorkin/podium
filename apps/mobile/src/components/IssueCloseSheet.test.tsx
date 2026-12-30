@@ -147,14 +147,14 @@ describe('IssueCloseSheet', () => {
       ],
     })
 
-    expect(screen.getByText('This task still needs attention')).toBeTruthy()
+    expect(screen.getByText('Some work here is not finished.')).toBeTruthy()
     expect(screen.getByText('1 pending decision')).toBeTruthy()
     expect(screen.getByText('Closing retires these pending agent decisions.')).toBeTruthy()
     expect(screen.getByText('Which direction should we ship?')).toBeTruthy()
     expect(screen.getByText('2 open sub-tasks')).toBeTruthy()
-    expect(screen.getByText('3 dirty files attributed to this issue')).toBeTruthy()
-    expect(screen.getByText('2 commits awaiting delivery')).toBeTruthy()
-    expect(screen.getByText('The issue branch has not been merged into main.')).toBeTruthy()
+    expect(screen.getByText('3 files are not committed')).toBeTruthy()
+    expect(screen.getByText('2 commits are not merged')).toBeTruthy()
+    expect(screen.getByText('This branch has not been merged into main.')).toBeTruthy()
   })
 
   it('offers the close as `anyway` when something is at stake', () => {

@@ -1252,7 +1252,7 @@ describe('flight deck sections (POD-710 §4.3, §4.4)', () => {
 
     expect(harness.closeIssue).not.toHaveBeenCalled()
     const concerns = await screen.findByTestId('issue-close-concerns')
-    expect(concerns.textContent).toContain('2 commits awaiting delivery')
+    expect(concerns.textContent).toContain('2 commits are not merged')
 
     fireEvent.click(screen.getByRole('button', { name: /Close anyway/ }))
     expect(harness.closeIssue).toHaveBeenCalledWith('root', 'done')
@@ -1292,7 +1292,7 @@ describe('flight deck sections (POD-710 §4.3, §4.4)', () => {
     fireEvent.click(within(card).getByRole('button', { name: /Close as done/ }))
     expect(harness.closeIssue).not.toHaveBeenCalled()
     expect((await screen.findByTestId('issue-close-concerns')).textContent).toContain(
-      '2 commits awaiting delivery',
+      '2 commits are not merged',
     )
     fireEvent.click(screen.getByRole('button', { name: /Close anyway/ }))
     expect(harness.closeIssue).toHaveBeenCalledWith('root', 'done')

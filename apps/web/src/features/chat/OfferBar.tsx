@@ -185,6 +185,7 @@ function OfferNeed({ sessionId, children }: { sessionId: string; children: React
     <span
       className="offer-card-eyebrow"
       data-with-coordinator={withCoordinator ? 'true' : undefined}
+      data-reason={reason ?? undefined}
     >
       <span className="offer-card-dot" aria-hidden="true" />
       {withCoordinator ? WITH_COORDINATOR_LABEL : needsYouLabel(reason)}

@@ -20,8 +20,13 @@ export const NEEDS_YOU_ICON: Record<NeedsYouReason, LucideIcon> = {
 }
 
 /** Gold, because it waits on you; red only when the agent failed. */
-export function needsYouInk(reason: NeedsYouReason): string {
+export function needsYouInk(reason: NeedsYouReason | null | undefined): string {
   return reason === 'failed' ? 'text-destructive' : 'text-attention'
+}
+
+/** The dot beside the reason, in the same color. */
+export function needsYouDot(reason: NeedsYouReason | null | undefined): string {
+  return reason === 'failed' ? 'bg-destructive' : 'bg-attention'
 }
 
 /** Decorative: the words beside it say the reason. */

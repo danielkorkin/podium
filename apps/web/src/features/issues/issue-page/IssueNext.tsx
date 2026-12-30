@@ -29,6 +29,7 @@ import type { IssueViewModel } from '@/app/store'
 import { useWorklistPool } from '@/app/store-worklist-pool'
 import { Button } from '@/components/ui/button'
 import { FoldSpace, PhaseTimer } from '@/lib/motion'
+import { needsYouInk } from '@/lib/needs-you-icon'
 import { cn } from '@/lib/utils'
 import { sessionDisplayName } from '@/lib/WorkerLabel'
 import type { IssueCloseReason } from '../issue-lifecycle'
@@ -208,7 +209,9 @@ const AskRow = observer(function AskRow({
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3" data-testid="issue-ask">
       <div className="min-w-0 flex-1 basis-60">
         <p className="flex items-baseline gap-2 type-secondary">
-          <span className="font-semibold text-attention">{needsYouLabel(entry.reason)}</span>
+          <span className={cn('font-semibold', needsYouInk(entry.reason))}>
+            {needsYouLabel(entry.reason)}
+          </span>
           {entry.sinceMs > 0 && (
             <PhaseTimer phase="waiting" sinceMs={entry.sinceMs} size={11} mutedWaiting />
           )}
