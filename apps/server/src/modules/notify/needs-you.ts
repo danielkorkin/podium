@@ -23,6 +23,7 @@ import {
   isIssueDeferred,
   isSnoozed,
   machinePathBasename,
+  OVERSEER_ROLE,
   type SeatRole,
   type SessionId,
   seatRoleUnder,
@@ -107,6 +108,8 @@ export async function agentNeed(
 ): Promise<PersonNeed | undefined> {
   const session = await store.needsYou.agentOf(sessionId)
   if (!session?.ownerUserId || session.deletedAt || session.archived) return undefined
+  // The overseer's own turns are nothing to a person who is away (POD-163).
+  if (session.role === OVERSEER_ROLE) return undefined
   const { ownerUserId, offer } = session
   const issueId = session.issueId ? asIssueId(session.issueId) : null
   const tree = await tasksAbove(store, issueId ? [issueId] : [])

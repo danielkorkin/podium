@@ -371,111 +371,114 @@ Verified constructor declarations: 152. Forward dependencies: 0. Deferred servic
 
 A workspace's api services, in every process (POD-8186, POD-8190): the data composition's services, built in dependency order on its ledger.
 
-Verified constructor declarations: 101. Forward dependencies: 0. Deferred service closures: 0. Non-null late bindings: 0.
+Verified constructor declarations: 104. Forward dependencies: 0. Deferred service closures: 0. Non-null late bindings: 0.
 
 | Order | Declaration | Earlier dependencies read at wiring time | Source line |
 |---:|---|---|---:|
-| 1 | `writes` | — | 660 |
-| 2 | `linkProbe` | — | 663 |
-| 3 | `pairing` | — | 671 |
-| 4 | `machineWrites` | `pairing` | 672 |
-| 5 | `machineRows` | `linkProbe` | 684 |
-| 6 | `machineWriteAnswers` | `machineWrites`, `pairing` | 690 |
-| 7 | `machines` | `machineRows`, `machineWriteAnswers` | 723 |
-| 8 | `legacyReceiptOwner` | — | 724 |
-| 9 | `legacyReceiptCutoff` | — | 725 |
-| 10 | `mutations` | — | 729 |
-| 11 | `syncWrite` | `legacyReceiptCutoff`, `legacyReceiptOwner`, `mutations` | 730 |
-| 12 | `featureEnabled` | — | 747 |
-| 13 | `isConcertmaster` | `featureEnabled` | 751 |
-| 14 | `records` | — | 754 |
-| 15 | `savedReadings` | — | 757 |
-| 16 | `sessionRecords` | `records`, `savedReadings` | 763 |
-| 17 | `sessionRows` | — | 770 |
-| 18 | `sessionColumns` | `sessionRows` | 773 |
-| 19 | `issueAccess` | — | 789 |
-| 20 | `sessionPrincipals` | `issueAccess`, `records` | 790 |
-| 21 | `principalForTrustedUser` | — | 797 |
-| 22 | `sessionReaderFor` | `principalForTrustedUser` | 806 |
-| 23 | `principalForCapability` | — | 808 |
-| 24 | `workflowCallerForCapability` | `principalForCapability` | 813 |
-| 25 | `machineOwnership` | `machines` | 831 |
-| 26 | `relayedQueries` | — | 835 |
-| 27 | `liveQueries` | — | 836 |
-| 28 | `machineQueries` | `liveQueries`, `relayedQueries` | 837 |
-| 29 | `settings` | — | 853 |
-| 30 | `layout` | — | 858 |
-| 31 | `notices` | — | 860 |
-| 32 | `credentialRenewal` | `notices` | 866 |
-| 33 | `providerFetch` | — | 876 |
-| 34 | `credentialHealth` | `notices`, `providerFetch` | 878 |
-| 35 | `personMemory` | — | 889 |
-| 36 | `ruleCorrections` | — | 896 |
-| 37 | `cloudMachines` | — | 910 |
-| 38 | `memoryPrompt` | `isConcertmaster`, `personMemory` | 916 |
-| 39 | `agentProfiles` | `machines` | 921 |
-| 40 | `agentRouting` | — | 944 |
-| 41 | `trialModel` | `machineQueries`, `providerFetch` | 956 |
-| 42 | `tryAgentRules` | `agentRouting`, `trialModel` | 962 |
-| 43 | `lakeReads` | — | 969 |
-| 44 | `memory` | `lakeReads`, `writes` | 970 |
-| 45 | `sessionRecordLive` | — | 978 |
-| 46 | `transcripts` | `memory` | 979 |
-| 47 | `transcriptReads` | `transcripts` | 983 |
-| 48 | `contextReads` | `machineQueries` | 990 |
-| 49 | `costs` | `machineQueries` | 991 |
-| 50 | `sessionHistory` | — | 992 |
-| 51 | `hosts` | `machineQueries` | 996 |
-| 52 | `logs` | — | 998 |
-| 53 | `clientLogLevels` | — | 1001 |
-| 54 | `fleetLogLevels` | — | 1002 |
-| 55 | `uploadBytes` | — | 1007 |
-| 56 | `issueArtifacts` | `machineQueries`, `uploadBytes` | 1012 |
-| 57 | `pendingUploads` | `uploadBytes` | 1045 |
-| 58 | `hostSetup` | — | 1051 |
-| 59 | `kindContext` | — | 1061 |
-| 60 | `published` | — | 1066 |
-| 61 | `createEffectInUnit` | — | 1067 |
-| 62 | `effects` | `createEffectInUnit` | 1090 |
-| 63 | `commandRecordDeps` | `kindContext`, `published` | 1113 |
-| 64 | `funnel` | — | 1123 |
-| 65 | `issueArbitration` | `writes` | 1127 |
-| 66 | `readRepo` | `machineQueries` | 1128 |
-| 67 | `noticeReassignment` | — | 1131 |
-| 68 | `issues` | `agentProfiles`, `agentRouting`, `effects`, `funnel`, `issueArbitration`, `issueArtifacts`, `machineQueries`, `machines`, `noticeReassignment`, `notices`, `pendingUploads`, `readRepo`, `records`, `sessionColumns`, `sessionReaderFor`, `sessionRecords`, `writes` | 1132 |
-| 69 | `repos` | `issues`, `machineQueries`, `machines`, `readRepo` | 1312 |
-| 70 | `commitRepo` | `issues`, `writes` | 1321 |
-| 71 | `repoDiscovery` | `commitRepo`, `machineQueries`, `machines` | 1326 |
-| 72 | `liveSessionOwner` | `sessionRecords` | 1360 |
-| 73 | `mailCeiling` | `liveSessionOwner` | 1362 |
-| 74 | `mailPolicy` | `machineOwnership`, `machines`, `mailCeiling`, `principalForCapability`, `sessionPrincipals` | 1380 |
-| 75 | `turns` | `issueAccess`, `issues`, `machines`, `records`, `sessionColumns`, `sessionPrincipals`, `sessionRecords` | 1420 |
-| 76 | `messages` | `effects`, `funnel`, `issues`, `mailPolicy`, `sessionRecords`, `turns`, `writes` | 1441 |
-| 77 | `lockSessionRow` | `sessionRecords` | 1552 |
-| 78 | `sessionWorkspace` | `lockSessionRow` | 1554 |
-| 79 | `locks` | `lockSessionRow`, `messages`, `sessionWorkspace`, `writes` | 1560 |
-| 80 | `lockCommands` | `issues`, `locks`, `sessionWorkspace` | 1604 |
-| 81 | `workflowSession` | `sessionRecords` | 1613 |
-| 82 | `monitorReads` | `issues`, `sessionRecords` | 1627 |
-| 83 | `monitorWriter` | `writes` | 1634 |
-| 84 | `monitors` | `issues`, `messages`, `monitorReads`, `monitorWriter` | 1635 |
-| 85 | `workflows` | `agentProfiles`, `issues`, `machineOwnership`, `machines`, `messages`, `principalForCapability`, `sessionPrincipals`, `workflowSession`, `writes` | 1655 |
-| 86 | `readToolkit` | `issues`, `machines`, `messages`, `readRepo`, `savedReadings`, `sessionRecords` | 1788 |
-| 87 | `assembled` | — | 1818 |
-| 88 | `servicesNow` | `assembled` | 1819 |
-| 89 | `concertmasterSession` | — | 1827 |
-| 90 | `desktop` | `featureEnabled`, `machineQueries` | 1840 |
-| 91 | `concertmaster` | `concertmasterSession`, `featureEnabled`, `memoryPrompt`, `messages`, `sessionColumns` | 1870 |
-| 92 | `messageGate` | `agentProfiles`, `concertmaster`, `effects`, `issues`, `machines`, `mailPolicy`, `messages`, `mutations`, `sessionPrincipals`, `sessionRecords`, `syncWrite`, `workflowCallerForCapability`, `workflows`, `writes` | 1890 |
-| 93 | `automations` | `issues`, `machineOwnership`, `machines`, `messages`, `sessionRecords`, `writes` | 1973 |
-| 94 | `approvals` | `automations`, `issues`, `machineOwnership`, `messages`, `sessionPrincipals`, `sessionRecords`, `workflowCallerForCapability`, `workflows`, `writes` | 2054 |
-| 95 | `issueSessionRows` | `issueArbitration`, `issues`, `messages`, `records` | 2198 |
-| 96 | `issueAttach` | `issues`, `records` | 2220 |
-| 97 | `issueCommands` | `isConcertmaster`, `issueArbitration`, `issueAttach`, `issueSessionRows`, `issues`, `machineOwnership`, `machineQueries`, `messageGate`, `messages`, `monitorReads`, `monitors`, `mutations`, `servicesNow`, `sessionPrincipals`, `sessionReaderFor`, `sessionRecords`, `syncWrite`, `writes` | 2227 |
-| 98 | `interactions` | `sessionRecords`, `turns`, `writes` | 2301 |
-| 99 | `dockShells` | `createEffectInUnit`, `sessionColumns`, `sessionRecords` | 2347 |
-| 100 | `services` | `agentProfiles`, `approvals`, `automations`, `clientLogLevels`, `cloudMachines`, `concertmaster`, `contextReads`, `costs`, `credentialHealth`, `credentialRenewal`, `desktop`, `dockShells`, `effects`, `fleetLogLevels`, `funnel`, `hostSetup`, `hosts`, `interactions`, `issueArbitration`, `issueArtifacts`, `issueCommands`, `issueSessionRows`, `issues`, `layout`, `linkProbe`, `lockCommands`, `locks`, `logs`, `machineQueries`, `machines`, `mailPolicy`, `memory`, `memoryPrompt`, `messageGate`, `messages`, `monitors`, `mutations`, `notices`, `pendingUploads`, `personMemory`, `providerFetch`, `readRepo`, `readToolkit`, `repoDiscovery`, `repos`, `ruleCorrections`, `sessionColumns`, `sessionHistory`, `sessionPrincipals`, `sessionRecordLive`, `sessionRecords`, `sessionRows`, `settings`, `syncWrite`, `transcriptReads`, `transcripts`, `tryAgentRules`, `workflows`, `writes` | 2380 |
-| 101 | `syncFamilyDeps` | `services` | 2591 |
+| 1 | `writes` | — | 681 |
+| 2 | `linkProbe` | — | 684 |
+| 3 | `pairing` | — | 692 |
+| 4 | `machineWrites` | `pairing` | 693 |
+| 5 | `machineRows` | `linkProbe` | 705 |
+| 6 | `machineWriteAnswers` | `machineWrites`, `pairing` | 711 |
+| 7 | `machines` | `machineRows`, `machineWriteAnswers` | 744 |
+| 8 | `legacyReceiptOwner` | — | 745 |
+| 9 | `legacyReceiptCutoff` | — | 746 |
+| 10 | `mutations` | — | 750 |
+| 11 | `syncWrite` | `legacyReceiptCutoff`, `legacyReceiptOwner`, `mutations` | 751 |
+| 12 | `featureEnabled` | — | 768 |
+| 13 | `isConcertmaster` | `featureEnabled` | 772 |
+| 14 | `records` | — | 775 |
+| 15 | `savedReadings` | — | 778 |
+| 16 | `sessionRecords` | `records`, `savedReadings` | 784 |
+| 17 | `sessionRows` | — | 791 |
+| 18 | `sessionColumns` | `sessionRows` | 794 |
+| 19 | `issueAccess` | — | 810 |
+| 20 | `sessionPrincipals` | `issueAccess`, `records` | 811 |
+| 21 | `principalForTrustedUser` | — | 818 |
+| 22 | `sessionReaderFor` | `principalForTrustedUser` | 827 |
+| 23 | `principalForCapability` | — | 829 |
+| 24 | `workflowCallerForCapability` | `principalForCapability` | 834 |
+| 25 | `machineOwnership` | `machines` | 852 |
+| 26 | `relayedQueries` | — | 856 |
+| 27 | `liveQueries` | — | 857 |
+| 28 | `machineQueries` | `liveQueries`, `relayedQueries` | 858 |
+| 29 | `settings` | — | 874 |
+| 30 | `layout` | — | 879 |
+| 31 | `notices` | — | 881 |
+| 32 | `credentialRenewal` | `notices` | 887 |
+| 33 | `providerFetch` | — | 897 |
+| 34 | `credentialHealth` | `notices`, `providerFetch` | 899 |
+| 35 | `personMemory` | — | 910 |
+| 36 | `ruleCorrections` | — | 917 |
+| 37 | `cloudMachines` | — | 931 |
+| 38 | `sandboxes` | `cloudMachines` | 938 |
+| 39 | `memoryPrompt` | `isConcertmaster`, `personMemory` | 939 |
+| 40 | `agentProfiles` | `machines` | 944 |
+| 41 | `agentRouting` | — | 967 |
+| 42 | `trialModel` | `machineQueries`, `providerFetch` | 979 |
+| 43 | `tryAgentRules` | `agentRouting`, `trialModel` | 985 |
+| 44 | `assistantConnections` | — | 990 |
+| 45 | `lakeReads` | — | 997 |
+| 46 | `memory` | `lakeReads`, `writes` | 998 |
+| 47 | `sessionRecordLive` | — | 1006 |
+| 48 | `transcripts` | `memory` | 1007 |
+| 49 | `transcriptReads` | `transcripts` | 1011 |
+| 50 | `contextReads` | `machineQueries` | 1018 |
+| 51 | `costs` | `machineQueries` | 1019 |
+| 52 | `sessionHistory` | — | 1020 |
+| 53 | `hosts` | `machineQueries` | 1024 |
+| 54 | `logs` | — | 1026 |
+| 55 | `clientLogLevels` | — | 1029 |
+| 56 | `fleetLogLevels` | — | 1030 |
+| 57 | `uploadBytes` | — | 1035 |
+| 58 | `issueArtifacts` | `machineQueries`, `uploadBytes` | 1040 |
+| 59 | `pendingUploads` | `uploadBytes` | 1073 |
+| 60 | `hostSetup` | — | 1079 |
+| 61 | `kindContext` | — | 1089 |
+| 62 | `published` | — | 1094 |
+| 63 | `createEffectInUnit` | — | 1095 |
+| 64 | `effects` | `createEffectInUnit` | 1118 |
+| 65 | `commandRecordDeps` | `kindContext`, `published` | 1141 |
+| 66 | `funnel` | — | 1151 |
+| 67 | `issueArbitration` | `writes` | 1155 |
+| 68 | `readRepo` | `machineQueries` | 1156 |
+| 69 | `noticeReassignment` | — | 1159 |
+| 70 | `issues` | `agentProfiles`, `agentRouting`, `effects`, `funnel`, `issueArbitration`, `issueArtifacts`, `machineQueries`, `machines`, `noticeReassignment`, `notices`, `pendingUploads`, `readRepo`, `records`, `sandboxes`, `sessionColumns`, `sessionReaderFor`, `sessionRecords`, `writes` | 1160 |
+| 71 | `repos` | `issues`, `machineQueries`, `machines`, `readRepo` | 1344 |
+| 72 | `commitRepo` | `issues`, `writes` | 1353 |
+| 73 | `repoDiscovery` | `commitRepo`, `machineQueries`, `machines` | 1358 |
+| 74 | `liveSessionOwner` | `sessionRecords` | 1392 |
+| 75 | `mailCeiling` | `liveSessionOwner` | 1394 |
+| 76 | `replyCheck` | `assistantConnections`, `issues` | 1413 |
+| 77 | `mailPolicy` | `machineOwnership`, `machines`, `mailCeiling`, `principalForCapability`, `replyCheck`, `sessionPrincipals` | 1415 |
+| 78 | `turns` | `issueAccess`, `issues`, `machines`, `records`, `sessionColumns`, `sessionPrincipals`, `sessionRecords` | 1456 |
+| 79 | `messages` | `effects`, `funnel`, `issues`, `mailPolicy`, `sessionRecords`, `turns`, `writes` | 1477 |
+| 80 | `lockSessionRow` | `sessionRecords` | 1588 |
+| 81 | `sessionWorkspace` | `lockSessionRow` | 1590 |
+| 82 | `locks` | `lockSessionRow`, `messages`, `sessionWorkspace`, `writes` | 1596 |
+| 83 | `lockCommands` | `issues`, `locks`, `sessionWorkspace` | 1640 |
+| 84 | `workflowSession` | `sessionRecords` | 1649 |
+| 85 | `monitorReads` | `issues`, `sessionRecords` | 1663 |
+| 86 | `monitorWriter` | `writes` | 1670 |
+| 87 | `monitors` | `issues`, `messages`, `monitorReads`, `monitorWriter` | 1671 |
+| 88 | `workflows` | `agentProfiles`, `issues`, `machineOwnership`, `machines`, `messages`, `principalForCapability`, `sessionPrincipals`, `workflowSession`, `writes` | 1691 |
+| 89 | `readToolkit` | `issues`, `machines`, `messages`, `readRepo`, `savedReadings`, `sessionRecords` | 1824 |
+| 90 | `assembled` | — | 1854 |
+| 91 | `servicesNow` | `assembled` | 1855 |
+| 92 | `concertmasterSession` | — | 1863 |
+| 93 | `desktop` | `featureEnabled`, `machineQueries` | 1876 |
+| 94 | `concertmaster` | `concertmasterSession`, `featureEnabled`, `memoryPrompt`, `messages`, `sessionColumns` | 1906 |
+| 95 | `messageGate` | `agentProfiles`, `concertmaster`, `effects`, `issues`, `machines`, `mailPolicy`, `messages`, `mutations`, `sandboxes`, `sessionPrincipals`, `sessionRecords`, `syncWrite`, `workflowCallerForCapability`, `workflows`, `writes` | 1926 |
+| 96 | `automations` | `issues`, `machineOwnership`, `machines`, `messages`, `sessionRecords`, `writes` | 2010 |
+| 97 | `approvals` | `automations`, `issues`, `machineOwnership`, `messages`, `sessionPrincipals`, `sessionRecords`, `workflowCallerForCapability`, `workflows`, `writes` | 2091 |
+| 98 | `issueSessionRows` | `issueArbitration`, `issues`, `messages`, `records` | 2235 |
+| 99 | `issueAttach` | `issues`, `records` | 2257 |
+| 100 | `issueCommands` | `isConcertmaster`, `issueArbitration`, `issueAttach`, `issueSessionRows`, `issues`, `machineOwnership`, `machineQueries`, `messageGate`, `messages`, `monitorReads`, `monitors`, `mutations`, `servicesNow`, `sessionPrincipals`, `sessionReaderFor`, `sessionRecords`, `syncWrite`, `writes` | 2264 |
+| 101 | `interactions` | `sessionRecords`, `turns`, `writes` | 2338 |
+| 102 | `dockShells` | `createEffectInUnit`, `sessionColumns`, `sessionRecords` | 2385 |
+| 103 | `services` | `agentProfiles`, `approvals`, `assistantConnections`, `automations`, `clientLogLevels`, `cloudMachines`, `concertmaster`, `contextReads`, `costs`, `credentialHealth`, `credentialRenewal`, `desktop`, `dockShells`, `effects`, `fleetLogLevels`, `funnel`, `hostSetup`, `hosts`, `interactions`, `issueArbitration`, `issueArtifacts`, `issueCommands`, `issueSessionRows`, `issues`, `layout`, `linkProbe`, `lockCommands`, `locks`, `logs`, `machineQueries`, `machines`, `mailPolicy`, `memory`, `memoryPrompt`, `messageGate`, `messages`, `monitors`, `mutations`, `notices`, `pendingUploads`, `personMemory`, `providerFetch`, `readRepo`, `readToolkit`, `repoDiscovery`, `repos`, `ruleCorrections`, `sandboxes`, `sessionColumns`, `sessionHistory`, `sessionPrincipals`, `sessionRecordLive`, `sessionRecords`, `sessionRows`, `settings`, `syncWrite`, `transcriptReads`, `transcripts`, `tryAgentRules`, `workflows`, `writes` | 2418 |
+| 104 | `syncFamilyDeps` | `services` | 2642 |
 
 ## startLiveInstallation — `apps/server/src/installation.ts`
 
@@ -574,84 +577,90 @@ Verified constructor declarations: 0. Forward dependencies: 0. Deferred service 
 | Order | Declaration | Earlier dependencies read at wiring time | Source line |
 |---:|---|---|---:|
 
-Field assignment order (74); an eager read of any of these above its own line fails the audit:
+Field assignment order (80); an eager read of any of these above its own line fails the audit:
 
 | Order | Field | Source line |
 |---:|---|---:|
-| 1 | `this.database` | 1743 |
-| 2 | `this.workspaceId` | 1744 |
-| 3 | `this.db` | 1745 |
-| 4 | `this.queries` | 1748 |
-| 5 | `this.liveOwnership` | 1750 |
-| 6 | `this.context` | 1751 |
-| 7 | `this.secrets` | 1752 |
-| 8 | `this.observationCheckpoints` | 1762 |
-| 9 | `this.sessions` | 1763 |
-| 10 | `this.issues` | 1775 |
-| 11 | `this.repos` | 1779 |
-| 12 | `this.checkouts` | 1785 |
-| 13 | `this.cloudMachines` | 1786 |
-| 14 | `this.interactions` | 1787 |
-| 15 | `this.conversations` | 1788 |
-| 16 | `this.sync` | 1793 |
-| 17 | `this.identityUpgrade` | 1807 |
-| 18 | `this.grants` | 1810 |
-| 19 | `this.settings` | 1811 |
-| 20 | `this.layout` | 1816 |
-| 21 | `this.dockShells` | 1817 |
-| 22 | `this.projectCommands` | 1818 |
-| 23 | `this.settingsAudit` | 1819 |
-| 24 | `this.nativeLogins` | 1820 |
-| 25 | `this.credentials` | 1821 |
-| 26 | `this.machines` | 1839 |
-| 27 | `this.signInCarryOver` | 1844 |
-| 28 | `this.users` | 1845 |
-| 29 | `this.events` | 1862 |
-| 30 | `this.notificationFacts` | 1863 |
-| 31 | `this.notices` | 1864 |
-| 32 | `this.concertmaster` | 1865 |
-| 33 | `this.personMemory` | 1866 |
-| 34 | `this.overseer` | 1867 |
-| 35 | `this.ruleCorrections` | 1868 |
-| 36 | `this.monitorNotices` | 1869 |
-| 37 | `this.quotaHistory` | 1870 |
-| 38 | `this.machinePairingCodes` | 1875 |
-| 39 | `this.chatgptSignInAttempts` | 1879 |
-| 40 | `this.credentialSignInAttempts` | 1883 |
-| 41 | `this.transcriptCosts` | 1884 |
-| 42 | `this.messages` | 1885 |
-| 43 | `this.readWatermarks` | 1899 |
-| 44 | `this.machineSettingState` | 1900 |
-| 45 | `this.machineCommands` | 1901 |
-| 46 | `this.machineCommandFiles` | 1902 |
-| 47 | `this.machineMoves` | 1903 |
-| 48 | `this.machineReports` | 1904 |
-| 49 | `this.savedReadings` | 1905 |
-| 50 | `this.gitWatch` | 1906 |
-| 51 | `this.parkingFacts` | 1907 |
-| 52 | `this.sessionToolTokens` | 1908 |
-| 53 | `this.machineNudges` | 1909 |
-| 54 | `this.machineLinks` | 1910 |
-| 55 | `this.liveHolder` | 1916 |
-| 56 | `this.queuedInput` | 1917 |
-| 57 | `this.workflows` | 1918 |
-| 58 | `this.agentProfiles` | 1919 |
-| 59 | `this.savedPrompts` | 1920 |
-| 60 | `this.locks` | 1921 |
-| 61 | `this.artifactUploads` | 1922 |
-| 62 | `this.pendingUploads` | 1932 |
-| 63 | `this.fileAudit` | 1938 |
-| 64 | `this.blobDeletions` | 1939 |
-| 65 | `this.chatPacks` | 1940 |
-| 66 | `this.chatBodies` | 1941 |
-| 67 | `this.chatItems` | 1942 |
-| 68 | `this.chatHistory` | 1945 |
-| 69 | `this.maintenance` | 1946 |
-| 70 | `this.housekeeping` | 1947 |
-| 71 | `this.automations` | 1951 |
-| 72 | `this.effects` | 1952 |
-| 73 | `this.updateRecovery` | 1955 |
-| 74 | `this.operations` | 1957 |
+| 1 | `this.database` | 1761 |
+| 2 | `this.workspaceId` | 1762 |
+| 3 | `this.db` | 1763 |
+| 4 | `this.queries` | 1766 |
+| 5 | `this.liveOwnership` | 1768 |
+| 6 | `this.context` | 1769 |
+| 7 | `this.secrets` | 1770 |
+| 8 | `this.observationCheckpoints` | 1780 |
+| 9 | `this.sessions` | 1781 |
+| 10 | `this.issues` | 1793 |
+| 11 | `this.repos` | 1797 |
+| 12 | `this.checkouts` | 1803 |
+| 13 | `this.cloudMachines` | 1804 |
+| 14 | `this.interactions` | 1805 |
+| 15 | `this.conversations` | 1806 |
+| 16 | `this.sync` | 1811 |
+| 17 | `this.identityUpgrade` | 1825 |
+| 18 | `this.grants` | 1828 |
+| 19 | `this.settings` | 1829 |
+| 20 | `this.layout` | 1834 |
+| 21 | `this.dockShells` | 1835 |
+| 22 | `this.projectCommands` | 1836 |
+| 23 | `this.settingsAudit` | 1837 |
+| 24 | `this.nativeLogins` | 1838 |
+| 25 | `this.credentials` | 1839 |
+| 26 | `this.machines` | 1857 |
+| 27 | `this.signInCarryOver` | 1862 |
+| 28 | `this.users` | 1863 |
+| 29 | `this.events` | 1880 |
+| 30 | `this.notificationFacts` | 1881 |
+| 31 | `this.notices` | 1882 |
+| 32 | `this.concertmaster` | 1883 |
+| 33 | `this.personMemory` | 1884 |
+| 34 | `this.overseer` | 1885 |
+| 35 | `this.ruleCorrections` | 1886 |
+| 36 | `this.monitorNotices` | 1887 |
+| 37 | `this.monitorCommands` | 1888 |
+| 38 | `this.quotaHistory` | 1889 |
+| 39 | `this.machinePairingCodes` | 1894 |
+| 40 | `this.chatgptSignInAttempts` | 1898 |
+| 41 | `this.credentialSignInAttempts` | 1902 |
+| 42 | `this.transcriptCosts` | 1903 |
+| 43 | `this.messages` | 1904 |
+| 44 | `this.readWatermarks` | 1918 |
+| 45 | `this.machineSettingState` | 1919 |
+| 46 | `this.machineCommands` | 1920 |
+| 47 | `this.machineCommandFiles` | 1921 |
+| 48 | `this.machineMoves` | 1922 |
+| 49 | `this.agentBranches` | 1923 |
+| 50 | `this.sandboxSaves` | 1924 |
+| 51 | `this.machineReports` | 1925 |
+| 52 | `this.savedReadings` | 1926 |
+| 53 | `this.gitWatch` | 1927 |
+| 54 | `this.parkingFacts` | 1932 |
+| 55 | `this.sessionToolTokens` | 1933 |
+| 56 | `this.machineNudges` | 1934 |
+| 57 | `this.machineLinks` | 1935 |
+| 58 | `this.liveHolder` | 1941 |
+| 59 | `this.queuedInput` | 1942 |
+| 60 | `this.workflows` | 1943 |
+| 61 | `this.agentProfiles` | 1944 |
+| 62 | `this.savedPrompts` | 1945 |
+| 63 | `this.assistantConnections` | 1946 |
+| 64 | `this.assistantAlerts` | 1947 |
+| 65 | `this.needsYou` | 1948 |
+| 66 | `this.locks` | 1949 |
+| 67 | `this.artifactUploads` | 1950 |
+| 68 | `this.pendingUploads` | 1960 |
+| 69 | `this.fileAudit` | 1966 |
+| 70 | `this.blobDeletions` | 1967 |
+| 71 | `this.chatPacks` | 1968 |
+| 72 | `this.chatBodies` | 1969 |
+| 73 | `this.chatItems` | 1970 |
+| 74 | `this.chatHistory` | 1973 |
+| 75 | `this.maintenance` | 1974 |
+| 76 | `this.housekeeping` | 1975 |
+| 77 | `this.automations` | 1979 |
+| 78 | `this.effects` | 1980 |
+| 79 | `this.updateRecovery` | 1983 |
+| 80 | `this.operations` | 1985 |
 
 ## wireSessionLifecycle — `apps/server/src/modules/sessions/session-wiring.ts`
 
@@ -720,78 +729,79 @@ Verified constructor declarations: 2. Forward dependencies: 0. Deferred service 
 
 | Order | Declaration | Earlier dependencies read at wiring time | Source line |
 |---:|---|---|---:|
-| 1 | `identity` | — | 785 |
-| 2 | `d` | — | 824 |
+| 1 | `identity` | — | 792 |
+| 2 | `d` | — | 831 |
 
-Field assignment order (65); an eager read of any of these above its own line fails the audit:
+Field assignment order (66); an eager read of any of these above its own line fails the audit:
 
 | Order | Field | Source line |
 |---:|---|---:|
-| 1 | `this.sessionId` | 786 |
-| 2 | `this.ownerUserId` | 787 |
-| 3 | `this.agentKind` | 788 |
-| 4 | `this.origin` | 789 |
-| 5 | `this.createdAt` | 790 |
-| 6 | `this.durableLabel` | 791 |
-| 7 | `this.spawnedBy` | 792 |
-| 8 | `this.delegation` | 793 |
-| 9 | `this.createdBy` | 794 |
-| 10 | `this.model` | 795 |
-| 11 | `this.effort` | 796 |
-| 12 | `this.accountId` | 797 |
-| 13 | `this.loginHarness` | 798 |
-| 14 | `this.workflowRunId` | 799 |
-| 15 | `this.workflowStepId` | 800 |
-| 16 | `this.agentProfileId` | 801 |
-| 17 | `this.agentRoute` | 802 |
-| 18 | `this.continuesSessionId` | 803 |
-| 19 | `this.role` | 804 |
-| 20 | `this.terminal` | 805 |
-| 21 | `this.transcriptAvailable` | 813 |
-| 22 | `this.selectedDriverId` | 825 |
-| 23 | `this.requestedDriverId` | 826 |
-| 24 | `this.boundDriverId` | 827 |
-| 25 | `this.boundDriverCapabilities` | 828 |
-| 26 | `this.cwd` | 829 |
-| 27 | `this.issueId` | 830 |
-| 28 | `this.refIssueId` | 831 |
-| 29 | `this.refLetter` | 832 |
-| 30 | `this.refDraft` | 833 |
-| 31 | `this.machineId` | 834 |
-| 32 | `this.resumeRef` | 835 |
-| 33 | `this.conversationBinding` | 836 |
-| 34 | `this.lastActiveAt` | 837 |
-| 35 | `this.title` | 838 |
-| 36 | `this.titleLocked` | 839 |
-| 37 | `this.name` | 840 |
-| 38 | `this.nameSource` | 841 |
-| 39 | `this.archived` | 842 |
-| 40 | `this.concertmaster` | 843 |
-| 41 | `this.historyState` | 844 |
-| 42 | `this.historyProblem` | 845 |
-| 43 | `this.stoppedAt` | 846 |
-| 44 | `this.stopReason` | 847 |
-| 45 | `this.oomKilledAt` | 848 |
-| 46 | `this.workState` | 849 |
-| 47 | `this.lifecycle` | 850 |
-| 48 | `this.status` | 851 |
-| 49 | `this.exitCode` | 852 |
-| 50 | `this.spawnFailure` | 853 |
-| 51 | `this.workingMsTotal` | 854 |
-| 52 | `this.requestedModel` | 855 |
-| 53 | `this.requestedEffort` | 856 |
-| 54 | `this.agentState` | 857 |
-| 55 | `this.agentStateLive` | 858 |
-| 56 | `this.agentColor` | 859 |
-| 57 | `this.observedModel` | 860 |
-| 58 | `this.observedEffort` | 861 |
-| 59 | `this.observedMode` | 862 |
-| 60 | `this.launchPosture` | 863 |
-| 61 | `this.handoffTargetMachineId` | 864 |
-| 62 | `this.effectiveAuth` | 865 |
-| 63 | `this.credentialMismatch` | 866 |
-| 64 | `this.credentialId` | 867 |
-| 65 | `this.onUnreadRearm` | 868 |
+| 1 | `this.sessionId` | 793 |
+| 2 | `this.ownerUserId` | 794 |
+| 3 | `this.agentKind` | 795 |
+| 4 | `this.origin` | 796 |
+| 5 | `this.createdAt` | 797 |
+| 6 | `this.durableLabel` | 798 |
+| 7 | `this.spawnedBy` | 799 |
+| 8 | `this.delegation` | 800 |
+| 9 | `this.createdBy` | 801 |
+| 10 | `this.model` | 802 |
+| 11 | `this.effort` | 803 |
+| 12 | `this.accountId` | 804 |
+| 13 | `this.loginHarness` | 805 |
+| 14 | `this.workflowRunId` | 806 |
+| 15 | `this.workflowStepId` | 807 |
+| 16 | `this.agentProfileId` | 808 |
+| 17 | `this.agentRoute` | 809 |
+| 18 | `this.continuesSessionId` | 810 |
+| 19 | `this.role` | 811 |
+| 20 | `this.terminal` | 812 |
+| 21 | `this.transcriptAvailable` | 820 |
+| 22 | `this.selectedDriverId` | 832 |
+| 23 | `this.requestedDriverId` | 833 |
+| 24 | `this.boundDriverId` | 834 |
+| 25 | `this.boundDriverCapabilities` | 835 |
+| 26 | `this.cwd` | 836 |
+| 27 | `this.issueId` | 837 |
+| 28 | `this.refIssueId` | 838 |
+| 29 | `this.refLetter` | 839 |
+| 30 | `this.refDraft` | 840 |
+| 31 | `this.machineId` | 841 |
+| 32 | `this.resumeRef` | 842 |
+| 33 | `this.conversationBinding` | 843 |
+| 34 | `this.lastActiveAt` | 844 |
+| 35 | `this.title` | 845 |
+| 36 | `this.titleLocked` | 846 |
+| 37 | `this.name` | 847 |
+| 38 | `this.nameSource` | 848 |
+| 39 | `this.archived` | 849 |
+| 40 | `this.concertmaster` | 850 |
+| 41 | `this.historyState` | 851 |
+| 42 | `this.historyProblem` | 852 |
+| 43 | `this.stoppedAt` | 853 |
+| 44 | `this.stopReason` | 854 |
+| 45 | `this.oomKilledAt` | 855 |
+| 46 | `this.workState` | 856 |
+| 47 | `this.lifecycle` | 857 |
+| 48 | `this.status` | 858 |
+| 49 | `this.exitCode` | 859 |
+| 50 | `this.spawnFailure` | 860 |
+| 51 | `this.workingMsTotal` | 861 |
+| 52 | `this.requestedModel` | 862 |
+| 53 | `this.requestedEffort` | 863 |
+| 54 | `this.agentState` | 864 |
+| 55 | `this.agentStateLive` | 865 |
+| 56 | `this.agentColor` | 866 |
+| 57 | `this.observedModel` | 867 |
+| 58 | `this.observedEffort` | 868 |
+| 59 | `this.observedMode` | 869 |
+| 60 | `this.launchPosture` | 870 |
+| 61 | `this.planMode` | 871 |
+| 62 | `this.handoffTargetMachineId` | 872 |
+| 63 | `this.effectiveAuth` | 873 |
+| 64 | `this.credentialMismatch` | 874 |
+| 65 | `this.credentialId` | 875 |
+| 66 | `this.onUnreadRearm` | 876 |
 
 ## readDecks — `apps/server/src/modules/issues/service/deck.ts`
 

@@ -617,8 +617,9 @@ export async function limitOffer(
         ? waysOn(sameHarness, driverRequestOf(row))
         : [],
     // Parking keeps the conversation only where there is one to resume.
+    // Another agent is another session, which an overseer's role does not go to (POD-154).
     agents:
-      isRunning(row) && !canResume(row)
+      row.role || (isRunning(row) && !canResume(row))
         ? []
         : installed
             .filter((agent) => agent.kind !== row.agentKind)
@@ -754,6 +755,7 @@ export async function chooseAfterLimit(
       return {}
     }
     case 'agent': {
+      if (row.role) throw refused('The Overseer keeps its agent until this time away is over.')
       if (choice.agentKind === row.agentKind) {
         throw refused('That is the agent this session already runs.')
       }

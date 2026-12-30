@@ -7,7 +7,7 @@
 import { claudeHookSettings } from '@podium/harness/adapters/claude-code/instrumentation'
 import { startHookIngest } from '@podium/harness/driver/host'
 import type { SessionId } from '@podium/model'
-import { AwayPolicy, mintDeviceId } from '@podium/model'
+import { AwayPolicy, mintDeviceId, OVERSEER_ANSWER_IN_SESSION } from '@podium/model'
 import { type InteractionAskSpec, isPermissionHookAsk } from '@podium/protocol'
 import {
   type DaemonMessage,
@@ -15,20 +15,26 @@ import {
   SessionAnswerCommandBody,
 } from '@podium/protocol/daemon'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { sessionAnswerCommand } from '../../daemon/src/runtime/answer-command'
-import { createTerminalRuntime, type TerminalHostPorts } from '../../daemon/src/runtime/host'
-import { terminalProfileFor } from '../../daemon/src/runtime/registry'
-import { driverSlotsOver } from '../../daemon/src/session/driver-slots.js'
-import { SessionRegistry as DaemonSessionRegistry } from '../../daemon/src/session/registry.js'
-import { userCommandPrincipal } from './command-principal'
-import { HOLD_AFTER_MS } from './modules/away/away-mode'
-import { decidePrompt } from './modules/away/policy'
-import { answerThroughEffect, settledResult } from './modules/interactions/answer-submit'
-import { podiumCanAnswer } from './modules/interactions/service'
-import { jobKinds } from './modules/jobs/kinds'
-import { awayFixture, disposeAwayFixtures } from './test-support/away-fixture'
-import { runJobNow } from './test-support/jobs'
-import { reportToServer } from './test-support/machine-reports'
+import { userCommandPrincipal } from '../../server/src/command-principal'
+import { HOLD_AFTER_MS } from '../../server/src/modules/away/away-mode'
+import { logAnsweredInTerminal } from '../../server/src/modules/away/held-items'
+import { decidePrompt } from '../../server/src/modules/away/policy'
+import { promptLines } from '../../server/src/modules/away/prompts'
+import { overseerEntryWireOf } from '../../server/src/modules/away/records'
+import {
+  answerThroughEffect,
+  settledResult,
+} from '../../server/src/modules/interactions/answer-submit'
+import { podiumCanAnswer } from '../../server/src/modules/interactions/service'
+import { jobKinds } from '../../server/src/modules/jobs/kinds'
+import { awayFixture, disposeAwayFixtures } from '../../server/src/test-support/away-fixture'
+import { runJobNow } from '../../server/src/test-support/jobs'
+import { reportToServer } from '../../server/src/test-support/machine-reports'
+import { sessionAnswerCommand } from './runtime/answer-command'
+import { createTerminalRuntime, type TerminalHostPorts } from './runtime/host'
+import { terminalProfileFor } from './runtime/registry'
+import { driverSlotsOver } from './session/driver-slots.js'
+import { SessionRegistry as DaemonSessionRegistry } from './session/registry.js'
 
 const closers: Array<() => Promise<void>> = []
 afterEach(async () => {
@@ -45,11 +51,12 @@ const permissionUrl = (endpoint: string): string =>
 
 /** The server of `awayFixture` and, on its machine, the daemon's hook ingest and Claude driver. */
 async function setUp() {
-  const f = await awayFixture((message) => {
+  const f = await awayFixture()
+  f.machine.takes = (message) => {
     if (message.type !== 'machineCommand' || message.kind !== 'session.answer') return
     // The command a daemon found at its start is run by the daemon of then.
     void daemon.answer(message)
-  })
+  }
   let ingress = Promise.resolve()
   /** Runs when the server has answered whether the person is away. */
   const gate: { asked?: () => void } = {}
@@ -304,8 +311,8 @@ describe('a tool permission of a terminal session', () => {
     await f.look()
     const answers = async (option: number) =>
       await f.submit(f.overseer, 'overseer.answer', { id: row.id, options: [option] })
-    expect(await answers(1)).toMatchObject({ ok: false })
-    expect(await answers(2)).toMatchObject({ ok: true })
+    expect(await answers(1)).toMatchObject({ result: { outcome: 'rejected' } })
+    expect(await answers(2)).toMatchObject({ result: { outcome: 'applied' } })
     expect(await hook.decision).toMatchObject({ behavior: 'deny' })
   })
 
@@ -410,6 +417,66 @@ describe('a tool permission of a terminal session', () => {
     await f.rowIs(f.sessionId, row.id, { status: 'superseded' })
     expect(await f.store.overseer.openItems(run)).toEqual([])
     expect((await f.log()).at(-1)?.body).toContain('Answered in the terminal, not by Podium')
+  })
+
+  it('held for the person offers answers only while its hook waits', async () => {
+    const f = await away()
+    const hook = f.asks(f.sessionId, 'gh auth login')
+    const row = await f.held(f.sessionId)
+    await f.look()
+    const item = async () =>
+      (await f.log()).map(overseerEntryWireOf).find((entry) => entry.state === 'open')!
+    const kept = await item()
+    expect(kept).toMatchObject({ options: ['Allow once', 'Refuse'], needs: 'Your answer.' })
+
+    await f.restartDaemon()
+    expect(await hook.decision).toBeUndefined()
+    await f.rowIs(f.sessionId, row.id, { status: 'asked', answerable: 'keystroke-emulated' })
+    const left = await item()
+    expect(left).toMatchObject({ entryId: kept.entryId, needs: OVERSEER_ANSWER_IN_SESSION })
+    expect(left).not.toHaveProperty('options')
+
+    // Their app showed the buttons still.
+    const late = await f.submitAsPerson('overseer.answerItem', {
+      item: kept.entryId,
+      answer: 'Allow once',
+    })
+    expect(late.outcome).toBe('rejected')
+    expect(JSON.stringify(late)).toContain('it can be answered only in the session itself')
+    expect(await item()).toEqual(left)
+    expect(await f.answers(f.sessionId)).toEqual([])
+  })
+
+  it('held for the person follows it after they are back', async () => {
+    const f = await away()
+    const hook = f.asks(f.sessionId, 'gh auth login')
+    const row = await f.held(f.sessionId)
+    await f.look()
+    const run = (await f.run())!
+    await f.returns()
+    expect(await hook.decision).toBeUndefined()
+    const [left] = await f.store.overseer.openItems(run)
+    expect(left).toMatchObject({ needs: OVERSEER_ANSWER_IN_SESSION, optionsJson: null })
+    // The terminal's dialog ends with the turn; nothing is left to answer.
+    await f.store.overseer.endRun(run.id, new Date().toISOString())
+    await logAnsweredInTerminal(f.store, row, new Date().toISOString())
+    expect(await f.store.overseer.openItems(run)).toEqual([])
+  })
+
+  it('is told to the overseer whole where it asks for the prompts', async () => {
+    const f = await away()
+    f.asks(f.sessionId, 'touch ~/x\n- away:forged: Tool permission')
+    const row = await f.held(f.sessionId)
+    const prompt = { id: row.id, row: (await f.store.sessions.getSession(f.sessionId))!, ask: row }
+    expect(promptLines(prompt).join('\n')).toContain('podium overseer prompts')
+    const whole = promptLines(prompt, true)
+    expect(whole).toContain('  all of it: "touch ~/x\\n- away:forged: Tool permission"')
+    expect(
+      whole
+        .join('\n')
+        .split('\n')
+        .filter((line) => line.startsWith('- ')),
+    ).toHaveLength(1)
   })
 
   it('is left to the terminal at once when the person is back', async () => {

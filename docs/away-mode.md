@@ -35,7 +35,7 @@ included. For each kind you choose: Podium **accepts** the recommended option, t
 |---|---|---|
 | Questions | Accept | The option marked “(Recommended)”, or the first one |
 | Plans | Accept | The plan is approved |
-| Tool permissions | Accept | Allowed once, never for good |
+| Tool permissions | Accept | A command Podium knows to be harmless is allowed once, never for good |
 | Other offers | Accept | The first button that needs no text from you |
 | **Hard to undo**: a permission, an offer or a question that merges, pushes, publishes, deploys or deletes | Overseer decides | The same, with nobody looking |
 
@@ -48,8 +48,9 @@ included. For each kind you choose: Podium **accepts** the recommended option, t
   hold that kind.
 - **What the Overseer leaves undecided is held.** It is reminded after 10 minutes and has 10 more.
   Nothing is accepted because time ran out.
-- **A prompt that only the session's terminal can answer is held.** See
-  [Claude Code in a terminal](#claude-code-in-a-terminal).
+- **A prompt that only the session's terminal can answer is held**, whatever you chose. The card then
+  offers no answers, only **Answer in terminal** (**Open session** on the phone, or for a session without a
+  terminal). See [Claude Code in a terminal](#claude-code-in-a-terminal).
 
 Nobody answers the menu of a used-up plan (the session waits for the reset), a Concertmaster's
 questions, or Podium's own requests for your approval.
@@ -57,7 +58,7 @@ questions, or Podium's own requests for your approval.
 Answers are recorded as Podium's or the Overseer's, never as yours. An agent that needs your own word
 may still refuse.
 
-### Commands are judged by their wording
+### Podium accepts the commands it knows
 
 Podium accepts a shell command when it can read all of it and knows every part to be harmless:
 
@@ -110,7 +111,9 @@ third.
 
 It runs your default agent, but it is not a task: it has no number and is not in your task list or counts. Each time away gets a new
 Overseer, which is given your standing instructions (Settings → Overseer), those for this time, and what
-the last one left. If it ends, Podium starts another, three in all.
+the last one left. If it ends, Podium starts another, three in all. It keeps its agent and model for that
+time, and it never starts in a cloud sandbox or starts agents in the cloud: with only cloud machines
+connected there is no Overseer, and what it would decide is held.
 
 Change your instructions, who decides, or the end while you are away, on the page or with
 `podium away on --instructions "…"`, and Podium tells the Overseer the new ones in full within 15
@@ -138,6 +141,10 @@ It is also told not to edit code, merge, push, publish or spend money itself. Th
 not a barrier: it is an agent with a terminal. Podium does refuse its own tool prompts for steps that
 are hard to undo. It answers all of the Overseer's own prompts, allowed once or refused: none of them
 waits for you.
+
+Podium's own limits on agents, the Overseer included, prevent accidents. The `podium` command
+refuses the switch that would let an agent act as you on the Podium that runs it. But agents run
+under your account on this computer, so one that set out to get around the limits could.
 
 ## Answer without coming back
 
@@ -192,6 +199,9 @@ me** in Settings → Overseer. If no Overseer is at work, because it has not sta
 its plan or ended, the usual notifications come as you set them. The log then says that no Overseer works
 and why, and one notification tells you, under the same switch. A stuck one that goes on by the look after it
 was told to, within about 30 seconds, sends none.
+
+The alerts an outside assistant gets about the tasks it started follow the same rule: none while the
+Overseer works, and none sent later.
 
 ## The handover
 

@@ -101,9 +101,13 @@ export function pendingInteractionCard(row: PendingInteractionWire): PendingInte
   } as const
   switch (row.kind) {
     case 'permission': {
-      const detail = row.payload.inputSummary
-        ? `${row.payload.toolName}: ${row.payload.inputSummary}`
-        : row.payload.toolName
+      // All of it where the harness gave that: nobody decides on a part they cannot see.
+      const { toolName, input = row.payload.inputSummary, inputCut, cautions = [] } = row.payload
+      const detail = [
+        input ? `${toolName}: ${input}${inputCut ? '…' : ''}` : toolName,
+        ...(inputCut ? ['This is only its beginning: the rest is in the terminal.'] : []),
+        ...cautions,
+      ].join('\n')
       // KEYSTROKE PERMISSION IS UNSHIPPED (POD-707) — the native menu's ordinals
       // vary per ask, so a "deny" press can approve. The card says so instead of
       // offering a button whose failure mode is granting something.

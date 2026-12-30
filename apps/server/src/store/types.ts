@@ -27,6 +27,7 @@ import type {
   SessionId,
   SessionMeta,
   SubscriptionWire,
+  SubtaskSandbox,
   ThreadId,
   TranscriptItemRef,
   UpdateChannel,

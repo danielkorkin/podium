@@ -84,6 +84,13 @@ async function endSession(status = 'exited' as const) {
   await seedSessionRow(store, fixtureWriteScope(), { ...row, status })
 }
 
+/** What is scheduled, but for what tells monitors (POD-155): any change of a session asks for it. */
+async function followUps() {
+  return (await scheduledReactions(store)).filter(
+    (row) => !row.kind.startsWith('reaction.monitors.'),
+  )
+}
+
 /** The batch cost is one production write commit, not one fixture upsert per session. */
 async function endSessionBatch(rows: readonly SessionRow[]): Promise<void> {
   await ledgerFor(store, options)
@@ -120,7 +127,7 @@ async function expectClosed() {
 describe('session end follow-ups without a relay', () => {
   it('runs all follow-ups with only recordWritingStores and a JobRunner', async () => {
     await endSession()
-    expect((await scheduledReactions(store)).map((row) => row.kind).sort()).toEqual(
+    expect((await followUps()).map((row) => row.kind).sort()).toEqual(
       endedReactions.map((reaction) => reaction.jobKind.kind).sort(),
     )
     const runner = new JobRunner({
@@ -142,7 +149,9 @@ describe('session end follow-ups without a relay', () => {
       await runner.close(0)
     }
     await expectClosed()
-    expect(await expectReactionsSettle(store)).toEqual([])
+    // The monitors' own reactions need a workspace's services, which this runner has none of.
+    const unsettled = await expectReactionsSettle(store)
+    expect(unsettled.filter((run) => !run.kind.startsWith('reaction.monitors.'))).toEqual([])
   })
 
   it('cleans up a deleted session from its remove record', async () => {
@@ -160,7 +169,7 @@ describe('session end follow-ups without a relay', () => {
       title: 'Renamed',
       agentState: { phase: 'working', since: FOLLOW_UP_AT, nativeSubagentCount: 0 },
     })
-    expect(await scheduledReactions(store)).toEqual([])
+    expect(await followUps()).toEqual([])
   })
 
   it('rechecks the current row before cleaning a session that already resumed', async () => {

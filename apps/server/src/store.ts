@@ -1943,6 +1943,9 @@ export class SessionStore {
     this.workflows = new WorkflowsRepository(this.queries)
     this.agentProfiles = new AgentProfilesRepository(this.queries)
     this.savedPrompts = new SavedPromptsRepository(this.queries)
+    this.assistantConnections = new AssistantConnectionsRepository(this.queries)
+    this.assistantAlerts = new AssistantAlertsRepository(this.queries)
+    this.needsYou = new NeedsYouReads(this.queries)
     this.locks = new LocksRepository(this.queries, { database, workspaceId, events: this.events })
     this.artifactUploads = new ArtifactUploadsRepository(
       this.queries,

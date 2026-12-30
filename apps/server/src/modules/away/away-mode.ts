@@ -591,7 +591,10 @@ export class AwayLook {
           await this.tellOverseer(
             overseer.sessionId,
             `prompts\u0000${now}`,
-            promptsBody(asked.fresh.map(promptLines), asked.again.map(promptLines)),
+            promptsBody(
+              asked.fresh.map((prompt) => promptLines(prompt)),
+              asked.again.map((prompt) => promptLines(prompt)),
+            ),
           )
       }
       if (run && overseer.sessionId)
@@ -1022,7 +1025,8 @@ export class AwayLook {
   }
 
   /** The project of the session used last, at its root: the overseer edits nothing, and a folder
-   *  of another task's worktree would make it part of that task. */
+   *  of another task's worktree would make it part of that task. Never in the cloud: it would keep
+   *  the machine awake, which costs money, or be put to sleep with it. */
   private async overseerPlace(
     running: readonly SessionRow[],
   ): Promise<Place | 'offline' | undefined> {
@@ -1030,7 +1034,14 @@ export class AwayLook {
     if (known.length === 0) return undefined
     // A start on a machine that is away would wait for it, and count.
     const connected = await this.services.machines.connectedSet()
-    const repos = known.filter((repo) => connected.has(repo.machineId))
+    const cloud = new Set(
+      (await this.store.cloudMachines.ofMachines(known.map((repo) => repo.machineId))).map(
+        (machine) => machine.machineId,
+      ),
+    )
+    const repos = known.filter(
+      (repo) => connected.has(repo.machineId) && !cloud.has(repo.machineId),
+    )
     const byUse = [...running].sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt))
     for (const row of byUse) {
       const root = repos

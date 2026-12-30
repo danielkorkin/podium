@@ -15,7 +15,7 @@ import {
 } from '@podium/model'
 import { CAP_MACHINE_QUERIES_V1, CAP_SESSION_ACCESS } from '@podium/protocol'
 import { CAP_MACHINE_COMMANDS_V1, type ControlMessage } from '@podium/protocol/daemon'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Capability } from './issue-authz'
 import { SessionRegistry } from './live/relay'
 import { jobKinds } from './modules/jobs/kinds'
@@ -798,6 +798,17 @@ describe('monitors: rights', () => {
       expect(await f.engineAt().active(sub.id)).toMatchObject({ id: sub.id })
       await happens()
       expect((await f.mail(watcher)).map((m) => m.lifecycle)).toEqual(['wake'])
+      // The wake may start the session again in the background: that start must not land after the
+      // exit below.
+      await vi.waitFor(async () => {
+        expect(await f.mail(watcher)).toMatchObject([{ deliveryStatus: 'dispatched' }])
+        const starts = await f.store.machineCommands.openOfKindInPartition(
+          `session:${watcher}`,
+          'session.run',
+        )
+        const parked = (await f.store.sessions.getSession(watcher))?.status === 'hibernated'
+        expect(parked && starts !== undefined).toBe(false)
+      })
 
       started.length = 0
       await setStatus('exited')

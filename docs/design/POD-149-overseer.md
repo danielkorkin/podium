@@ -80,7 +80,8 @@ Personal preference `away.policy`; each kind is `accept`, `overseer` or `hold`.
 | Hard to undo: a permission or an offer that merges, pushes, publishes, deploys or deletes | overseer |
 
 - *Classifying.* One pure function over the action's label and prompt, or the tool and its command.
-  It is a word match, so it will sometimes be wrong. The unsure case counts as hard to undo; the
+  A shell command is accepted only when every part of it is known to be harmless (POD-248); the rest
+  is a word match, so it will sometimes be wrong. The unsure case counts as hard to undo; the
   cost of that error is one more look by the overseer.
 - *A question without options* has nothing to accept: it goes to the overseer, which answers or holds
   it, unless the policy holds questions.

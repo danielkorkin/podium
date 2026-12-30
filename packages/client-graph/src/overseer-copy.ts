@@ -23,7 +23,8 @@ export const AWAY_KIND_COPY: Readonly<
   offers: { label: 'Other offers', description: 'Next steps an agent offers when it is done.' },
   hardToUndo: {
     label: 'Merges and other hard-to-undo actions',
-    description: 'Permissions and offers that merge, push, publish, deploy or delete.',
+    description:
+      'Permissions and offers that merge, push, publish, deploy or delete, and commands Podium does not know.',
   },
 }
 

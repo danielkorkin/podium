@@ -1,5 +1,4 @@
 import { asSessionId, asUserId, machinePathBasename, OVERSEER_ROLE } from '@podium/model'
-import { attentionNotice } from '../../notify'
 import { overseerHoldsPushes } from '../away/oversight'
 import { type JobKinds, jobKinds } from '../jobs/kinds'
 import { ATTENTION_PUSH } from './attention-push'
@@ -46,7 +45,10 @@ export function defineAttentionPushJob(
       // A repeated crash cannot produce an unbounded sequence of irreversible sends.
       if (ctx.attempt > 2) return 'done'
       // Its overseer hears of it instead (POD-163). It is not sent later.
-      if (await overseerHoldsPushes(store, ownerUserId)) return 'done'
+      if (await overseerHoldsPushes(store, ownerUserId)) {
+        await claimTold(store, sessionId, need.event)
+        return 'done'
+      }
       // Resolve the route before sending. Only the job's finish remains in the crash window.
       const settings = await store.settings.getSettingsFor(ownerUserId)
       const delivery = new NotificationDelivery(

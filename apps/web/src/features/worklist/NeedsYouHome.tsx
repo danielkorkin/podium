@@ -1,7 +1,7 @@
 import { useUi } from '@podium/client-core/react'
 import { observer } from '@podium/client-graph/react'
 import { needsYou } from '@podium/client-graph/worklist/needs-you'
-import { needsYouQuestion } from '@podium/client-graph/worklist/needs-you-question'
+import { needsYouQuestion, needsYouTitle } from '@podium/client-graph/worklist/needs-you-question'
 import { needsYouCountLabel } from '@podium/model/browser'
 import type { JSX } from 'react'
 import { openNeed } from '@/app/open-need'
@@ -34,7 +34,7 @@ export const NeedsYouHome = observer(function NeedsYouHome(): JSX.Element | null
         <NeedsYouIcon reason={need.reason} size={16} />
         <div className="min-w-0 flex-1">
           <p className="truncate type-primary font-medium text-foreground">
-            {pool.issueObject(need.issueId).title}
+            {needsYouTitle(pool, need)}
           </p>
           <p className="line-clamp-2 type-secondary text-muted-foreground">
             <NeedWords reason={need.reason} question={needsYouQuestion(pool, need)} />

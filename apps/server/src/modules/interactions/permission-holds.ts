@@ -7,10 +7,10 @@
  * the hook with no decision. The daemon also ends it by itself at the end time it was given.
  */
 import type { UserId } from '@podium/model'
-import { type InteractionAskSpec, isPermissionHookAsk, PERMISSION_RELEASE } from '@podium/protocol'
+import { isPermissionHookAsk, PERMISSION_RELEASE } from '@podium/protocol'
 import type { SessionStore } from '../../store'
-import type { InteractionRow } from '../../store/interactions'
 import { isAwayNow } from '../away/actor'
+import { itemFollows } from '../away/held-items'
 import { cancelMachineCommand } from '../machine-commands'
 import { SYSTEM_INBOX_PRINCIPAL } from '../sessions/inbox'
 import {
@@ -19,7 +19,6 @@ import {
   orderAnswerCommand,
   releaseCommandId,
 } from './answer-command'
-import { describeAsk } from './answers'
 import { PERMISSION_IN_TERMINAL } from './service'
 
 /** End every wait of this person's sessions, unless they are away. In the caller's transaction;
@@ -38,6 +37,7 @@ export async function endHoldsUnlessAway(
     if (row.status === 'answered')
       await cancelMachineCommand(store, answerCommandId(row.id), { now })
     await store.interactions.retarget(row.id, PERMISSION_IN_TERMINAL)
+    await itemFollows(store, row.id)
     const machineId = await answerMachineOf(store, row.sessionId)
     if (machineId === undefined) continue
     await orderAnswerCommand(store, {
@@ -51,29 +51,4 @@ export async function endHoldsUnlessAway(
       now,
     })
   }
-}
-
-/** The log of the time away says that the terminal decided this one, and not Podium. In the
- *  transaction that closes the ask. */
-export async function logAnsweredInTerminal(
-  store: SessionStore,
-  row: InteractionRow,
-  at: string,
-): Promise<void> {
-  const owner = (await store.sessions.getSession(row.sessionId))?.ownerUserId
-  const run = owner ? await store.overseer.openRun(owner) : undefined
-  if (!run) return
-  const spec = { kind: row.kind, payload: row.payload } as InteractionAskSpec
-  for (const item of await store.overseer.openItems(run))
-    if (item.promptId === row.id) await store.overseer.settle(item.id, { state: 'cleared', at })
-  await store.overseer.append(
-    run,
-    {
-      kind: 'noted',
-      body: `Answered in the terminal, not by Podium: ${describeAsk(spec)}`,
-      sessionId: row.sessionId,
-      promptId: row.id,
-    },
-    at,
-  )
 }

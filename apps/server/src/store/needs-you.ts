@@ -49,6 +49,7 @@ const agentFacts = prepared((db, t) =>
       name: t.sessions.name,
       title: t.sessions.title,
       cwd: t.sessions.cwd,
+      role: t.sessions.role,
       agentStateJson: t.sessions.agentStateJson,
       offer: {
         message: t.offers.message,
@@ -131,7 +132,7 @@ export interface AlertTaskRow {
 export interface AlertAgentRow
   extends Pick<
     SessionRow,
-    'issueId' | 'status' | 'archived' | 'name' | 'title' | 'cwd' | 'agentState'
+    'issueId' | 'status' | 'archived' | 'name' | 'title' | 'cwd' | 'role' | 'agentState'
   > {
   readonly ownerUserId: UserId
   readonly deletedAt: string | null

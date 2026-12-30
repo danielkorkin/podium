@@ -272,6 +272,8 @@ export interface InteractionServiceDeps {
   /** A permission hook of the session began to wait (POD-248): ended again if its person came
    *  back meanwhile (`permission-holds.ts`). Safe to repeat. */
   permissionHookWaits?(sessionId: SessionId): Promise<void>
+  /** This held permission is answered another way now. In the transaction of the change. */
+  permissionRetargeted?(id: string): Promise<void>
   /** A person answered this held permission at the terminal. In the transaction that closes it. */
   permissionAnsweredInTerminal?(row: InteractionRow, at: string): Promise<void>
   /**
@@ -977,7 +979,12 @@ export class InteractionService {
     id: string,
     to: Pick<InteractionRow, 'answerable' | 'source'>,
   ): Promise<void> {
-    if (!(await this.deps.store.retarget(id, to))) return
+    const changed = await this.transact(async () => {
+      if (!(await this.deps.store.retarget(id, to))) return false
+      await this.deps.permissionRetargeted?.(id)
+      return true
+    })
+    if (!changed) return
     const row = await this.deps.store.get(id)
     if (row) this.announce(row)
   }
@@ -1728,9 +1735,9 @@ export function unsupportedAnswerReason(
   return null
 }
 
-/** Whether Podium can answer this prompt, so that a person or the overseer may be offered answers. */
-export const podiumCanAnswer = (row: Parameters<typeof unsupportedAnswerReason>[0]): boolean =>
-  unsupportedAnswerReason(row, { structuredDelivery: true }) === null
+/** Whether a person or the overseer may be offered answers: the rule the apps go by as well. That
+ *  {@link unsupportedAnswerReason} refuses the same prompts is `away/can-answer.test.ts`'s to say. */
+export { podiumCanAnswer } from '@podium/model/pending-interaction'
 
 /**
  * The typed answer → the string the delivery gate takes.

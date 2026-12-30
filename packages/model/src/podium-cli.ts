@@ -53,6 +53,8 @@ export const PODIUM_COMMAND_REACH: Readonly<Record<string, PodiumReach | BySubco
   away: { '': 'person', status: 'read' },
   // Signs in, or makes a sign-in that is the person's own.
   auth: 'person',
+  // It prints a login for git that is the person's own.
+  'git-credential': 'person',
   // It runs as the person signed in on this machine, not as the calling agent.
   interactions: { '': 'person', list: 'read' },
   'update-key': { '': 'machine', trust: 'person' },
@@ -69,6 +71,8 @@ export const PODIUM_COMMAND_REACH: Readonly<Record<string, PodiumReach | BySubco
   instance: 'machine',
   janitor: 'machine',
   'join-config': 'machine',
+  // It makes the machine's key when there is none.
+  'machine-key': 'machine',
   'move-recover': 'machine',
   parent: 'machine',
   // It writes the machine's harness configuration files.

@@ -219,7 +219,7 @@ export const overseerPrompt = (briefing: OverseerBriefing): string => {
     '- If it cannot go on without something only the person has (a sign-in, a secret, a payment), leave that for them: `podium overseer block "<what is needed>" --why "<why only they can>" --session <id>`, with `--option "…"` for each answer you suggest. This may reach their phone, so use it only when work stops without it. Then give the agent other work on the task if there is any. `podium overseer clear <item>` when it is not needed any more.',
     '- A held item (`podium overseer log`) waits for the person and never reaches their phone. When it stops all of the agent’s remaining work, raise it: `podium overseer block --item <item>`.',
     '',
-    'Keep the log; the person reads it while they are away. One line each: `podium overseer moved "…"` for what you started, stopped or sent on, `decided "…"` for what you judged for them, `note "…"` for what is worth knowing. Add `--session <id>` or `--issue <ref>`.',
+    'Keep the log; the person reads it while they are away. One line each: `podium overseer moved "…"` for what you started, stopped or sent on, `decided "…"` for what you judged for them, `note "…"` for what is worth knowing. Your answers to prompts are in it by themselves: do not write them again. Add `--session <id>` or `--issue <ref>`.',
     '',
     'The person can write to you: a message without Podium’s frame is their own word. Do what it says within your limits, and answer with `podium overseer say "…"`. They read that in the log, not your turns.',
     '',

@@ -8,6 +8,7 @@
  */
 import { asUserId } from '@podium/model'
 import { z } from 'zod'
+import { overseerHoldsPushes } from '../away/oversight'
 import { type JobKindRef, type JobKinds, type JobOutcome, jobKinds } from '../jobs/kinds'
 import { NotificationDelivery, type NotificationPushers } from './delivery'
 import { queueNoticeMail } from './mail-job'
@@ -62,6 +63,8 @@ export function defineNeedsYouJob(
         return 'done'
       const owner = asUserId(need.ownerUserId)
       ctx.database.wakeUps.publishAttention(store.workspaceId, [`${source} ${need.event}`])
+      // Its overseer hears of it instead (POD-163). It is remembered, so it is not sent later.
+      if (await overseerHoldsPushes(store, owner)) return 'done'
       const settings = await store.settings.getSettingsFor(owner)
       const delivery = new NotificationDelivery({ getSettings: () => settings }, pushers)
       await delivery.notifyExternal(

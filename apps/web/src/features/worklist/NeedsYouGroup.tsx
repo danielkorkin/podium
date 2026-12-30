@@ -4,7 +4,7 @@ import { sessionDisplayName } from '@podium/client-core/values'
 import type { MobxPool } from '@podium/client-graph'
 import { compareStructural, observer } from '@podium/client-graph/react'
 import { type NeedsYouEntry, needsYou } from '@podium/client-graph/worklist/needs-you'
-import { needsYouQuestion } from '@podium/client-graph/worklist/needs-you-question'
+import { needsYouQuestion, needsYouTitle } from '@podium/client-graph/worklist/needs-you-question'
 import { NEEDS_YOU_LABEL, needsYouCountLabel, needsYouLabel } from '@podium/model/browser'
 import { type JSX, useCallback, useMemo, useState } from 'react'
 import { openNeed } from '@/app/open-need'
@@ -159,20 +159,24 @@ const NeedRow = observer(function NeedRow({
   const openTask = useUiValue('selectedIssueId')
   const taskPage = useUiValue('openIssueId')
   const view = useUiValue('view')
+  const overseerItem = useUiValue('overseerEntryId')
   const open = useCallback(() => openNeed(need, ui), [need, ui])
-  const { title } = pool.issueObject(need.issueId)
+  const title = needsYouTitle(pool, need)
   const agent =
     named && need.sessionId !== null
       ? sessionDisplayName(pool.sessionObject(need.sessionId) as unknown as SessionView)
       : null
   const question = needsYouQuestion(pool, need)
-  // On the Tasks page the open task is the one on screen, not the agent left behind in Work.
+  // What is on screen: the Overseer's item on its page and the open task on the Tasks page,
+  // not the agent left behind in Work.
   const here =
-    view === 'issues'
-      ? taskPage === need.issueId
-      : need.sessionId === null
-        ? openTask === need.issueId
-        : openAgent === need.sessionId
+    view === 'overseer' || need.overseerEntryId !== undefined
+      ? view === 'overseer' && overseerItem === need.overseerEntryId
+      : view === 'issues'
+        ? taskPage === need.issueId
+        : need.sessionId === null
+          ? openTask === need.issueId
+          : openAgent === need.sessionId
   return (
     <button
       type="button"

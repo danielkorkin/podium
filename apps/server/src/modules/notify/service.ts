@@ -1,4 +1,4 @@
-import type { AgentRuntimeState, SessionId, SessionMeta, UserId } from '@podium/model'
+import type { AgentRuntimeState, IssueId, SessionId, SessionMeta, UserId } from '@podium/model'
 import { machinePathBasename, OVERSEER_ROLE } from '@podium/model'
 import type { AgentObservation, LiveServerMessage, ServerMessage } from '@podium/protocol'
 import type { PodiumSettings } from '@podium/runtime'
@@ -215,24 +215,28 @@ export class NotifyService {
     info: SessionNoticeInfo,
     notice: AttentionNotice,
   ): Promise<void> {
-    const settings = (await this.deps.getSettings(ownerUserId)).notifications
-    if (settings.web) {
-      const event: LiveServerMessage = {
-        type: 'attentionEvent',
-        sessionId: info.sessionId,
-        title: notice.title,
-        body: notice.body,
-      }
-      for (const c of this.deps.clients(ownerUserId)) c.send(event)
-    }
-    if (external) {
-      await this.delivery.notifyExternal(
-        notice,
-        ownerUserId,
-        async () =>
-          [...this.deps.clients(ownerUserId)].some((c) => c.visible) ||
-          (await this.deps.pushesHeld?.(ownerUserId)) === true,
-      )
+    await this.notifyBrowsers(ownerUserId, { sessionId: info.sessionId }, notice)
+    await this.delivery.notifyExternal(
+      notice,
+      ownerUserId,
+      async () =>
+        [...this.deps.clients(ownerUserId)].some((c) => c.visible) ||
+        (await this.deps.pushesHeld?.(ownerUserId)) === true,
+    )
+  }
+
+  /** The person's open browsers and nothing else; each shows it only while it is off screen. */
+  async notifyBrowsers(
+    ownerUserId: UserId,
+    about: { sessionId: SessionId } | { issueId: IssueId },
+    notice: AttentionNotice,
+  ): Promise<void> {
+    if (!(await this.deps.getSettings(ownerUserId)).notifications.web) return
+    const event: LiveServerMessage = {
+      type: 'attentionEvent',
+      ...about,
+      title: notice.title,
+      body: notice.body,
     }
     for (const c of this.deps.clients(ownerUserId)) c.send(event)
   }

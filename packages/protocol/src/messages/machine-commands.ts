@@ -640,7 +640,10 @@ export const IssuePrCommandBody = z.object({
 export type IssuePrCommandBody = z.infer<typeof IssuePrCommandBody>
 
 /** A commit as a caller names it: whole, or its first 7 characters and more, in lower case. */
-export const CommitNameField = z.string().regex(/^[0-9a-f]{7,64}$/)
+export const CommitNameField = z
+  .string()
+  .max(64)
+  .regex(/^[0-9a-f]{7,64}$/)
 
 /**
  * `expectedHead`: the commit the caller looked at (POD-9320). A branch at any other commit is

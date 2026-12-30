@@ -94,6 +94,8 @@ export const isAnsweredInSession = (entry: Pick<OverseerEntryWire, 'needs'>): bo
 export const offerPromptId = (sessionId: string, createdAt: string): string =>
   `offer:${sessionId}:${createdAt}`
 
+export const isOfferPromptId = (id: string): boolean => id.startsWith('offer:')
+
 /** A run's or an entry's id: its time first, so ids in order are times in order. */
 export function overseerId(at: string, unique: string): string {
   return `${at}_${unique}`

@@ -224,7 +224,10 @@ export function describeAnswer(answer: InteractionAnswer): string {
 export function describeAsk(spec: InteractionAskSpec): string {
   switch (spec.kind) {
     case 'permission':
-      return `${spec.payload.toolName}${spec.payload.inputSummary ? `: ${spec.payload.inputSummary}` : ''}`
+      return [
+        `${spec.payload.toolName}${spec.payload.inputSummary ? `: ${spec.payload.inputSummary}` : ''}`,
+        ...(spec.payload.cautions ?? []).map((caution) => `(${caution})`),
+      ].join(' ')
     case 'question':
       return spec.payload.questions.map((q) => q.question).join(' / ')
     case 'plan-approval':

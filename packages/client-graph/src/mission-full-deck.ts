@@ -545,7 +545,7 @@ export class FullDeck {
   @lazy({ equals: compareStructural }) private get needing(): ReadonlyMap<string, NeedsYouReason> {
     const out = new Map<string, NeedsYouReason>()
     for (const { issueId, reason } of this.needs)
-      if (!out.has(issueId) || reason === 'failed') out.set(issueId, reason)
+      if (issueId !== null && (!out.has(issueId) || reason === 'failed')) out.set(issueId, reason)
     return out
   }
   /** How many tasks need you, the mission's own included. The bell counts agents. */

@@ -114,7 +114,9 @@ const PendingInteractionBandBody = observer(function PendingInteractionBandBody(
                 ? ` · ${new Date(card.confirmationAt).toLocaleTimeString()}`
                 : null}
             </Text>
-            <Text style={styles.detail}>{card.detail}</Text>
+            <ScrollView nestedScrollEnabled style={styles.detailBox}>
+              <Text style={styles.detail}>{card.detail}</Text>
+            </ScrollView>
             {note !== undefined ? <Text style={styles.note}>{note}</Text> : null}
             {actions.length > 0 ? (
               <View style={styles.actions}>
@@ -166,6 +168,8 @@ const styles = StyleSheet.create({
   layer: { paddingHorizontal: space.lg, paddingVertical: space.sm, gap: space.sm },
   band: { ...decisionTile.card, ...decisionTile.signal },
   title: decisionTile.title,
+  // A command can be long; the answers stay on screen.
+  detailBox: { flexGrow: 0, maxHeight: 180 },
   detail: {
     ...sans(500),
     color: color.text,

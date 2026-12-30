@@ -40,11 +40,15 @@
  * sub-task's asks bubble up as they always did.
  */
 
+import { OVERSEER_ROLE } from '../entities/overseer'
 import type { IdleVerdict } from '../entities/session'
 import { idleVerdictAsksHuman, idleVerdictFinishedTurn } from './idle-verdict'
 
 /** The session facts the seat facts read; a stored row, a wire view and a model all fit. */
 export interface SeatSessionFacts {
+  /** The overseer's own session asks its person nothing: Podium answers its prompts, and what it
+   *  cannot settle it lists as an item (`needsYou`). */
+  readonly role?: string | null
   readonly status?: string | null
   /** Its machine's daemon link is down right now: the reader's derived condition
    *  ({@link isSessionReconnecting}), never a stored status (ADR 12 D1). A
@@ -141,6 +145,8 @@ export function sessionWorkingFact(
 
 /** One seat's {@link SeatAttention}; `pendingInteractions` counts its open interaction rows. */
 export function seatAttention(session: SeatSessionFacts, pendingInteractions = 0): SeatAttention {
+  if (session.role === OVERSEER_ROLE)
+    return { error: sessionErrorFact(session), humanOnly: false, ask: false }
   const alive = session.status !== 'exited'
   const phase = session.agentState?.phase
   return {

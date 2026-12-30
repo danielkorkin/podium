@@ -27,7 +27,7 @@ import type { IssueId, MutationId, SessionId, SessionMeta, WorkspaceId } from '@
 import { asSessionId, asUserId, isPersonCapability } from '@podium/model'
 import type { MutationLedgerPort } from '@podium/sync'
 import { TRPCError } from '@trpc/server'
-import { type CommandPrincipal, onBehalfOfUser } from '../../command-principal'
+import { type CommandPrincipal, connectionActor, onBehalfOfUser } from '../../command-principal'
 import {
   authorize,
   type Capability,

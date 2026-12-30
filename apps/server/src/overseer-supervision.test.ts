@@ -233,6 +233,9 @@ describe('the agent and model of an overseer', () => {
           choice: { kind: 'agent', agentKind: 'codex', credentialId: null },
         },
         f.me,
+        async () => {
+          throw new Error('nothing is started')
+        },
       ),
     ).rejects.toThrow('The Overseer keeps its agent')
   })

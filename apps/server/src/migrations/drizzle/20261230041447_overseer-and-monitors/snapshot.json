@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "b03fe857-ba38-4f53-9c07-dcc6dbe205c0",
+  "id": "25487f1f-42bc-496f-8b60-ce4ad0a01680",
   "prevIds": [
-    "061d16f0-fb5a-4ede-847e-e842583ad1cb"
+    "2b1ea299-6f03-4de8-9a6c-93a16e2201da"
   ],
   "ddl": [
     {
@@ -12,6 +12,10 @@
     },
     {
       "name": "accounts",
+      "entityType": "tables"
+    },
+    {
+      "name": "agent_branches",
       "entityType": "tables"
     },
     {
@@ -24,6 +28,10 @@
     },
     {
       "name": "artifact_uploads",
+      "entityType": "tables"
+    },
+    {
+      "name": "assistant_connections",
       "entityType": "tables"
     },
     {
@@ -359,6 +367,14 @@
       "entityType": "tables"
     },
     {
+      "name": "monitor_command_approvals",
+      "entityType": "tables"
+    },
+    {
+      "name": "monitor_commands",
+      "entityType": "tables"
+    },
+    {
       "name": "monitor_notices",
       "entityType": "tables"
     },
@@ -460,6 +476,10 @@
     },
     {
       "name": "runtime_event_projection_cursors",
+      "entityType": "tables"
+    },
+    {
+      "name": "sandbox_saves",
       "entityType": "tables"
     },
     {
@@ -812,6 +832,236 @@
       "autoincrement": false,
       "default": null,
       "generated": null,
+      "name": "workspace_id",
+      "entityType": "columns",
+      "table": "agent_branches"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "session_id",
+      "entityType": "columns",
+      "table": "agent_branches"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "issue_id",
+      "entityType": "columns",
+      "table": "agent_branches"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "machine_id",
+      "entityType": "columns",
+      "table": "agent_branches"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "branch",
+      "entityType": "columns",
+      "table": "agent_branches"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "repo_path",
+      "entityType": "columns",
+      "table": "agent_branches"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "worktree_path",
+      "entityType": "columns",
+      "table": "agent_branches"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "base_commit",
+      "entityType": "columns",
+      "table": "agent_branches"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "name": "asks",
+      "entityType": "columns",
+      "table": "agent_branches"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "export_command",
+      "entityType": "columns",
+      "table": "agent_branches"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "name": "ask_again",
+      "entityType": "columns",
+      "table": "agent_branches"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "saved_tip",
+      "entityType": "columns",
+      "table": "agent_branches"
+    },
+    {
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "saved_commits",
+      "entityType": "columns",
+      "table": "agent_branches"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "saved_basis",
+      "entityType": "columns",
+      "table": "agent_branches"
+    },
+    {
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "uncommitted",
+      "entityType": "columns",
+      "table": "agent_branches"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "import_command",
+      "entityType": "columns",
+      "table": "agent_branches"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "brought_tip",
+      "entityType": "columns",
+      "table": "agent_branches"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "brought_branch",
+      "entityType": "columns",
+      "table": "agent_branches"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "brought_machine_id",
+      "entityType": "columns",
+      "table": "agent_branches"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "problem",
+      "entityType": "columns",
+      "table": "agent_branches"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "told_key",
+      "entityType": "columns",
+      "table": "agent_branches"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "created_at",
+      "entityType": "columns",
+      "table": "agent_branches"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "updated_at",
+      "entityType": "columns",
+      "table": "agent_branches"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
       "name": "id",
       "entityType": "columns",
       "table": "agent_profiles"
@@ -1095,6 +1345,216 @@
       "name": "workspace_id",
       "entityType": "columns",
       "table": "artifact_uploads"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "id",
+      "entityType": "columns",
+      "table": "assistant_connections"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "member_id",
+      "entityType": "columns",
+      "table": "assistant_connections"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "client_id",
+      "entityType": "columns",
+      "table": "assistant_connections"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "client_name",
+      "entityType": "columns",
+      "table": "assistant_connections"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "home_issue_id",
+      "entityType": "columns",
+      "table": "assistant_connections"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "repos_json",
+      "entityType": "columns",
+      "table": "assistant_connections"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "agent_profile_id",
+      "entityType": "columns",
+      "table": "assistant_connections"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "created_at",
+      "entityType": "columns",
+      "table": "assistant_connections"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "last_used_at",
+      "entityType": "columns",
+      "table": "assistant_connections"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "revoked_at",
+      "entityType": "columns",
+      "table": "assistant_connections"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "name": "all_tasks",
+      "entityType": "columns",
+      "table": "assistant_connections"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "paused_at",
+      "entityType": "columns",
+      "table": "assistant_connections"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "home_retired_at",
+      "entityType": "columns",
+      "table": "assistant_connections"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "nickname",
+      "entityType": "columns",
+      "table": "assistant_connections"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "default_machine_id",
+      "entityType": "columns",
+      "table": "assistant_connections"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "default_agent",
+      "entityType": "columns",
+      "table": "assistant_connections"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "default_model",
+      "entityType": "columns",
+      "table": "assistant_connections"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "default_effort",
+      "entityType": "columns",
+      "table": "assistant_connections"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "name": "alerts_on",
+      "entityType": "columns",
+      "table": "assistant_connections"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "alerts_json",
+      "entityType": "columns",
+      "table": "assistant_connections"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "workspace_id",
+      "entityType": "columns",
+      "table": "assistant_connections"
     },
     {
       "type": "text",
@@ -2342,6 +2802,66 @@
       "autoincrement": false,
       "default": null,
       "generated": null,
+      "name": "made_for_issue_id",
+      "entityType": "columns",
+      "table": "cloud_machines"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'machine'",
+      "generated": null,
+      "name": "purpose",
+      "entityType": "columns",
+      "table": "cloud_machines"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "provider",
+      "entityType": "columns",
+      "table": "cloud_machines"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "requested_provider",
+      "entityType": "columns",
+      "table": "cloud_machines"
+    },
+    {
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "start_order",
+      "entityType": "columns",
+      "table": "cloud_machines"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "capacity_wait",
+      "entityType": "columns",
+      "table": "cloud_machines"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
       "name": "runtime_ref",
       "entityType": "columns",
       "table": "cloud_machines"
@@ -2443,6 +2963,76 @@
       "default": "30",
       "generated": null,
       "name": "sleep_after_minutes",
+      "entityType": "columns",
+      "table": "cloud_machines"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "name": "work_saved",
+      "entityType": "columns",
+      "table": "cloud_machines"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "saved_at",
+      "entityType": "columns",
+      "table": "cloud_machines"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "save_problem",
+      "entityType": "columns",
+      "table": "cloud_machines"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "unused_since",
+      "entityType": "columns",
+      "table": "cloud_machines"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "delete_at",
+      "entityType": "columns",
+      "table": "cloud_machines"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "name": "delete_unsaved",
+      "entityType": "columns",
+      "table": "cloud_machines"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "return_json",
       "entityType": "columns",
       "table": "cloud_machines"
     },
@@ -6492,6 +7082,26 @@
       "autoincrement": false,
       "default": null,
       "generated": null,
+      "name": "cloud_place_json",
+      "entityType": "columns",
+      "table": "issues"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "subtask_sandbox",
+      "entityType": "columns",
+      "table": "issues"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
       "name": "agent_profile_id",
       "entityType": "columns",
       "table": "issues"
@@ -9682,6 +10292,256 @@
       "autoincrement": false,
       "default": null,
       "generated": null,
+      "name": "user_id",
+      "entityType": "columns",
+      "table": "monitor_command_approvals"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "hash",
+      "entityType": "columns",
+      "table": "monitor_command_approvals"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "machine_id",
+      "entityType": "columns",
+      "table": "monitor_command_approvals"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "folder",
+      "entityType": "columns",
+      "table": "monitor_command_approvals"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "command",
+      "entityType": "columns",
+      "table": "monitor_command_approvals"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "every_ms",
+      "entityType": "columns",
+      "table": "monitor_command_approvals"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "approved_at",
+      "entityType": "columns",
+      "table": "monitor_command_approvals"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "workspace_id",
+      "entityType": "columns",
+      "table": "monitor_command_approvals"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "monitor_id",
+      "entityType": "columns",
+      "table": "monitor_commands"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "user_id",
+      "entityType": "columns",
+      "table": "monitor_commands"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "machine_id",
+      "entityType": "columns",
+      "table": "monitor_commands"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "folder",
+      "entityType": "columns",
+      "table": "monitor_commands"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "command",
+      "entityType": "columns",
+      "table": "monitor_commands"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "every_ms",
+      "entityType": "columns",
+      "table": "monitor_commands"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "hash",
+      "entityType": "columns",
+      "table": "monitor_commands"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "request_id",
+      "entityType": "columns",
+      "table": "monitor_commands"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "command_id",
+      "entityType": "columns",
+      "table": "monitor_commands"
+    },
+    {
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "next_at",
+      "entityType": "columns",
+      "table": "monitor_commands"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "result_hash",
+      "entityType": "columns",
+      "table": "monitor_commands"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "name": "matched",
+      "entityType": "columns",
+      "table": "monitor_commands"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "name": "failures",
+      "entityType": "columns",
+      "table": "monitor_commands"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "outcome",
+      "entityType": "columns",
+      "table": "monitor_commands"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "output",
+      "entityType": "columns",
+      "table": "monitor_commands"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "ran_at",
+      "entityType": "columns",
+      "table": "monitor_commands"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "workspace_id",
+      "entityType": "columns",
+      "table": "monitor_commands"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
       "name": "monitor_id",
       "entityType": "columns",
       "table": "monitor_notices"
@@ -12092,6 +12952,146 @@
       "autoincrement": false,
       "default": null,
       "generated": null,
+      "name": "workspace_id",
+      "entityType": "columns",
+      "table": "sandbox_saves"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "id",
+      "entityType": "columns",
+      "table": "sandbox_saves"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "machine_id",
+      "entityType": "columns",
+      "table": "sandbox_saves"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "kind",
+      "entityType": "columns",
+      "table": "sandbox_saves"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "session_id",
+      "entityType": "columns",
+      "table": "sandbox_saves"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "repo_path",
+      "entityType": "columns",
+      "table": "sandbox_saves"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "worktree_path",
+      "entityType": "columns",
+      "table": "sandbox_saves"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "branch",
+      "entityType": "columns",
+      "table": "sandbox_saves"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "mark",
+      "entityType": "columns",
+      "table": "sandbox_saves"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "facts_json",
+      "entityType": "columns",
+      "table": "sandbox_saves"
+    },
+    {
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "size_bytes",
+      "entityType": "columns",
+      "table": "sandbox_saves"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "saved_at",
+      "entityType": "columns",
+      "table": "sandbox_saves"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "true",
+      "generated": null,
+      "name": "present",
+      "entityType": "columns",
+      "table": "sandbox_saves"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "problem",
+      "entityType": "columns",
+      "table": "sandbox_saves"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
       "name": "id",
       "entityType": "columns",
       "table": "saved_prompts"
@@ -13213,6 +14213,16 @@
       "default": null,
       "generated": null,
       "name": "launch_posture_json",
+      "entityType": "columns",
+      "table": "sessions"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "plan_mode",
       "entityType": "columns",
       "table": "sessions"
     },
@@ -16789,6 +17799,23 @@
     {
       "columns": [
         "workspace_id",
+        "monitor_id"
+      ],
+      "tableTo": "subscriptions",
+      "columnsTo": [
+        "workspace_id",
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": true,
+      "name": "fk_monitor_commands_monitor_id_subscriptions_id_fk",
+      "entityType": "fks",
+      "table": "monitor_commands"
+    },
+    {
+      "columns": [
+        "workspace_id",
         "session_id"
       ],
       "tableTo": "session_observation_checkpoints",
@@ -16927,6 +17954,16 @@
     {
       "columns": [
         "workspace_id",
+        "session_id"
+      ],
+      "nameExplicit": true,
+      "name": "agent_branches_pk",
+      "entityType": "pks",
+      "table": "agent_branches"
+    },
+    {
+      "columns": [
+        "workspace_id",
         "id"
       ],
       "nameExplicit": true,
@@ -16954,6 +17991,16 @@
       "name": "artifact_uploads_pk",
       "entityType": "pks",
       "table": "artifact_uploads"
+    },
+    {
+      "columns": [
+        "workspace_id",
+        "id"
+      ],
+      "nameExplicit": true,
+      "name": "assistant_connections_pk",
+      "entityType": "pks",
+      "table": "assistant_connections"
     },
     {
       "columns": [
@@ -17709,6 +18756,27 @@
     {
       "columns": [
         "workspace_id",
+        "user_id",
+        "hash"
+      ],
+      "nameExplicit": true,
+      "name": "monitor_command_approvals_pk",
+      "entityType": "pks",
+      "table": "monitor_command_approvals"
+    },
+    {
+      "columns": [
+        "workspace_id",
+        "monitor_id"
+      ],
+      "nameExplicit": true,
+      "name": "monitor_commands_pk",
+      "entityType": "pks",
+      "table": "monitor_commands"
+    },
+    {
+      "columns": [
+        "workspace_id",
         "monitor_id",
         "occurrence"
       ],
@@ -17973,6 +19041,16 @@
       "name": "runtime_event_projection_cursors_pk",
       "entityType": "pks",
       "table": "runtime_event_projection_cursors"
+    },
+    {
+      "columns": [
+        "workspace_id",
+        "id"
+      ],
+      "nameExplicit": true,
+      "name": "sandbox_saves_pk",
+      "entityType": "pks",
+      "table": "sandbox_saves"
     },
     {
       "columns": [
@@ -18601,6 +19679,50 @@
           "isExpression": false
         },
         {
+          "value": "issue_id",
+          "isExpression": false
+        },
+        {
+          "value": "session_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "name": "idx_agent_branches_issue",
+      "entityType": "indexes",
+      "table": "agent_branches"
+    },
+    {
+      "columns": [
+        {
+          "value": "workspace_id",
+          "isExpression": false
+        },
+        {
+          "value": "machine_id",
+          "isExpression": false
+        },
+        {
+          "value": "session_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "name": "idx_agent_branches_machine",
+      "entityType": "indexes",
+      "table": "agent_branches"
+    },
+    {
+      "columns": [
+        {
+          "value": "workspace_id",
+          "isExpression": false
+        },
+        {
           "value": "status",
           "isExpression": false
         },
@@ -18633,6 +19755,72 @@
       "name": "idx_artifact_uploads_created",
       "entityType": "indexes",
       "table": "artifact_uploads"
+    },
+    {
+      "columns": [
+        {
+          "value": "workspace_id",
+          "isExpression": false
+        },
+        {
+          "value": "member_id",
+          "isExpression": false
+        },
+        {
+          "value": "client_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "\"assistant_connections\".\"revoked_at\" IS NULL",
+      "origin": "manual",
+      "name": "idx_assistant_connections_live",
+      "entityType": "indexes",
+      "table": "assistant_connections"
+    },
+    {
+      "columns": [
+        {
+          "value": "workspace_id",
+          "isExpression": false
+        },
+        {
+          "value": "member_id",
+          "isExpression": false
+        },
+        {
+          "value": "created_at",
+          "isExpression": false
+        },
+        {
+          "value": "id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "name": "idx_assistant_connections_member",
+      "entityType": "indexes",
+      "table": "assistant_connections"
+    },
+    {
+      "columns": [
+        {
+          "value": "workspace_id",
+          "isExpression": false
+        },
+        {
+          "value": "home_issue_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": "\"assistant_connections\".\"revoked_at\" IS NULL",
+      "origin": "manual",
+      "name": "idx_assistant_connections_home",
+      "entityType": "indexes",
+      "table": "assistant_connections"
     },
     {
       "columns": [
@@ -18983,6 +20171,24 @@
       "where": null,
       "origin": "manual",
       "name": "idx_cloud_machines_runtime_ref",
+      "entityType": "indexes",
+      "table": "cloud_machines"
+    },
+    {
+      "columns": [
+        {
+          "value": "workspace_id",
+          "isExpression": false
+        },
+        {
+          "value": "start_order",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "name": "idx_cloud_machines_start",
       "entityType": "indexes",
       "table": "cloud_machines"
     },
@@ -20289,6 +21495,32 @@
           "isExpression": false
         },
         {
+          "value": "created_by_actor",
+          "isExpression": false
+        },
+        {
+          "value": "created_at",
+          "isExpression": false
+        },
+        {
+          "value": "id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "name": "idx_issues_created_by",
+      "entityType": "indexes",
+      "table": "issues"
+    },
+    {
+      "columns": [
+        {
+          "value": "workspace_id",
+          "isExpression": false
+        },
+        {
           "value": "seq",
           "isExpression": false
         },
@@ -20403,6 +21635,28 @@
       "where": "\"issues\".\"worktree_path\" IS NOT NULL AND \"issues\".\"deleted_at\" IS NULL",
       "origin": "manual",
       "name": "idx_issues_worktree_folded",
+      "entityType": "indexes",
+      "table": "issues"
+    },
+    {
+      "columns": [
+        {
+          "value": "workspace_id",
+          "isExpression": false
+        },
+        {
+          "value": "machine_id",
+          "isExpression": false
+        },
+        {
+          "value": "seq",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": "\"issues\".\"machine_id\" IS NOT NULL AND \"issues\".\"deleted_at\" IS NULL",
+      "origin": "manual",
+      "name": "idx_issues_machine",
       "entityType": "indexes",
       "table": "issues"
     },
@@ -21339,6 +22593,28 @@
           "isExpression": false
         },
         {
+          "value": "user_id",
+          "isExpression": false
+        },
+        {
+          "value": "hash",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "name": "idx_monitor_commands_content",
+      "entityType": "indexes",
+      "table": "monitor_commands"
+    },
+    {
+      "columns": [
+        {
+          "value": "workspace_id",
+          "isExpression": false
+        },
+        {
           "value": "subscriber_id",
           "isExpression": false
         },
@@ -22067,6 +23343,46 @@
       "name": "idx_rule_corrections_owner",
       "entityType": "indexes",
       "table": "rule_corrections"
+    },
+    {
+      "columns": [
+        {
+          "value": "workspace_id",
+          "isExpression": false
+        },
+        {
+          "value": "machine_id",
+          "isExpression": false
+        },
+        {
+          "value": "id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "name": "idx_sandbox_saves_machine",
+      "entityType": "indexes",
+      "table": "sandbox_saves"
+    },
+    {
+      "columns": [
+        {
+          "value": "workspace_id",
+          "isExpression": false
+        },
+        {
+          "value": "session_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "name": "idx_sandbox_saves_session",
+      "entityType": "indexes",
+      "table": "sandbox_saves"
     },
     {
       "columns": [

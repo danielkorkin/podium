@@ -675,6 +675,12 @@ export const IMPLIED_JOB_CASES = {
   },
   // Command monitors (POD-161): each plans its next run, or finds that it is off.
   'monitors.command': { from: 'monitor_commands', where: 'true', key: 'monitor_id' },
+  // Tasks still under an assistant's old home issue (POD-9313).
+  'assistant-connections.lift-home-tasks': {
+    from: 'assistant_connections',
+    where: `home_issue_id <> '' AND home_retired_at IS NULL`,
+    key: `''`,
+  },
   'issues.finish-landing': {
     from: 'issues',
     where: 'landed_at IS NOT NULL AND deleted_at IS NULL AND closed_at IS NULL',
@@ -736,6 +742,14 @@ export const IMPLIED_JOB_CASES = {
     from: 'subscriptions',
     where: 'true',
     key: `(subscriber_kind || ':' || subscriber_id){C}`,
+  },
+  // Their timers and alerts (POD-158): the first look schedules the next.
+  'monitors.clock': {
+    from: 'subscriptions',
+    where: `enabled AND event IN (${MONITOR_EVENTS.filter((e) => e.family === 'time')
+      .map((e) => `'${e.event}'`)
+      .join(', ')})`,
+    key: 'id',
   },
   // Monitors of plans and machines (POD-160): each looks afresh on the new home.
   'monitors.limits': {
@@ -931,6 +945,14 @@ export const NOT_IMPLIED_JOB_KINDS: Readonly<Record<string, string>> = {
     'a notice at the moment of an event; old events are not told again',
   'reaction.monitors.start-with-session':
     "starts the timers of a session's monitors; a timer's own job is implied from the subscriptions",
+  'reaction.notify.after-turn': 'schedules notify.needs-you, a notice at the moment of an event',
+  'reaction.notify.after-task-change':
+    'schedules notify.needs-you, a notice at the moment of an event',
+  'reaction.notify.after-snooze': 'schedules notify.needs-you, a notice at the moment of an event',
+  'reaction.notify.after-coordinator-end':
+    'schedules notify.needs-you, a notice at the moment of an event',
+  'reaction.notify.after-coordinator-change':
+    'schedules notify.needs-you, a notice at the moment of an event',
   'reaction.away.watch': 'schedules away.watch, implied from the same rows',
   'reaction.overseer.started':
     'the away watch starts a new overseer on the new home, whose own insert schedules it',

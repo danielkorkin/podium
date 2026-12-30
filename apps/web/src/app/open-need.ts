@@ -40,7 +40,9 @@ export function useNextNeed(): () => void {
             ? { sessionId: ui.paneA }
             : ui.view === 'issues'
               ? { issueId: ui.openIssueId }
-              : {},
+              : ui.view === 'overseer'
+                ? { overseerEntryId: ui.overseerEntryId }
+                : {},
         ),
       )
     if (next) openNeed(next, ui)

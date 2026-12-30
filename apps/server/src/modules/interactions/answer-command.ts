@@ -61,6 +61,7 @@ import { SessionAnswerCommandBody, SessionAnswerCommandResult } from '@podium/pr
 import type { SessionStore } from '../../store'
 import type { InteractionRow } from '../../store/interactions'
 import { connectionAtHandOver } from '../assistant-connections/hand-over-check'
+import { itemFollows } from '../away/held-items'
 import { localRefreshOf } from '../local-refresh'
 import {
   type CommandEndedContext,
@@ -246,7 +247,10 @@ async function reopenUnlessPast(
   if (await store.interactions.openByFingerprint(row.sessionId, row.fingerprint)) return false
   if (!(await store.interactions.reopenOrdered(row.id, body.answeredAt))) return false
   // Its hook took no answer, so it waits no longer: the terminal's dialog stands (POD-248).
-  if (isPermissionHookAsk(row.id)) await store.interactions.retarget(row.id, PERMISSION_IN_TERMINAL)
+  if (isPermissionHookAsk(row.id)) {
+    await store.interactions.retarget(row.id, PERMISSION_IN_TERMINAL)
+    await itemFollows(store, row.id)
+  }
   return true
 }
 

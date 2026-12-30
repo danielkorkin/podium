@@ -157,6 +157,17 @@ const runOfId = prepared((db, t) =>
     .prepare(),
 )
 
+/** The person's newest run, open or over. */
+const newestRunOfOwner = prepared((db, t) =>
+  db
+    .select(RUN_COLUMNS(t))
+    .from(t.overseerRuns)
+    .where(inWorkspace(t.overseerRuns, ownerIs(t)))
+    .orderBy(desc(t.overseerRuns.id))
+    .limit(1)
+    .prepare(),
+)
+
 /** The person's newest ended run that left a handover: what the next run is given. */
 const lastHandoverOfOwner = prepared((db, t) =>
   db
@@ -356,6 +367,22 @@ const raiseHeldEntry = prepared((db, t) =>
   ).prepare(),
 )
 
+const setWayToAnswer = prepared((db, t) =>
+  captureWrite(
+    db
+      .update(t.overseerEntries)
+      .set({ needs: sql.placeholder('needs'), optionsJson: sql.placeholder('optionsJson') })
+      .where(
+        inWorkspace(
+          t.overseerEntries,
+          eq(t.overseerEntries.id, param(t.overseerEntries.id, 'id')),
+          eq(t.overseerEntries.state, 'open'),
+        ),
+      )
+      .returning(ENTRY_COLUMNS(t)),
+  ).prepare(),
+)
+
 const deleteEntriesOfRun = prepared((db, t) =>
   captureWrite(
     db
@@ -477,6 +504,10 @@ export class OverseerRepository {
   }
 
   /** What the person's last run left for the next one. */
+  async newestRun(owner: UserId): Promise<OverseerRunRow | undefined> {
+    return (await newestRunOfOwner(this.db).get({ owner })) ?? undefined
+  }
+
   async lastHandover(owner: UserId): Promise<OverseerRunRow | undefined> {
     return await lastHandoverOfOwner(this.db).get({ owner })
   }
@@ -599,6 +630,17 @@ export class OverseerRepository {
         }),
     )
     return stored
+  }
+
+  /** An open entry is answered another way now, or in its session only. */
+  async setWayToAnswer(
+    id: string,
+    way: { readonly needs: string; readonly options: readonly string[] | null },
+  ): Promise<void> {
+    const optionsJson = way.options?.length ? JSON.stringify(way.options) : null
+    await this.write(
+      async () => await setWayToAnswer(this.db).all({ id, needs: way.needs, optionsJson }),
+    )
   }
 
   /** Raise an open held entry to blocked; undefined when it is not one. */

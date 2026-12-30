@@ -177,6 +177,7 @@ export * from './machine-path'
 export * from './message-context'
 // Every event a monitor may watch (POD-155).
 export * from './monitors/catalogue'
+export { addressLimitKey } from './net/address'
 export * from './net/cidr'
 export * from './podium-cli'
 export * from './predicates/agent-computing'

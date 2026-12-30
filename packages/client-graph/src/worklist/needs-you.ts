@@ -1,5 +1,6 @@
 import { lazy } from '@podium/mobx-helpers'
 import {
+  isOfferPromptId,
   type NeedsYouReason,
   overseerRowId,
   type SeatRole,
@@ -8,6 +9,7 @@ import {
 } from '@podium/model/browser'
 import { compareStructural } from 'mobx'
 import { here } from '../lookup'
+import type { OverseerEntryModel } from '../models'
 import { inboxNoticeIds } from '../notice-inbox'
 import { openPromptIds, overseerNeeds } from '../overseer-screen'
 import { myPreferences } from '../per-user-records'
@@ -74,14 +76,6 @@ function merged(parts: readonly (readonly NeedsYouEntry[])[]): readonly NeedsYou
   for (const part of filled)
     for (const entry of part) if (!byKey.has(entry.key)) byKey.set(entry.key, entry)
   return [...byKey.values()].sort(longestFirst)
-}
-
-/** Snoozed right now: until its time, or until the next message (null). */
-function snoozed(pool: MobxPool, until: string | null | undefined): boolean {
-  if (until === undefined) return false
-  if (until === null) return true
-  const at = Date.parse(until)
-  return Number.isFinite(at) && !pool.inputs.reached(at)
 }
 
 function ownEntries(row: WorklistIssue, delegated: boolean): readonly NeedsYouEntry[] {
@@ -223,9 +217,18 @@ export class NeedsYou {
       issueId: null,
       sessionId: null,
       overseerEntryId: entry.entryId,
-      reason: 'answer',
+      reason: this.overseerReason(entry),
       sinceMs: knownMs(Date.parse(entry.createdAt)),
     }))
+  }
+
+  /** What answers one of its items, in the words an agent's own ask has: an offer or a choice is
+   *  decided, a permission or a plan approved, and anything else answered. */
+  private overseerReason({ promptId, options }: OverseerEntryModel): NeedsYouReason {
+    if (promptId === undefined) return options?.length ? 'decide' : 'answer'
+    if (isOfferPromptId(promptId)) return 'decide'
+    const ask = here(this.pool.model('pendingInteraction', promptId))
+    return ask?.kind === 'permission' || ask?.kind === 'plan-approval' ? 'approve' : 'answer'
   }
 
   /** The headline number: entries, agents and tasks together. */

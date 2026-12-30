@@ -2562,6 +2562,10 @@ export const PORT_CAPABILITIES: Readonly<Record<string, PortRule>> = {
       kind: 'contained',
       why: 'Settles the held entry and appends one line to the overseer log in the transaction that closes the ask; the rows publish after commit.',
     },
+  'apps/server/src/modules/interactions/service.ts#InteractionServiceDeps.permissionRetargeted': {
+    kind: 'contained',
+    why: 'Rewrites the held entry of the ask in the transaction that changes the ask; the row publishes after commit.',
+  },
   'apps/server/src/modules/interactions/service.ts#InteractionServiceDeps.now': {
     kind: 'contained',
     why: 'Reads the injected clock when saving an interaction in its session write; it publishes nothing outside the database.',

@@ -1,5 +1,7 @@
 import type { SpawnTarget } from '@podium/client-core'
 import { useCommands, useUi } from '@podium/client-core/react'
+import { useServerCapabilities } from '@podium/client-core/react/server-capabilities'
+import type { SessionView } from '@podium/client-core/session-values'
 import type { IssueNavigationModel } from '@podium/client-core/values'
 import {
   issueReferenceModel,
@@ -17,6 +19,7 @@ import { here } from '@podium/client-graph/lookup'
 import { IssueModel } from '@podium/client-graph/models'
 import { projectCheckout, projectGitHubEntries } from '@podium/client-graph/project-github'
 import { agentNeedsYou, needsYou } from '@podium/client-graph/worklist/needs-you'
+import { needsYouTitle } from '@podium/client-graph/worklist/needs-you-question'
 import { machinePathBasename } from '@podium/model'
 import type { AgentKind, IssueId, SessionId } from '@podium/model/browser'
 import {
@@ -84,7 +87,8 @@ import {
 } from '@/features/issues/issue-lifecycle'
 import { paletteIssueMenuData } from '@/features/issues/issue-menu-palette'
 import { issueMenuPaletteCommands } from '@/features/issues/issue-menu-palette-commands'
-import { NewIssueDialog } from '@/features/issues/NewIssueDialog'
+import { CloudChoices } from '@/features/machines/CloudChoices'
+import { useCloudPicker } from '@/features/machines/cloud-place'
 import { OverseerIcon } from '@/features/overseer/OverseerIcon'
 import { useAdminSections } from '@/features/settings/admin-viewer'
 import { SETTINGS_TABS } from '@/features/settings/page-definitions'
@@ -508,10 +512,10 @@ const PaletteDialogBody = observer(function PaletteDialogBody({
           build: () => ({
             id: `needs:${need.key}`,
             group: 'needs',
-            label: pool.issueObject(need.issueId).title,
+            label: needsYouTitle(pool, need),
             hint: label,
             icon: NEED_ICON[need.reason],
-            run: () => openNeed(need, { navigateToSession, setOpenIssueId }),
+            run: () => openNeed(need, ui),
           }),
         })
       }
@@ -724,26 +728,10 @@ const PaletteDialogBody = observer(function PaletteDialogBody({
       group: 'action',
       label: 'Next one who needs me',
       keywords: ['needs you', 'waiting', 'attention', 'jump', 'answer', 'review', 'failed'],
-      icon: Bell,
-      run: () => {
-        // Read when it runs: the list may have moved since the palette opened.
-        const next =
-          pool &&
-          runInAction(() =>
-            needsYou(pool).next({
-              overseerEntryId: ui.view === 'overseer' ? ui.overseerEntryId : null,
-              sessionId: paneA,
-              issueId: openIssueId ?? selectedIssueId,
-            }),
-          )
-        if (next)
-          openNeed(next, {
-            navigateToSession,
-            setOpenIssueId,
-            openOverseer: ui.openOverseer,
-          })
-        else toast('Nothing else needs you')
-      },
+      icon: SkipForward,
+      shortcut: nextNeedShortcut(),
+      // Reads the list when it runs: it may have moved since the palette opened.
+      run: goToNextNeed,
     })
 
     // ── Actions: create ───────────────────────────────────────────────────

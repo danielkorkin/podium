@@ -181,7 +181,7 @@ export const WorkSurface = observer(function WorkSurface(props: WorkSurfaceProps
               keyboardShouldPersistTaps="handled"
               contentInsetAdjustmentBehavior="automatic"
               stickySectionHeadersEnabled
-              contentContainerStyle={{ paddingBottom: bottomInset + 24 }}
+              contentContainerStyle={{ paddingBottom: bottomInset + space.xl }}
               ListHeaderComponent={
                 <View>
                   <OverseerRow />

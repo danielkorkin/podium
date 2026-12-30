@@ -70,10 +70,7 @@ export const permission = (inputSummary: string) => ({
   payload: { v: 1, toolName: 'Bash', inputSummary, canAlwaysAllow: true },
 })
 
-export async function awayFixture(
-  /** What the fake daemon is sent, for a test that plays more of a daemon. */
-  received: (message: ControlMessage) => void = () => {},
-) {
+export async function awayFixture() {
   const store = await openTestStore(':memory:')
   const reg = await SessionRegistry.create(store, undefined, {
     instanceId: 'default',
@@ -89,7 +86,7 @@ export async function awayFixture(
   /** What a test's own machine does with a frame, besides what this one answers. */
   const machine: { takes?: (message: ControlMessage) => void } = {}
   const answered = (message: ControlMessage) => {
-    received(message)
+    machine.takes?.(message)
     if (message.type === 'agentRelayResult') replies.set(message.requestId, message)
     // A start asks for the folder's branch; unanswered, it waits out the query's timeout.
     if (message.type === 'machineQuery' && message.kind === 'git.read')

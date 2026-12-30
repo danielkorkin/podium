@@ -88,6 +88,7 @@ import { AutomationsService } from './modules/automations/service'
 import { AWAY_UNTIL_PREFERENCE, isAwayNow } from './modules/away/actor'
 import type { AwayPorts } from './modules/away/away-mode'
 import { registerOverseerHandover } from './modules/away/handover-sync-write'
+import { itemFollows, logAnsweredInTerminal } from './modules/away/held-items'
 import { registerOverseerPrompts } from './modules/away/prompt-sync-write'
 import { scanCheckouts } from './modules/checkouts/query'
 import { CloudMachineService } from './modules/cloud/machines'
@@ -136,7 +137,7 @@ import { HostsService } from './modules/hosts/service'
 import { type CompleteInput, complete } from './modules/inference/complete'
 import { onMachineTransport } from './modules/inference/on-machine'
 import { answerMachineOf, orderAnswerCommand } from './modules/interactions/answer-command'
-import { endHoldsUnlessAway, logAnsweredInTerminal } from './modules/interactions/permission-holds'
+import { endHoldsUnlessAway } from './modules/interactions/permission-holds'
 import { InteractionService } from './modules/interactions/service'
 import { storedSessionDeps } from './modules/interactions/stored-session'
 import { IssueSessionRows } from './modules/issue-session-rows'
@@ -2357,6 +2358,7 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
       const owner = (await store.sessions.getSession(sessionId))?.ownerUserId
       if (owner) await store.transact(async () => await endHoldsUnlessAway(store, owner, now()))
     },
+    permissionRetargeted: async (id) => await itemFollows(store, id),
     permissionAnsweredInTerminal: async (row, at) => await logAnsweredInTerminal(store, row, at),
     // The store's own items, past recorded thinking (POD-9052, POD-9056).
     readTranscript: conversationReader(storedTranscriptReader(store.chatItems)),

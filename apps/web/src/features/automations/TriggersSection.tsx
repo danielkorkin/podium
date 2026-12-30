@@ -124,16 +124,13 @@ const BUILTIN_DEFAULTS = [
   'A blocking task is closed: the task that waited on it is told',
 ] as const
 
-/** Human summary for a subscription source. */
-function sourceSummary(s: Subscription): string {
-  if (s.sourceKind === 'relationship') {
-    const rel = RELATIONSHIP_REFS.find((r) => r.value === s.sourceRef)
-    return rel ? rel.label.toLowerCase() : s.sourceRef
-  }
-  // A monitor may also watch all of the person's work, or no subject at all (POD-155).
-  if (s.sourceKind === 'mine') return 'all my work'
-  if (s.sourceKind === 'none') return 'nothing'
-  return `${s.sourceKind} ${s.sourceRef}`
+const EVENT_VERBS: Record<string, string> = {
+  'issue.closed': 'is closed',
+  'issue.stage_changed:review': 'moves to review',
+  'issue.needs_human': 'needs a person',
+  'session.finished': 'finishes',
+  'session.errored': 'fails',
+  'session.waiting': 'waits for input',
 }
 
 /** How a match reaches the subscriber, in words. */
@@ -153,7 +150,10 @@ function SourceText({ sub }: { sub: Subscription }): JSX.Element {
         “<TargetName kind={sub.sourceKind} id={sub.sourceRef} />”
       </>
     )
-  const about = sub.event.startsWith('session.') ? 'a session on ' : ''
+  // A monitor may also watch all of its person's work (POD-155).
+  if (sub.sourceKind !== 'relationship')
+    return <>{ofSession ? 'a session of yours' : 'a task of yours'}</>
+  const about = ofSession ? 'a session on ' : ''
   return (
     <>
       {about}
@@ -314,7 +314,7 @@ function TriggerRow({
             sub.enabled ? 'text-foreground' : 'text-muted-foreground',
           )}
         >
-          When <SourceText sub={sub} /> {EVENT_VERBS[sub.event] ?? sub.event}, tell “
+          <WhenText sub={sub} />, tell “
           <TargetName kind={sub.subscriberKind} id={sub.subscriberId} />”
         </p>
         <p className="type-secondary text-muted-foreground">

@@ -642,6 +642,11 @@ export class SessionStart {
             agentKind,
             ownerUserId: input.ownerUserId,
             machineId,
+            // A sandbox has no checkout to place the task's repository by: the one it was asked for
+            // does, and the launch then moves the task to its sandbox (POD-9344).
+            ...(input.clone && (await this.ports.store.machines.getMachine(machineId))?.sandbox
+              ? { cwd: asked.cwd, machineId: input.clone.sourceRepo.machineId }
+              : {}),
           })
     if (task?.draft) onDraft(task.issueId)
     const issueId = input.issueId ?? task?.issueId

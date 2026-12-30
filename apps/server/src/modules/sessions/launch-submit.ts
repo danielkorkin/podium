@@ -15,6 +15,7 @@ import {
   type CredentialId,
   mintDeviceId,
   type OVERSEER_ROLE,
+  type PlanMode,
   type SessionId,
   type UserId,
 } from '@podium/model'

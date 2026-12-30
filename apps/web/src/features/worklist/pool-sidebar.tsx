@@ -66,7 +66,7 @@ import {
 import { MAX_ROW_SHORTCUTS, useRowShortcuts } from './row-shortcuts'
 import { StartupWorklist } from './StartupWorklist'
 import { useCollapsedKeys } from './sidebar-common'
-import { OverseerRowSlot, SidebarHead } from './sidebar-head'
+import { SidebarHead } from './sidebar-head'
 import { UnifiedIssueRow, WorklistIssueRow } from './UnifiedIssueRow'
 import {
   type ArchiveIssueTree,
@@ -262,9 +262,7 @@ const FullPoolSidebarUnified = observer(function FullPoolSidebarUnified(): JSX.E
   return (
     <WorklistProvider model={model}>
       {pool && <StartupSelectionReplay pool={pool} />}
-      <NewTaskRow />
-      <OverseerRow />
-      <WorkSearchField
+      <SidebarHead
         filter={{ ...input, total: count.total, hits: count.hits }}
         refreshing={pool ? sidebarView(pool).refreshing : false}
         lane={lane}

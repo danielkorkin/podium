@@ -179,7 +179,7 @@
   margin-top: var(--space-2);
   white-space: pre-line;
   overflow-wrap: anywhere;
-  font-size: 12.5px;
+  font-size: var(--shell-type-primary);
   line-height: 19px;
   color: var(--muted-foreground);
 }
@@ -255,7 +255,7 @@
   overflow-wrap: anywhere;
 }
 .overseer-card-body h4 {
-  font-size: 14px;
+  font-size: var(--shell-type-primary);
   font-weight: 600;
   color: var(--text-strong);
   text-wrap: pretty;

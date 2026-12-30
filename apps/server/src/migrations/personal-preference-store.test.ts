@@ -138,6 +138,10 @@ const POST_MIGRATION_PERSONAL_KEYS = [
   'away.thisTime.until',
   // POD-163: what a person wrote for their next overseer.
   'away.note',
+  // POD-9341: git in the person's sandboxes may use their machines' logins.
+  'sandboxes.useMachineGitLogins',
+  'sandboxes.bringAgentSetup',
+  'sandboxes.sandbox',
 ] as const
 
 /** Lifted by the frozen SQL but since removed from the live shape. A stored row

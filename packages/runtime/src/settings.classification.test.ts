@@ -239,6 +239,7 @@ describe('the composed blob still parses exactly as before', () => {
         thisTime: { policy: {}, instructions: '', until: '' },
         note: '',
       },
+      sandboxes: { useMachineGitLogins: false, bringAgentSetup: false, sandbox: 'task' },
     })
   })
 

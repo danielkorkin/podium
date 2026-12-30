@@ -148,7 +148,23 @@ describe('the phone inbox lists my notices', () => {
     fireEvent.click(await screen.findByLabelText('Bob mentioned you on POD-1: Task o'))
     expect(push).toHaveBeenCalledWith('/overseer?item=e1')
   })
-  it('has a way back in the web app, even as the first screen', async () => {
+
+  it('marks every notice read with one button, which leaves once nothing is unread', async () => {
+    const submit = applied()
+    await renderWithMobileStore(<InboxScreen />, {
+      principal: ME,
+      inboxNotices: [notice('a'), notice('b')],
+      api: { sync: { submit: { mutate: submit } } },
+    })
+    fireEvent.click(await screen.findByLabelText('Mark all as read'))
+    await waitFor(() =>
+      expect(submit).toHaveBeenCalledWith(
+        expect.objectContaining({ command: 'notices.markAllRead' }),
+      ),
+    )
+  })
+
+  it('goes back to where it was opened, or to Work after a reload', async () => {
     await renderWithMobileStore(<InboxScreen />, { principal: ME, inboxNotices: [] })
     fireEvent.click(await screen.findByLabelText('Back'))
     expect(nav.back).toHaveBeenCalledOnce()

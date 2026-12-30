@@ -8,6 +8,7 @@
  *
  * A TURN THE PERSON STARTED OR STEERED IN PODIUM IS NOT TOLD, when the newest message handed to
  * the agent says so. An answer the person clicked leaves no message, so the turn after it is told.
+ * Nor is any turn while the person's overseer looks after their agents.
  *
  * AT MOST ONCE. Before each try a receipt is committed under the event's id and the try's number.
  * A process that dies during the POST finds it and does not send again: the receiver may start a
@@ -36,6 +37,7 @@ import { assistantRunReads } from '../assistant-mcp/run-control'
 import { asksOf, issueUrl, quotedLine, readTask, taskState } from '../assistant-mcp/task-tools'
 import type { AssistantToolContext } from '../assistant-mcp/tools'
 import { answerOf, shownText } from '../assistant-mcp/turns'
+import { overseerHoldsPushes } from '../away/oversight'
 import { type JobKinds, type JobRunContext, jobKinds } from '../jobs/kinds'
 import { type Alert, alertBody, alertEventId, alertOf, testBody } from './notify-event'
 import { type AssistantAlertParts, assistantAlertParts } from './notify-parts'
@@ -260,6 +262,9 @@ async function runAlert(
   if (!wanted || !row || row.deletedAt || row.issueId !== wanted.issueId) return 'done'
   const alert = alertOf(row)
   if (alert === undefined || (await byThePerson(store, row))) return 'done'
+  // The person's overseer hears of it instead, as with their own pushes (`notify/attention-push-job.ts`,
+  // POD-163). It is not told later.
+  if (row.ownerUserId && (await overseerHoldsPushes(store, row.ownerUserId))) return 'done'
   const { connectionId } = wanted
   const { settings } = await store.assistantAlerts.get(connectionId)
   if (!settings) return 'done'

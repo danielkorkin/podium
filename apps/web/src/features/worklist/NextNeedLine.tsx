@@ -2,7 +2,7 @@ import { useUi } from '@podium/client-core/react'
 import type { MobxPool } from '@podium/client-graph'
 import { observer } from '@podium/client-graph/react'
 import { needsYou } from '@podium/client-graph/worklist/needs-you'
-import { needsYouQuestion } from '@podium/client-graph/worklist/needs-you-question'
+import { needsYouQuestion, needsYouTitle } from '@podium/client-graph/worklist/needs-you-question'
 import { X } from 'lucide-react'
 import { type JSX, useState } from 'react'
 import { nextNeedShortcut, openNeed } from '@/app/open-need'
@@ -65,7 +65,7 @@ const Visit = observer(function Visit({
       <span className="flex-none font-medium text-foreground">Next</span>
       <NeedsYouIcon reason={next.reason} size={14} />
       <span className="min-w-0 flex-1 truncate">
-        <span className="text-foreground">{pool.issueObject(next.issueId).title}</span>
+        <span className="text-foreground">{needsYouTitle(pool, next)}</span>
         {' · '}
         <NeedWords reason={next.reason} question={needsYouQuestion(pool, next)} />
       </span>

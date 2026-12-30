@@ -7,7 +7,12 @@ import { z } from 'zod'
 import { type CommandDef, defineCommands } from '../framework'
 
 export const monitorCommandsWithdrawInput = z
-  .object({ hash: z.string().regex(/^[0-9a-f]{64}$/) })
+  .object({
+    hash: z
+      .string()
+      .max(64)
+      .regex(/^[0-9a-f]{64}$/),
+  })
   .strict()
 
 export const monitorCommandsCommands = defineCommands('monitorCommands', {

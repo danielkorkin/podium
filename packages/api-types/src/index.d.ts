@@ -1,6 +1,6 @@
 // Generated from apps/server/src/router.ts. Run bun run api:types. Do not edit.
 import * as _podium_model from '@podium/model';
-import { MachineId, IssueId, UserRole, UserId, IssueJoinVia, ArtifactId, SessionId, IssueProjection, AgentKind, CredentialId, UpdateChannel, MachinePresenceSource, CloudMachineSize, EffectRecordWire, RepoId, AgentPhase, TranscriptItem, UsageBucketWire, HarnessAgent, AwayPolicy, AwayPromptKind, AwayChoice, OverseerEntryWire } from '@podium/model';
+import { MachineId, IssueId, UserRole, CloudMachineSize, SandboxChoiceOffer, UserId, IssueJoinVia, ArtifactId, SessionId, IssueProjection, AgentKind, CredentialId, UpdateChannel, MachinePresenceSource, EffectRecordWire, RepoId, AgentPhase, TranscriptItem, UsageBucketWire, HarnessAgent, AwayPolicy, AwayPromptKind, AwayChoice, OverseerEntryWire, AssistantConnectionId } from '@podium/model';
 import { z } from 'zod';
 import * as TRPC from '@trpc/server';
 import * as Protocol from '@podium/protocol';
@@ -320,6 +320,16 @@ type SendDisposition = 'delivered' | 'queued' | 'held' | 'spawning' | 'dead_lett
 
 /** What became of a session's history from before the item store (POD-9060). */
 type SessionHistoryState = 'done' | 'none' | 'cannot-join';
+
+/** What `cloud.capabilities` answers. */
+interface CloudMachineCapabilities {
+    readonly enabled: boolean;
+    readonly sizes: readonly CloudMachineSize[];
+    /** The agents of the sandbox image: what the cloud can run before any sandbox reported. */
+    readonly harnesses: readonly string[];
+    /** Who may share a sandbox, of the choices of cloud-sandboxes.md 3.1 this server carries out. */
+    readonly sandboxChoices: readonly SandboxChoiceOffer[];
+}
 
 interface LinearIssue {
     identifier: string;
@@ -804,8 +814,8 @@ interface WorkspaceLimits {
     readonly upgradeUrl?: string;
     /**
      * The plan's cloud machines (design record docs/design/cloud-machines.md 5.10). Absent: the
-     * plan has none, and `cloud.capabilities` answers disabled. Only its presence is read so far;
-     * the counts are enforced by the limits task (POD-8523).
+     * plan has none, and `cloud.capabilities` answers disabled. The worker checks sizes
+     * and both awake counts when admitting a create or wake (cloud-sandboxes.md 3.12).
      */
     readonly cloudMachines?: {
         readonly perMember: number;
@@ -856,21 +866,24 @@ type SignInOutcome =
 /** The credential named another account; it now names the one that signed in. */
  | 'identity-changed';
 
+/** A connection's alerts as Settings shows them. */
+interface AssistantAlertsView {
+    /** This server can send alerts. */
+    readonly available: boolean;
+    readonly on: boolean;
+    readonly url: string | null;
+    /** A key is stored; it is never shown. */
+    readonly hasKey: boolean;
+    /** Why Podium switched them off by itself. */
+    readonly stopped: string | null;
+    readonly last: AlertDelivery | null;
+}
+
 interface LogNames {
     /** By session id: its name, or the title it has given itself. */
     readonly sessions: Readonly<Record<string, string>>;
     /** By task id: `POD-12`. */
     readonly tasks: Readonly<Record<string, string>>;
-}
-
-/** What `cloud.capabilities` answers. */
-interface CloudMachineCapabilities {
-    readonly enabled: boolean;
-    readonly sizes: readonly CloudMachineSize[];
-    /** The agents of the sandbox image: what the cloud can run before any sandbox reported. */
-    readonly harnesses: readonly string[];
-    /** Who may share a sandbox, of the choices of cloud-sandboxes.md 3.1 this server carries out. */
-    readonly sandboxChoices: readonly SandboxChoiceOffer[];
 }
 
 interface CloudSettings {
@@ -1383,6 +1396,25 @@ interface CodexServerAiMarker {
     machineId?: MachineId;
     machineName?: string;
     lastError?: string;
+}
+
+/**
+ * WHAT A PERSON WOULD LOSE, before they delete a sandbox (POD-9333; docs/design/
+ * cloud-sandboxes.md 3.10): who uses it, and what in it is on no origin. A sandbox that runs is
+ * asked; one that sleeps, or does not answer, is answered from its last save, which says from when
+ * it is.
+ */
+
+interface DeletePreview {
+    /** The open tasks and the agents that would lose it, by name. */
+    readonly tasks: string[];
+    readonly agents: string[];
+    /** One line per branch, worktree or stash with something no origin has. */
+    readonly work: string[];
+    /** False when the sandbox did not answer and these lines are from an older save. */
+    readonly current: boolean;
+    /** Podium already holds this work, or the sandbox reported a clean checkout. */
+    readonly saved: boolean;
 }
 
 /**
@@ -5353,6 +5385,7 @@ type Output_issues_monitorShow = {
 };
 type Output_issues_seat = ({
     askUserRefusal?: string | undefined;
+    assistant?: string;
     awayUntil?: string | undefined;
     claimable?: string;
     coordinates: boolean;

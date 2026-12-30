@@ -308,8 +308,24 @@ export function choicesOfSpec(spec: InteractionAskSpec): readonly (readonly stri
   }
 }
 
-/** The prompt as the overseer is told of it. Everything an agent wrote in it is cut to size. */
-export function promptLines(prompt: AwayPrompt): string[] {
+/** All of a call the one line above cannot hold. As JSON: an agent's line breaks in it start no
+ *  line of ours. */
+function wholeCall(prompt: AwayPrompt, whole: boolean): string[] {
+  if ('offer' in prompt || prompt.ask.kind !== 'permission') return []
+  const { input, inputCut } = (
+    specOf(prompt.ask) as Extract<InteractionAskSpec, { kind: 'permission' }>
+  ).payload
+  if (input === undefined) return []
+  if (!whole) return ['  (not all of it: read the rest with `podium overseer prompts` first)']
+  return [
+    `  all of it: ${JSON.stringify(input)}`,
+    ...(inputCut ? ['  (more was cut off: refuse it, or hold it)'] : []),
+  ]
+}
+
+/** The prompt as the overseer is told of it. What an agent wrote in it is cut to size, unless the
+ *  `whole` call is asked for. */
+export function promptLines(prompt: AwayPrompt, whole = false): string[] {
   const { row } = prompt
   const name = row.name || row.title
   const title = name ? ` ("${firstLine(name, 80)}")` : ''
@@ -329,6 +345,7 @@ export function promptLines(prompt: AwayPrompt): string[] {
       : []
   return [
     `- ${prompt.id}: ${promptText(prompt)}`,
+    ...wholeCall(prompt, whole),
     `  session ${row.id}${title}${task}`,
     ...choicesOf(prompt).flatMap((options, at) => [
       ...(questions.length > 1 ? [`  ${firstLine(questions[at]?.question ?? '', 300)}`] : []),
@@ -461,6 +478,22 @@ function optionCounts(spec: InteractionAskSpec): number[] {
 // Kept for the person
 // ---------------------------------------------------------------------------
 
+/** How the person can answer an entry that stands for this prompt. */
+export function wayToAnswer(prompt: AwayPrompt): {
+  readonly needs: string
+  readonly options: readonly string[] | null
+} {
+  const options = choicesOf(prompt)
+  return {
+    needs:
+      'offer' in prompt || podiumCanAnswer(prompt.ask)
+        ? 'Your answer.'
+        : OVERSEER_ANSWER_IN_SESSION,
+    // Several questions have no one list of answers.
+    options: options.length === 1 ? (options[0] ?? null) : null,
+  }
+}
+
 /** Keep a prompt for the person: one open entry of the run, once. In the caller's transaction. */
 export async function holdPrompt(
   store: Pick<SessionStore, 'overseer'>,
@@ -470,7 +503,6 @@ export async function holdPrompt(
   now: number,
 ): Promise<void> {
   if ((await store.overseer.openItems(run)).some((item) => item.promptId === prompt.id)) return
-  const options = choicesOf(prompt)
   await store.overseer.append(
     run,
     {
@@ -478,12 +510,7 @@ export async function holdPrompt(
       state: 'open',
       body: promptText(prompt),
       why,
-      needs:
-        'offer' in prompt || podiumCanAnswer(prompt.ask)
-          ? 'Your answer.'
-          : OVERSEER_ANSWER_IN_SESSION,
-      // Several questions have no one list of answers.
-      options: options.length === 1 ? (options[0] ?? null) : null,
+      ...wayToAnswer(prompt),
       sessionId: prompt.row.id,
       issueId: prompt.row.issueId ?? null,
       promptId: prompt.id,

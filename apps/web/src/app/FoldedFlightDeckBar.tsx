@@ -1,4 +1,4 @@
-import { useUiValue } from '@podium/client-core/react'
+import { useUi, useUiValue } from '@podium/client-core/react'
 import type { MobxPool } from '@podium/client-graph'
 import type { FullDeck } from '@podium/client-graph/mission-full-deck'
 import { MissionScreen, missionRootId } from '@podium/client-graph/mission-screen'
@@ -75,8 +75,7 @@ const FoldedBar = observer(function FoldedBar({
   full: FullDeck | null
   actions: FoldedBarActions
 }): JSX.Element {
-  const navigateToSession = useUiValue('navigateToSession')
-  const setOpenIssueId = useUiValue('setOpenIssueId')
+  const ui = useUi()
   // A task with nothing under it has no progress to count.
   const progress = full?.filterable ? full.progress : null
   const sentence = full && progress ? deckProgressSentence(full) : null
@@ -124,7 +123,7 @@ const FoldedBar = observer(function FoldedBar({
             data-testid="flight-deck-needs-you"
             className="folded-deck-needs"
             aria-label={`${deckNeedsLabel(full.needsYouCount)}. Go to the longest wait`}
-            onClick={() => openNeed(waiting, { navigateToSession, setOpenIssueId })}
+            onClick={() => openNeed(waiting, ui)}
             onDoubleClick={(event) => event.stopPropagation()}
           >
             {full.needsYouCount}

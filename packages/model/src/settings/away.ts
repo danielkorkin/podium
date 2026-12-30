@@ -48,7 +48,7 @@ export const AwayThisTime = z.object({
   policy: z.record(z.enum(AWAY_PROMPT_KINDS), AwayChoice).default({}),
   instructions: Instructions,
   /** When away mode ends by itself: an absolute time, or empty for until they turn it off. */
-  until: z.union([z.literal(''), z.string().datetime()]).default(''),
+  until: z.union([z.literal(''), z.string().max(64).datetime()]).default(''),
 })
 export type AwayThisTime = z.infer<typeof AwayThisTime>
 

@@ -46,6 +46,8 @@ export const SESSION_WORD_LABEL: Readonly<Record<SessionWord, string>> = {
 /** The session facts the word reads. Every field is optional so a stored row,
  *  a wire view and a model can all be passed as they are. */
 export interface SessionWordFacts {
+  /** The overseer's own session never says Needs you (`seatAttention`). */
+  readonly role?: string | null
   readonly status?: string | null
   /** The machine's daemon link is down right now (derived; see SeatSessionFacts). */
   readonly reconnecting?: boolean | null

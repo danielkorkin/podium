@@ -44,9 +44,11 @@ const stageOnly = (input: unknown): string | undefined => {
     : undefined
 }
 
-/** A child works on a task that exists: new work is the person's to accept. */
+/** A child works on a task that exists: new work is the person's to accept. It runs where the task
+ *  is: a cloud sandbox costs money, which is the person's to spend. */
 const onExistingTask = (input: unknown): string | undefined => {
-  const { issue, newTitle, teammate } = fieldsOf(input)
+  const { issue, newTitle, teammate, cloud } = fieldsOf(input)
+  if (cloud !== undefined) return 'the overseer may not start agents in the cloud'
   return issue === undefined || newTitle !== undefined || teammate !== undefined
     ? 'the overseer may start agents only on tasks that exist'
     : undefined

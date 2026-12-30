@@ -88,5 +88,7 @@ describe('the overseer’s list', () => {
     expect(spawn({ issue: 'POD-1', prompt: 'go' })).toBeUndefined()
     expect(spawn({ prompt: 'go' })).toBeDefined()
     expect(spawn({ issue: 'POD-1', newTitle: 'More work', prompt: 'go' })).toBeDefined()
+    // A sandbox costs money.
+    expect(spawn({ issue: 'POD-1', prompt: 'go', cloud: { sandbox: 'own' } })).toBeDefined()
   })
 })

@@ -1046,8 +1046,8 @@ export function createTerminalRuntime(
     }
     if (session.interactions.has(interaction.id) || session.answered.has(interaction.id)) return
     if (shownByHeldPermission(session, interaction)) return
-    closeOpenInteractions(session, interaction.askedAt, observation.provenance, null)
-    openAsk(session, interaction, observation.provenance, observation.providerCursor)
+    closeOpenInteractions(session, interaction.askedAt, null)
+    openAsk(session, interaction, observation.providerCursor)
     if (
       interaction.kind === 'question' &&
       interaction.payload.questions.every((q) => q.options.length === 0)
@@ -1358,7 +1358,7 @@ export function createTerminalRuntime(
     session.heldPermissions.set(id, held)
     waitUntil(session, id, held, host.now() + PERMISSION_HOLD_MAX_MS, away.until)
     reply.closed.addEventListener('abort', personAnswered, { once: true })
-    openAsk(session, interaction, 'live')
+    openAsk(session, interaction)
   }
 
   /** End the wait at the latest at `latest`, and when the person's time away is up. */
@@ -1391,7 +1391,7 @@ export function createTerminalRuntime(
     if (!held || !endHold(session, id)) return
     held.reply.send('{}')
     if (interaction)
-      openAsk(session, { ...interaction, source: 'hook', answerable: 'keystroke-emulated' }, 'live')
+      openAsk(session, { ...interaction, source: 'hook', answerable: 'keystroke-emulated' })
   }
 
   /** The hook waits no longer. False when it did not. */
@@ -3048,7 +3048,7 @@ export function createTerminalRuntime(
       // The consumer reads an adoption as a new process, which holds no hook. These still wait.
       for (const id of existing.heldPermissions.keys()) {
         const interaction = existing.interactions.get(id)
-        if (interaction) openAsk(existing, interaction, 'live')
+        if (interaction) openAsk(existing, interaction)
       }
       return existing
     }
@@ -4283,7 +4283,8 @@ function capabilitiesFor(profile: TerminalHarnessProfile | undefined): DriverCap
   return built
 }
 
-const PERMISSION_HOOK_GONE = 'its hook no longer waits for an answer; the terminal still asks'
+const PERMISSION_HOOK_GONE =
+  'Podium can no longer answer this prompt. Answer it in the session’s terminal.'
 
 /** One permission hook that waits. */
 interface HeldPermission {

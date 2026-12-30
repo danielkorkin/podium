@@ -297,6 +297,75 @@ export const MONITOR_EVENTS: readonly MonitorEvent[] = [
     (f) => `Mail for ${f.name}`,
   ),
 
+  {
+    event: 'timer.at',
+    family: 'time',
+    title: 'One time comes. The monitor ends with it.',
+    sources: ['none'],
+    filters: {
+      at: {
+        help: 'When, with its time zone, such as 2027-01-31T18:00Z.',
+        use: 'setting',
+        required: true,
+        format: 'time',
+      },
+    },
+    text: (f) => `${f.name} is due`,
+  },
+  {
+    event: 'timer.every',
+    family: 'time',
+    title: 'A time span passes, again and again. With --once: once, that long from now.',
+    sources: ['none'],
+    filters: {
+      every: { help: 'How often.', use: 'setting', required: true, format: 'duration' },
+    },
+    minEveryMs: 5 * 60_000,
+    text: (f) => `${f.name} is due`,
+  },
+  {
+    ...session(
+      'quiet',
+      'A session works but has shown no activity for a while.',
+      (f) => `${f.name} is working but has shown no activity for ${f.lasted ?? 'a while'}`,
+      { for: lasting('20m', 5 * 60_000) },
+    ),
+    family: 'time',
+  },
+  {
+    ...session(
+      'long_turn',
+      'A session has worked on one turn for a long time.',
+      (f) => `${f.name} has been in one turn for ${f.lasted ?? 'a long time'}`,
+      { for: lasting('1h', 60_000) },
+    ),
+    family: 'time',
+  },
+  {
+    ...session(
+      'no_commit',
+      "A session in a task's own worktree has worked on one turn for a while without a commit.",
+      (f) => `${f.name} has worked for ${f.lasted ?? 'a while'} without a commit`,
+      { for: lasting('1h', 5 * 60_000) },
+    ),
+    family: 'time',
+  },
+  {
+    event: 'work.idle',
+    family: 'time',
+    title: 'Fewer agents work than you want. You are not counted yourself.',
+    sources: TASK,
+    filters: {
+      below: {
+        help: 'Tell when fewer than this many work. Default 1: nobody works.',
+        use: 'setting',
+        format: 'number',
+        default: '1',
+      },
+      for: lasting('2m', 60_000),
+    },
+    text: (f) => `${f.name}: ${f.working ?? 'too few'} working, fewer than ${f.below ?? 'wanted'}`,
+  },
   limits(
     'plan.near',
     'Your plan is close to one of its limits.',

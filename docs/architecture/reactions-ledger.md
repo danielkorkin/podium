@@ -55,6 +55,11 @@ A reaction is admitted only for a semantically asynchronous effect. Atomic calle
 | `monitors.start-with-session` | session | session: sessions (u; u of status) | record | worker | Start the timers of a session’s monitors again when it runs again. |
 | `overseer.started` | session | session: sessions (i) | record | worker | Give a new overseer the monitors it starts with. |
 | `overseer.blocked` | overseerEntry, overseerRun | overseerEntry: overseer_entries (i,u; u of kind, state); overseerRun: overseer_runs (u; u of handover_asked_at, ended_at) | record (kind:id) | worker | Tell a person who is away what is blocked on them, and stop when nothing is. |
+| `notify.after-turn` | session | session: offers (i,u; u of created_at), sessions (u; u of agent_state_json, status) | record (+5000 ms) | worker | Tell a person of a new offer, or of a task to review once its agent stopped. |
+| `notify.after-task-change` | issueProjection | issueProjection: issues (i,u,d; u of stage, closed_reason, needs_human, type) | record (+5000 ms) | worker | Tell a person of a task that now waits for their review or decision. |
+| `notify.after-snooze` | sessionUserState | sessionUserState: snoozes (i,u,d) | record | worker | Tell a person once when a timed snooze ends and the agent still waits. |
+| `notify.after-coordinator-end` | session | session: sessions (u,d; u of status, archived, deleted_at) | record | worker | Tell a person of the questions an ended coordinator left open. |
+| `notify.after-coordinator-change` | issueProjection | issueProjection: issues (u; u of coordinator_session_id) | record | worker | Tell a person of the questions open on a task whose coordinator stepped down. |
 
 ## Startup reconciliation
 

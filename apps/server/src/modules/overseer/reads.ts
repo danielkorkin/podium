@@ -311,7 +311,7 @@ export async function overseerPrompts(
       return {
         id: prompt.id,
         sessionId: prompt.row.id,
-        lines: promptLines(prompt),
+        lines: promptLines(prompt, true),
         ...(answered.has(prompt.id)
           ? { answered: true as const }
           : at === undefined

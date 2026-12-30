@@ -93,8 +93,3 @@ export function SidebarHead({
     </>
   )
 }
-
-/** Where the overseer's row goes (POD-165). It draws nothing until then, so nothing is reserved. */
-export function OverseerRowSlot(): null {
-  return null
-}

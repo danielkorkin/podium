@@ -44,6 +44,9 @@ export const SessionSwitchAgentInput = z
   .strict()
 export type SessionSwitchAgentInput = z.infer<typeof SessionSwitchAgentInput>
 
+/** The role and its rights belong to that one session, and Podium replaces it itself (POD-154). */
+const ROLE_KEEPS_AGENT = 'The Overseer keeps its agent and model until this time away is over.'
+
 export const sessionSwitchAgentKind = defineEffectKind<SessionSwitchAgentInput>({
   kind: SESSION_SWITCH_AGENT_KIND,
   input: SessionSwitchAgentInput as unknown as z.ZodType<SessionSwitchAgentInput>,
@@ -62,6 +65,7 @@ export const sessionSwitchAgentKind = defineEffectKind<SessionSwitchAgentInput>(
       return invalid('This message has a line Podium uses for its own notes. Remove it to send.')
     if (row.agentKind === 'shell' || input.agentKind === 'shell')
       return invalid('A shell has no conversation to go on with.')
+    if (row.role) return conflict(ROLE_KEEPS_AGENT)
     if (row.archived) return conflict('This session is archived.')
     if (row.handoffTargetMachineId)
       return conflict('The session is moving to another machine; try again when it is there.')
