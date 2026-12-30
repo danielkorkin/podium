@@ -237,13 +237,20 @@ describe('every way to Done on the board asks alike (POD-219)', () => {
     expect(updateIssue).not.toHaveBeenCalled()
   })
 
-  it('does not open the task with the Enter a menu already used', () => {
+  it('does not open the task with an Enter meant for a menu or a button', () => {
     render(<IssuesView />, { wrapper: ConfirmProvider })
     fireEvent.keyDown(window, { key: 'ArrowDown' })
     const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
     enter.preventDefault()
     fireEvent(window, enter)
     expect(setOpenIssueId).not.toHaveBeenCalled()
+
+    // Nor with the Enter that presses a focused button, such as Undo on a toast.
+    const undo = document.body.appendChild(document.createElement('button'))
+    undo.focus()
+    expect(fireEvent.keyDown(undo, { key: 'Enter' })).toBe(true)
+    expect(setOpenIssueId).not.toHaveBeenCalled()
+    undo.remove()
 
     fireEvent.keyDown(window, { key: 'Enter' })
     expect(setOpenIssueId).toHaveBeenCalledWith('a')

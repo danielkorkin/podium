@@ -345,6 +345,10 @@ export function IssuesView(): JSX.Element {
       // The Enter that picked from a menu has closed that menu by the time it gets here.
       if (event.defaultPrevented) return
       if (document.querySelector('[role="dialog"], [role="menu"]')) return
+      // Enter on a focused button presses that button: Undo on a toast, a menu in the
+      // bar. A card is a button too, but there Enter belongs to the board's cursor.
+      const control = element?.closest('button, a[href]')
+      if (event.key === 'Enter' && control && !control.hasAttribute('data-issue-id')) return
       // Bindings come from `board-shortcuts.ts`, which the `?` sheet also reads
       // (POD-591) — so a key the board answers is a key the sheet lists, by
       // construction rather than by two people remembering.
