@@ -168,6 +168,44 @@ describe('a tool permission', () => {
     expect(isCutShort(ask({ input: 'ls', inputCut: true }))).toBe(true)
   })
 
+  it('that reads goes by every place it names', () => {
+    const by = (name: string, input: object | string) =>
+      decidePrompt(tool(name, typeof input === 'string' ? input : JSON.stringify(input)), defaults)
+        .by
+    const grep = (input: object) => by('Grep', { pattern: 'KEY', ...input })
+    for (const input of [
+      { glob: '*.ts' },
+      { glob: '**/*.{ts,tsx}' },
+      { glob: '*.ts *.md', path: '/home/me/other' },
+      { path: 'src' },
+      { path: '/home/me/app/docs/a.md' },
+    ])
+      expect([input, grep(input)]).toEqual([input, 'accept'])
+    for (const input of [
+      {},
+      { glob: '.env*' },
+      { glob: '*.ts,.env' },
+      { glob: '*.{ts,env}' },
+      { glob: '!*.ts' },
+      { path: '.' },
+      { path: '/home/me/app' },
+      { path: '/home/me/app/.env' },
+      { path: '/home/me/.ssh', glob: '*.ts' },
+      { path: '/home/me/other/src' },
+    ])
+      expect([input, grep(input)]).toEqual([input, 'overseer'])
+    expect(by('Grep', 'KEY')).toBe('overseer')
+    expect(by('Glob', '**/*.ts')).toBe('accept')
+    expect(by('Glob', { pattern: '*', path: '/home/me/.ssh' })).toBe('overseer')
+    for (const pattern of ['~/.ssh/*', '/home/me/.aws/**', '../.ssh/*', '~/*'])
+      expect([pattern, by('Glob', pattern)]).toEqual([pattern, 'overseer'])
+    expect(by('LS', '/home/me/.ssh')).toBe('overseer')
+    // Not the first of them alone.
+    const two = { file_path: '/home/me/app/a.ts', path: '/home/me/.zshrc' }
+    for (const name of ['Read', 'Write', 'Edit'])
+      expect([name, by(name, two)]).toEqual([name, 'overseer'])
+  })
+
   it('goes by the tool when it is not a shell', () => {
     const by = (name: string, summary?: string) => decidePrompt(tool(name, summary), defaults).by
     expect(by('Edit', 'src/delete-user.ts')).toBe('accept')
@@ -301,8 +339,32 @@ describe('the overseer’s own prompt', () => {
   it('is accepted for one podium command, refused when hard to undo, never its own to decide', () => {
     const strict = AwayPolicy.parse({ permissions: 'hold' })
     const by = (command: string, policy = strict) => decideOwnPrompt(shell(command), policy)
-    expect(by('podium session send s1 "Merge is fine; go on"')).toBe('accept')
     for (const command of [
+      'podium session send s1 "Merge is fine; go on"',
+      'podium overseer answer i1 --option 2 --option 1',
+      'podium overseer hold i1 --why "It pays"',
+      'podium overseer block "A key" --why "Yours" --option "Later" --session s1',
+      'podium overseer tell s1 "Go on" --expect-reply',
+      'podium overseer decided "Kept the old API" --issue 12',
+      'podium overseer agents --stuck',
+      'podium overseer log --since e1',
+      "podium overseer handover --file - <<'EOF'\nAll `done`; $5\nEOF",
+      'podium issue start 12',
+    ])
+      expect([command, by(command)]).toEqual([command, 'accept'])
+    for (const command of [
+      'podium issue comment 1 --body =(touch pwned)',
+      "podium issue comment 1 --body *(e:'touch pwned':)",
+      'podium issue comment 1 --body x*',
+      'podium issue show 1 --o"ut" ~/.zshrc',
+      'podium issue show 1 --ou\\t ~/.zshrc',
+      'podium issue show 1 > ~/x',
+      'podium issue show 1 > x',
+      'podium issue artifact 1 --add ~/.ssh/id_rsa',
+      'podium overseer handover --file ~/.netrc',
+      "podium monitor add x --run 'touch pwned'",
+      'podium issue show 1; podium issue show 2',
+      'podium issue comment 1 --file - <<EOF\n$(touch pwned)\nEOF',
       'podium stop',
       'podium issue artifact 1 --get 1 --out ~/.zshrc',
       'podium uninstall --yes --delete-workspace-data',

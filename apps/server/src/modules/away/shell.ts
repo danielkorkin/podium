@@ -124,8 +124,7 @@ function namesIn(
       if (given !== undefined && !option.startsWith('--') && check !== count) return undefined
       if (given === undefined) n += 1
       const value = given === undefined ? args[n] : { text: given, glob: false }
-      if (!value || value.glob || value.text.startsWith('-') || !check(value, place))
-        return undefined
+      if (!value || value.glob || /^-./.test(value.text) || !check(value, place)) return undefined
       continue
     }
     if (!/^-[A-Za-z]+$/.test(word.text)) return undefined
@@ -374,10 +373,11 @@ const gh: Rule = ([subject, verb, ...args], place) =>
 // Building and testing
 // ---------------------------------------------------------------------------
 
-/** What a project calls these steps. `bun run` takes any other name for a program of the machine,
- *  and `npm run env` shows the environment; a name with a colon is no program. */
-const STEP = /^(?:tests?|build|lint|type-?check|types|check|format|fmt|coverage|verify|e2e|unit)$/
-const SCRIPT = new RegExp(`${STEP.source}|^[a-z][\\w-]*:[\\w:.-]+$`)
+/** What a project calls these steps, alone or as `test:file`. `bun run` takes any other name for a
+ *  program of the machine, and `npm run env` shows the environment. */
+const STEPS = '(?:tests?|build|lint|type-?check|types?|check|format|fmt|coverage|verify|e2e|unit)'
+const STEP = new RegExp(`^${STEPS}$`)
+const SCRIPT = new RegExp(`^${STEPS}(?::[\\w:.-]+)?$`)
 
 /** Options that projects' scripts and the tools behind them share. */
 const TOOL: Options = {
@@ -495,19 +495,21 @@ const go: Rule = (args, place) =>
 // podium
 // ---------------------------------------------------------------------------
 
-/** The server checks what a session may do with tasks and sessions. `--out` would write a file. */
+/** The server checks what a session may do with tasks and sessions. `--out` would write a file of
+ *  this machine, and a monitor's `--run` a command: neither is here. */
 const podium: Rule = (args, place) => {
   if (!/^(?:work|read)$/.test(podiumReach(args.map(({ text }) => text)))) return false
   const said = Object.fromEntries(
-    'title description brief body message text label status stage state set reason comment content name id to type parent done'
+    'title description brief body message text label status stage state set reason comment content name id to type parent done option why item session issue for note subject priority limit since on where every until'
       .split(' ')
       .map((name) => [`--${name}`, text]),
   )
   return known(
     'looks',
     {
-      words: '--json --outside-scope --expect-response --claim --help',
-      values: { ...said, '--add': reads },
+      words:
+        '--json --outside-scope --expect-response --expect-reply --claim --help --idle --stuck --working --once',
+      values: { ...said, '--add': reads, '--file': reads },
     },
     (word) => !word.glob && !isSecretPath(word.text, place.folder),
   )(args, place)
@@ -597,7 +599,7 @@ function effectOf({ words, writes: targets, heredoc }: SimpleCommand, place: Pla
   if (words[n]?.text === 'timeout' && /^\d+$/.test(words[n + 1]?.text ?? '')) n += 2
   const [program, ...args] = words.slice(n)
   if (!program || (program.glob && program.text !== '[')) return false
-  if (heredoc && !/^(?:cat|git)$/.test(program.text)) return false
+  if (heredoc && !/^(?:cat|git|podium)$/.test(program.text)) return false
   const effect: Effect =
     args.length === 1 && args[0]?.text === '--version' && VERSION.test(program.text)
       ? 'looks'
@@ -629,4 +631,37 @@ export function isOrdinaryCommand(command: string, cwd: string): boolean {
     effects.every((effect) => effect !== false) &&
     !(effects.includes('writes') && effects.includes('runs'))
   )
+}
+
+/** Whether this is one `podium` command that works on tasks or sessions, whose rights the server
+ *  checks, and nothing beside it: no pattern, and no file written on this machine. */
+export function isPodiumWork(command: string, cwd: string): boolean {
+  const [call, more] = readShell(command) ?? []
+  const [program, ...args] = call?.words ?? []
+  return (
+    more === undefined &&
+    call?.writes.length === 0 &&
+    program?.text === 'podium' &&
+    args.every(({ glob }) => !glob) &&
+    podiumReach(args.map(({ text }) => text)) === 'work' &&
+    isOrdinaryCommand(command, cwd)
+  )
+}
+
+/** Whether a search through files (an agent's own tool, which also looks into hidden ones) finds
+ *  only code: by the endings it is given, or by the file or the project's folder it looks in. */
+export function isSearchOfCode(
+  where: string | undefined,
+  endings: string | undefined,
+  folder: string,
+): boolean {
+  const wanted = (endings ?? '').split(/\s+|,(?![^{]*\})/).filter((it) => it && !it.startsWith('!'))
+  if (wanted.length > 0)
+    return wanted.every((it) =>
+      new RegExp(`^[\\w./*-]*\\*\\.(?:${CODE}|\\{${CODE}(?:,${CODE})*\\})$`).test(it),
+    )
+  if (where === undefined || !isInside(where, folder)) return false
+  const root = resolvePath(folder.replace(/\\/g, '/'), '/')
+  const rest = resolvePath(where.replace(/\\/g, '/'), root).slice(root.length + 1)
+  return CODE_FOLDER.test(rest) || new RegExp(`\\.${CODE}$`).test(rest)
 }

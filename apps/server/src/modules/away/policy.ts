@@ -32,7 +32,7 @@ import {
 import type { InteractionAnswer, InteractionAskSpec } from '@podium/protocol'
 import { givesRights, isOrdinaryWrite, isSecretPath } from './paths'
 import { recommendedAnswer } from './recommended'
-import { isOrdinaryCommand } from './shell'
+import { isOrdinaryCommand, isPodiumWork, isSearchOfCode } from './shell'
 
 export interface AwayDecision {
   readonly by: AwayChoice
@@ -250,8 +250,9 @@ const ORDINARY: ReadonlySet<string> = new Set(
     ' ',
   ),
 )
-/** Of those, the ones whose argument is a file they show. */
+/** Of those, the ones whose argument is a file they show, and those that look for a text in many. */
 const READS_FILES: ReadonlySet<string> = new Set(['read', 'notebookread'])
+const SEARCHES_FILES: ReadonlySet<string> = new Set(['grep'])
 const READS = /^(?:get|list|read|search|find|view|show|describe|fetch|query|lookup|check|count)\b/
 
 /** A shell's command out of a summary: harnesses give the bare command or the call's input as JSON. */
@@ -267,12 +268,51 @@ function commandOf(summary: string): string | undefined {
   }
 }
 
-/** The file a change names, from its summary: the path itself, or a field of the input's JSON,
- *  which may be cut after it. */
-const pathOf = (summary: string): string | undefined =>
+/** The input's fields by name, when the summary is its JSON. Of one that is cut only those that
+ *  name a file can be read. */
+function fieldsOf(summary: string): readonly (readonly [string, string])[] {
+  try {
+    const found: [string, string][] = []
+    // JSON.parse calls this for every field, however deep it stands.
+    JSON.parse(summary, (name: string, value: unknown) => {
+      if (typeof value === 'string') found.push([name, value])
+      return value
+    })
+    return found
+  } catch {
+    return [...summary.matchAll(/"(\w+)"\s*:\s*"([^"]+)"/g)].map(([, name = '', value = '']) => [
+      name,
+      value,
+    ])
+  }
+}
+
+const PATH_FIELD = /^(?:file_?path|path|target_file|notebook_path)$/i
+
+/** Every file or folder a call names, from its summary: the path itself, or fields of its JSON. */
+const pathsOf = (summary: string): readonly string[] =>
   /^(?:[/~\\]|\.\.|[A-Za-z]:[\\/])/.test(summary)
-    ? summary.trim()
-    : /"(?:file_?path|filePath|path|target_file|notebook_path)"\s*:\s*"([^"]+)"/.exec(summary)?.[1]
+    ? [summary.trim()]
+    : fieldsOf(summary).flatMap(([name, value]) => (PATH_FIELD.test(name) ? [value] : []))
+
+/** Whether a tool that only reads could show a secret with this input. */
+function readsSecret(tool: string, input: string, folder: string): boolean {
+  const paths = pathsOf(input)
+  const field = (name: string) => fieldsOf(input).find(([it]) => it === name)?.[1]
+  if (paths.some((path) => isSecretPath(path, folder))) return true
+  if (READS_FILES.has(tool)) return paths.length === 0 && isSecretPath(input, folder)
+  if (SEARCHES_FILES.has(tool))
+    return !(paths.length > 0 ? paths : [undefined]).every((path) =>
+      isSearchOfCode(path, field('glob') ?? field('include'), folder),
+    )
+  if (tool !== 'glob') return false
+  // It shows names only, from where the pattern begins to be one.
+  const pattern = field('pattern') ?? (input.startsWith('{') ? '' : input)
+  const start = /^[^*?[{]*(?=\/)|^[^*?[{]*$/.exec(pattern)?.[0] ?? ''
+  return (paths.length > 0 ? paths : [folder]).some((from) =>
+    [pattern, start || '.'].some((path) => isSecretPath(path, folder, from)),
+  )
+}
 
 /** The files a patch or a list of changes names, when no one path is given. */
 const namesRights = (summary: string): boolean =>
@@ -309,19 +349,16 @@ function decidePermission(ask: Permission, policy: AwayPolicy, folder: string): 
   const tool = (ask.toolName.split('__').at(-1) ?? '').replace(/[^A-Za-z]/g, '').toLowerCase()
   if (!SHELLS.has(tool)) {
     if (!ask.toolName.includes('__') && WRITES.has(tool)) {
-      const path = pathOf(input ?? '') ?? (/^[^\n{]+$/.test(input ?? '') ? input : undefined)
-      return path === undefined
-        ? namesRights(input ?? '')
-          ? hard
-          : ordinary
-        : isOrdinaryWrite(path, folder)
-          ? ordinary
-          : hard
+      const named = pathsOf(input ?? '')
+      const paths = named.length === 0 && /^[^\n{]+$/.test(input ?? '') ? [input ?? ''] : named
+      const isOrdinary =
+        paths.length > 0
+          ? paths.every((path) => isOrdinaryWrite(path, folder))
+          : !namesRights(input ?? '')
+      return isOrdinary ? ordinary : hard
     }
     if (!ask.toolName.includes('__') && ORDINARY.has(tool))
-      return READS_FILES.has(tool) && isSecretPath(pathOf(input ?? '') ?? input ?? '', folder)
-        ? hard
-        : ordinary
+      return readsSecret(tool, input ?? '', folder) ? hard : ordinary
     const words = wordsOf(ask.toolName.split('__').at(-1) ?? '')
     const reads = READS.test(words)
     if (SIGN_IN_TOOL.test(words)) return SIGN_IN
@@ -347,16 +384,14 @@ function decidePermission(ask: Permission, policy: AwayPolicy, folder: string): 
     : ordinary
 }
 
-/** One `podium` command whose rights the server checks, and nothing beside it. */
-function isPodiumWork(ask: Permission): boolean {
+/** One `podium` command whose rights the server checks, all of it seen. */
+function isOwnWork(ask: Permission, folder: string): boolean {
   const command = commandOf(inputOf(ask) ?? '{}')
-  if (command === undefined || isUnseen(ask) || ask.cautions?.length) return false
-  // The server checks its rights, not the file of this machine it would write.
-  if (/\s["']?--out\b/.test(command)) return false
-  const bare = command.replace(/'[^']*'/g, 'x').replace(/"(?:[^"\\$`]|\\[^\n])*"/g, 'x')
   return (
-    /^\s*podium\s[^;&|`$<>\n"']*$/.test(bare) &&
-    podiumReach(bare.trim().split(/\s+/).slice(1)) === 'work'
+    command !== undefined &&
+    !isUnseen(ask) &&
+    !ask.cautions?.length &&
+    isPodiumWork(command, folder)
   )
 }
 
@@ -425,20 +460,16 @@ export function decideOwnPrompt(
   spec: InteractionAskSpec,
   policy: AwayPolicy,
   folder: string,
-): AwayDecision | { readonly by: 'refuse'; readonly why?: undefined } {
-  if (spec.kind === 'permission') {
-    if (isPodiumWork(spec.payload)) return { by: 'accept' }
-    // Permissions left to the overseer: these are its own to take.
-    const permissions = policy.permissions === 'overseer' ? 'accept' : policy.permissions
-    // What is hard to undo it never does itself, also where Podium accepts that from others.
-    const hardToUndo = policy.hardToUndo === 'accept' ? 'overseer' : policy.hardToUndo
-    const { by } = decidePermission(spec.payload, { ...policy, permissions, hardToUndo }, folder)
-    return { by: by === 'accept' ? 'accept' : 'refuse' }
-  }
-  const decision = decidePrompt(spec, policy, folder)
-  return decision.by === 'overseer'
-    ? { by: 'hold', why: 'The overseer asks you this itself.' }
-    : decision
+): 'accept' | 'refuse' {
+  if (spec.kind === 'recovery') return recommendedAnswer(spec) ? 'accept' : 'refuse'
+  if (spec.kind !== 'permission') return 'refuse'
+  if (isOwnWork(spec.payload, folder)) return 'accept'
+  // Permissions left to the overseer: these are its own to take.
+  const permissions = policy.permissions === 'overseer' ? 'accept' : policy.permissions
+  // What is hard to undo it never does itself, also where Podium accepts that from others.
+  const hardToUndo = policy.hardToUndo === 'accept' ? 'overseer' : policy.hardToUndo
+  const { by } = decidePermission(spec.payload, { ...policy, permissions, hardToUndo }, folder)
+  return by === 'accept' ? 'accept' : 'refuse'
 }
 
 /** Whether there is more to this call than the overseer can see: it may refuse or hold it, and not

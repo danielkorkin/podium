@@ -19,6 +19,22 @@ const SHELL_TOOLS = new Set(['Bash', 'PowerShell'])
 /** The inputs of a shell call that change how it is run or shown, and not what it may do. */
 const SHELL_INPUTS = new Set(['command', 'description', 'timeout', 'run_in_background'])
 
+/** Where a tool looks or writes. */
+const PLACES = new Set(['file_path', 'path', 'notebook_path', 'filePath', 'pattern', 'glob'])
+
+/** What the call would do: a shell's command as it is; of another tool every place it names, as JSON
+ *  when that is more than one field or none that says it alone. */
+function subjectOf(input: unknown, toolName: string): string | undefined {
+  const subject = permissionSubject(input)
+  if (SHELL_TOOLS.has(toolName) || typeof input !== 'object' || input === null) return subject
+  const places = Object.entries(input).filter(
+    ([key, value]) => PLACES.has(key) && typeof value === 'string' && value !== '',
+  )
+  return places.length === 0 || (places.length === 1 && places[0]?.[1] === subject)
+    ? subject
+    : JSON.stringify(Object.fromEntries(places))
+}
+
 /** What the command alone does not say. The payload never says WHY the program asks; but in auto
  *  mode it asks only when its own check or a rule wants a person. */
 function cautionsOf(payload: Record<string, unknown>, toolName: string): string[] {
@@ -33,7 +49,7 @@ function cautionsOf(payload: Record<string, unknown>, toolName: string): string[
         ? 'It asks to run outside Claude Code’s sandbox.'
         : `It also sets “${key.slice(0, 60)}”.`,
     ),
-    ...(payload.permission_mode === 'auto' ? ['Claude Code’s auto mode wants a person here.'] : []),
+    ...(payload.permission_mode === 'auto' ? ['Claude Code asks for a person here.'] : []),
   ]
 }
 
@@ -43,7 +59,7 @@ export const claudePermissionHook: TerminalPermissionHook = {
     const post = payload as Record<string, unknown>
     const ask = permissionAskOf(post)
     if (!ask) return undefined
-    const subject = permissionSubject(post.tool_input)
+    const subject = subjectOf(post.tool_input, ask.toolName)
     const cautions = cautionsOf(post, ask.toolName)
     return {
       toolName: ask.toolName,

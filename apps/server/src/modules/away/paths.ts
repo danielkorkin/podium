@@ -115,6 +115,12 @@ const SECRET_FILES = [
   /^\.?(?:netrc|npmrc|pypirc|pgpass|htpasswd|git-credentials|vault-token|claude\.json)$/,
   /^(?:.*[.\-_])?(?:credentials?|secrets?|tokens?|passwords?|auth|cookies|hook-secret)(?:\.(?:json|ya?ml|toml|ini|txt|csv|cfg|conf|db|sqlite))?$/,
   /^service[-_]account.*\.json$/,
+  /adminsdk.*\.json$/,
+  /^\.dev\.vars(?:\.|$)/,
+  /\.tfstate(?:\.|$)/,
+  /^kubeconfig(?:\.|$)/,
+  /recovery.*codes?(?:\.(?:txt|json|csv|md|pdf))?$/,
+  /\.ovpn$/,
 ]
 /** Folders of a project's code carry these names. */
 const CODE_FOLDER = /(?:^|\/)(?:auth|tokens?|cookies)$/i

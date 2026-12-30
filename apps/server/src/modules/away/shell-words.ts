@@ -146,8 +146,11 @@ function readWord(source: string, at: number): { word: Word; end: number } | und
   /** `$HOME` before the rest of a path, `$?`, or a `$` that is only itself. */
   const variable = (): boolean => {
     const [name] = /^\$(?:HOME\b|\{HOME\}|\?)/.exec(source.slice(i, i + 8)) ?? []
-    if (name === '$?') text += '0'
-    else if (name) {
+    if (name === '$?') {
+      // zsh takes a `[` behind it for a part of the value.
+      if (!/^["\s;|.,]?$/.test(source[i + 2] ?? '')) return false
+      text += '0'
+    } else if (name) {
       if (text !== '' || !/^["/\s;|]?$/.test(source[i + name.length] ?? '')) return false
       text += '~'
     } else return false

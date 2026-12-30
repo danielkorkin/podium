@@ -62,7 +62,8 @@ may still refuse.
 Podium accepts a shell command when it can read all of it and knows every part to be harmless:
 
 - reading and searching files, and git commands that only read, start a branch or make a local commit;
-- the project's own tests, builds and linters by their usual names (`npm test`, `bun run build`, `make`);
+- the project's own tests, builds and linters by their usual names (`npm test`, `bun run build`,
+  `npm run test:unit`, `make`); any other script gets a look;
 - making, copying and moving single files inside the session's folder, or into the system's temporary
   folder.
 
@@ -70,7 +71,8 @@ The list is short on purpose, and so are the options it knows. The rest goes by 
 are hard to undo: `git push`, `rm`, a script called directly (`./nightly.sh`), a new package, a download, a
 program or option Podium does not know, a loop, or one command that writes a file and also runs the
 project's code. So does anything that asks to run outside the agent's sandbox, writes outside the folder or
-reads a secret such as `.env` or `~/.ssh`. Asking about a harmless command costs one look: expect that for
+reads a secret such as `.env` or `~/.ssh`, and an agent's own search tool when it is not limited to code
+(it looks into hidden files too). Asking about a harmless command costs one look: expect that for
 about half of them.
 
 A change to an agent's settings, hooks or MCP servers, to git's hooks or to a shell's start files is
