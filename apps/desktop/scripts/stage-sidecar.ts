@@ -24,6 +24,7 @@ import { fileURLToPath } from 'node:url'
 import { hostBinaryName, RUST_HOST_BINARY } from '../../../packages/pty/src/host-bin.js'
 import { bundleNames } from '../../../scripts/build-bun.js'
 import { TUNNEL_BINARY } from '../../../scripts/tunnel-cross.js'
+import { AD_HOC, resolveSigningIdentity } from './signing-identity'
 
 const desktopDir = fileURLToPath(new URL('..', import.meta.url)) // apps/desktop/
 const repoRoot = fileURLToPath(new URL('../../..', import.meta.url)) // repo root
@@ -99,11 +100,12 @@ if (!existsSync(hostDst))
 //
 //     APPLE_SIGNING_IDENTITY is the same identity Tauri will use for the .app; the release
 //     workflow imports the Developer ID into a keychain before this runs. Unset means a local
-//     build, which gets an ad-hoc signature — required on Apple Silicon for the binary to run at
-//     all, and never valid for distribution.
+//     build, which uses a certificate from the keychain (signing-identity.ts says why), or else
+//     an ad-hoc signature — required on Apple Silicon for the binary to run at all, and never
+//     valid for distribution.
 if (process.platform === 'darwin') {
-  const identity = process.env.APPLE_SIGNING_IDENTITY?.trim() || '-'
-  const adHoc = identity === '-'
+  const identity = resolveSigningIdentity()
+  const adHoc = identity === AD_HOC
   execFileSync(
     'codesign',
     [
