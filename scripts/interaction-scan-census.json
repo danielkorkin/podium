@@ -13301,20 +13301,20 @@
       "rule": "consume:filter",
       "tokens": "6bcb9a6bb7c923b812fab0cd1df7f8eec96bfc4548bd991fafb13476b678f2f7",
       "gate": [
-        "exit:then:135758bd8774bf9d6f4533fe6dd0be53f044249b1f0584a107d63d1d59f72509",
+        "exit:then:231ec14a986d02eecc219c8f4bc932a11d24a470c6377d3f6f4c5686e51dbd3e",
         "exit:then:eb0ba6cad3161f9e485739e24b8e4321cb6a0dfce50172a558546f8afb2988f8",
         "then:db294a3ddb4216430e6d3467bdfa63f4aaee684fdb331d3c8e06737f8bbbfe5f"
       ],
       "origin": [
         "b786bf09a362e45c5eaff83bd4f530bae45a0038f1c996198566a34923cee477"
       ],
-      "fingerprint": "730aed3d11baeebb769ad94f00cad0d0a5ccd0ccd1b9cbdc32e32109ba3a4aa2",
+      "fingerprint": "3d894a9c57c437dcec5441eb95a0386874ca163c6f45e30d1dd6f1b5cca7b9dd",
       "count": 1,
       "classification": "bounded local work",
       "owner": "POD-2256",
       "trigger": "Render the text of one user transcript item with its confirmed message record.",
       "bound": "Only attachments declared on that one message and the leading path prefix of that item. No other message, session or issue is enumerated.",
-      "reason": "Upload IDs and the saved authored body prove which transport paths may be hidden. The helper returns display text and leaves the recorded item untouched.",
+      "reason": "Upload IDs and the saved authored body prove which transport paths may be hidden. The helper returns display text and leaves the recorded item untouched. POD-280 compares against the words without their context block; the collection scope is unchanged. Predecessor: 730aed3d11baeebb769ad94f00cad0d0a5ccd0ccd1b9cbdc32e32109ba3a4aa2.",
       "guard": "packages/client-core/src/values/message-attachments.test.ts covers owned prefixes, multiple images, empty turns, indentation, quotes, unrelated identities and unchanged raw receipt text."
     },
     {
@@ -13323,20 +13323,20 @@
       "rule": "consume:flatMap",
       "tokens": "165f50745ba4b88f042b4ade8066c85abfb2bfa6cb194881ef5650373ad65e4a",
       "gate": [
-        "exit:then:135758bd8774bf9d6f4533fe6dd0be53f044249b1f0584a107d63d1d59f72509",
+        "exit:then:231ec14a986d02eecc219c8f4bc932a11d24a470c6377d3f6f4c5686e51dbd3e",
         "exit:then:eb0ba6cad3161f9e485739e24b8e4321cb6a0dfce50172a558546f8afb2988f8",
         "then:a260f8a4709418b2ac32e8d9ba4c8336f7fc377125547d115cff164fc8c0d453"
       ],
       "origin": [
         "b786bf09a362e45c5eaff83bd4f530bae45a0038f1c996198566a34923cee477"
       ],
-      "fingerprint": "bccb68c77718b938440a1afcfae89b82e49e2f61ecd8ac741023419a28cc961b",
+      "fingerprint": "badbed1ad3afb6cb2f0f15de38905c8f897255afcf89bd10f72597ac8db2836c",
       "count": 1,
       "classification": "bounded local work",
       "owner": "POD-2256",
       "trigger": "Render the text of one user transcript item with its confirmed message record.",
       "bound": "Only attachments declared on that one message and the leading path prefix of that item. No other message, session or issue is enumerated.",
-      "reason": "Upload IDs and the saved authored body prove which transport paths may be hidden. The helper returns display text and leaves the recorded item untouched.",
+      "reason": "Upload IDs and the saved authored body prove which transport paths may be hidden. The helper returns display text and leaves the recorded item untouched. POD-280 compares against the words without their context block; the collection scope is unchanged. Predecessor: bccb68c77718b938440a1afcfae89b82e49e2f61ecd8ac741023419a28cc961b.",
       "guard": "packages/client-core/src/values/message-attachments.test.ts covers owned prefixes, multiple images, empty turns, indentation, quotes, unrelated identities and unchanged raw receipt text."
     },
     {
@@ -13345,20 +13345,20 @@
       "rule": "materialize:Set",
       "tokens": "655f8d19f8303786713402e59ef764ef17c1505c00ea60ba7bc48cf05df9c399",
       "gate": [
-        "exit:then:135758bd8774bf9d6f4533fe6dd0be53f044249b1f0584a107d63d1d59f72509",
+        "exit:then:231ec14a986d02eecc219c8f4bc932a11d24a470c6377d3f6f4c5686e51dbd3e",
         "exit:then:eb0ba6cad3161f9e485739e24b8e4321cb6a0dfce50172a558546f8afb2988f8",
         "then:a260f8a4709418b2ac32e8d9ba4c8336f7fc377125547d115cff164fc8c0d453"
       ],
       "origin": [
         "b786bf09a362e45c5eaff83bd4f530bae45a0038f1c996198566a34923cee477"
       ],
-      "fingerprint": "98cde5e0dc73e9a0844b536207894d0a92d7e2dbefd142aad71cd080eaecc55c",
+      "fingerprint": "7a2e3e62dd3d7309ea14223a6e4f4e59f5875f0fe7e10db41bd32e3ec146a4f0",
       "count": 1,
       "classification": "bounded local work",
       "owner": "POD-2256",
       "trigger": "Render the text of one user transcript item with its confirmed message record.",
       "bound": "Only attachments declared on that one message and the leading path prefix of that item. No other message, session or issue is enumerated.",
-      "reason": "Upload IDs and the saved authored body prove which transport paths may be hidden. The helper returns display text and leaves the recorded item untouched.",
+      "reason": "Upload IDs and the saved authored body prove which transport paths may be hidden. The helper returns display text and leaves the recorded item untouched. POD-280 compares against the words without their context block; the collection scope is unchanged. Predecessor: 98cde5e0dc73e9a0844b536207894d0a92d7e2dbefd142aad71cd080eaecc55c.",
       "guard": "packages/client-core/src/values/message-attachments.test.ts covers owned prefixes, multiple images, empty turns, indentation, quotes, unrelated identities and unchanged raw receipt text."
     },
     {
@@ -45030,6 +45030,198 @@
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
+      "file": "apps/web/src/features/setup/ColdStartComposer.tsx",
+      "holder": "ColdStartComposer/mentions",
+      "rule": "reader-summary",
+      "tokens": "5c039937e269726d56c30c9ff695db1d75ec5c761eab5c3a38b3c5025d6c38f7",
+      "gate": [],
+      "origin": [
+        "35c5333b6f644b2dd0e16b8076f243ecd4ccb83e79b5cfdda32557d6f39a986b"
+      ],
+      "fingerprint": "c9270580c9c7c0a36379c0148d32203654c44b7ab20bce3a85b5722880d2c066",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-280",
+      "trigger": "The New task box renders its mentions, or starts the task.",
+      "bound": "The worktrees of the one selected checkout and the branch answer of its machine; no issue or session is enumerated.",
+      "reason": "Joins the synced worktree branches with the machine branch list for the @ menu and the prompt context.",
+      "guard": "apps/web/src/features/setup/ColdStartComposer.mentions.test.tsx"
+    },
+    {
+      "file": "apps/web/src/features/setup/ColdStartComposer.tsx",
+      "holder": "ColdStartComposer/start/callback/started/firstPrompt",
+      "rule": "helper-consumer",
+      "tokens": "322fe7676bd176ede96bb98760b321db9ffac5c0df4c169ed6998623593c54ae",
+      "gate": [
+        "exit:then:dcb8654b051e46023be6ad8f78a0c2f9cc02c4043fd560b43ad88debc0617729",
+        "exit:then:3048e5892a15b03c4252b55e0fd3b12f678f1a0d0e5866c68a3d49dba92b21fc",
+        "exit:then:b536cbc8ed206f1b3b75a7fe0984a4bf8116561c74742d1c9b170e893a9daa22"
+      ],
+      "origin": [
+        "35c5333b6f644b2dd0e16b8076f243ecd4ccb83e79b5cfdda32557d6f39a986b"
+      ],
+      "fingerprint": "abb78d0753bda37930e085ff8de0334ccdcf20842e32a701a28a0a4961fbf435",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-280",
+      "trigger": "The New task box renders its mentions, or starts the task.",
+      "bound": "The worktrees of the one selected checkout and the branch answer of its machine; no issue or session is enumerated.",
+      "reason": "Joins the synced worktree branches with the machine branch list for the @ menu and the prompt context.",
+      "guard": "apps/web/src/features/setup/ColdStartComposer.mentions.test.tsx"
+    },
+    {
+      "file": "apps/web/src/features/setup/use-task-mentions.ts",
+      "holder": "useBranches/synced",
+      "rule": "reader-summary",
+      "tokens": "f197d395a0960f01ada11f88ce3913cc92b02f837f662d9577bd7f3b91d96385",
+      "gate": [],
+      "origin": [
+        "35c5333b6f644b2dd0e16b8076f243ecd4ccb83e79b5cfdda32557d6f39a986b"
+      ],
+      "fingerprint": "05a250d380e96e25a1c2046fca28d88392773986fb8e5d2ba604271428cdb312",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-280",
+      "trigger": "The New task box renders its mentions, or starts the task.",
+      "bound": "The worktrees of the one selected checkout and the branch answer of its machine; no issue or session is enumerated.",
+      "reason": "Joins the synced worktree branches with the machine branch list for the @ menu and the prompt context.",
+      "guard": "apps/web/src/features/setup/ColdStartComposer.mentions.test.tsx"
+    },
+    {
+      "file": "apps/web/src/features/setup/use-task-mentions.ts",
+      "holder": "useBranches/synced",
+      "rule": "spread",
+      "tokens": "7250fac868de50c4c59e2819282fbd49b6400b4e9085d7bc57cb9dabcd11f0f6",
+      "gate": [
+        "then:098a1ad8efba26ac1b267989384aa8938d34fdaee3f006d67b60291565072071"
+      ],
+      "origin": [
+        "35c5333b6f644b2dd0e16b8076f243ecd4ccb83e79b5cfdda32557d6f39a986b"
+      ],
+      "fingerprint": "4ac5ccfabbdcb883269eaca0e9eb07e1d8538bfcbffca09fa7e08df830e7a0c6",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-280",
+      "trigger": "The New task box renders its mentions, or starts the task.",
+      "bound": "The worktrees of the one selected checkout and the branch answer of its machine; no issue or session is enumerated.",
+      "reason": "Joins the synced worktree branches with the machine branch list for the @ menu and the prompt context.",
+      "guard": "apps/web/src/features/setup/ColdStartComposer.mentions.test.tsx"
+    },
+    {
+      "file": "apps/web/src/features/setup/use-task-mentions.ts",
+      "holder": "useBranches/synced",
+      "rule": "consume:flatMap",
+      "tokens": "d34db55f271d15d4b1d629a3fc993dd4d1e27a36d2c9c6576ba48855a663031b",
+      "gate": [
+        "then:098a1ad8efba26ac1b267989384aa8938d34fdaee3f006d67b60291565072071"
+      ],
+      "origin": [
+        "35c5333b6f644b2dd0e16b8076f243ecd4ccb83e79b5cfdda32557d6f39a986b"
+      ],
+      "fingerprint": "cff7fb3911100b633c2645a9c8cd0d7bb5e8b23774c76ef3338a565729b0761c",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-280",
+      "trigger": "The New task box renders its mentions, or starts the task.",
+      "bound": "The worktrees of the one selected checkout and the branch answer of its machine; no issue or session is enumerated.",
+      "reason": "Joins the synced worktree branches with the machine branch list for the @ menu and the prompt context.",
+      "guard": "apps/web/src/features/setup/ColdStartComposer.mentions.test.tsx"
+    },
+    {
+      "file": "apps/web/src/features/setup/use-task-mentions.ts",
+      "holder": "useBranches/useMemo:callback",
+      "rule": "consume:filter",
+      "tokens": "88c41654c06c2ea805c3a353d48b2457d2abf26e27637b07598e8c169b9d0b8d",
+      "gate": [],
+      "origin": [
+        "35c5333b6f644b2dd0e16b8076f243ecd4ccb83e79b5cfdda32557d6f39a986b"
+      ],
+      "fingerprint": "8b4de708ec99e667a944430e701bf53e195e84deaea5259a5f71ac7a38031c0b",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-280",
+      "trigger": "The New task box renders its mentions, or starts the task.",
+      "bound": "The worktrees of the one selected checkout and the branch answer of its machine; no issue or session is enumerated.",
+      "reason": "Joins the synced worktree branches with the machine branch list for the @ menu and the prompt context.",
+      "guard": "apps/web/src/features/setup/ColdStartComposer.mentions.test.tsx"
+    },
+    {
+      "file": "apps/web/src/features/setup/use-task-mentions.ts",
+      "holder": "useBranches/useMemo:callback",
+      "rule": "spread",
+      "tokens": "6326f65c354a1eed56bb2b5a36316a0926c231e82e8cd59be97460738302e92a",
+      "gate": [],
+      "origin": [
+        "35c5333b6f644b2dd0e16b8076f243ecd4ccb83e79b5cfdda32557d6f39a986b"
+      ],
+      "fingerprint": "b78e370d6845ca75adb3b79042ebc61358a016a021c15e6cbdaeb1260f910a2d",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-280",
+      "trigger": "The New task box renders its mentions, or starts the task.",
+      "bound": "The worktrees of the one selected checkout and the branch answer of its machine; no issue or session is enumerated.",
+      "reason": "Joins the synced worktree branches with the machine branch list for the @ menu and the prompt context.",
+      "guard": "apps/web/src/features/setup/ColdStartComposer.mentions.test.tsx"
+    },
+    {
+      "file": "apps/web/src/features/setup/use-task-mentions.ts",
+      "holder": "useTaskMentions/branches",
+      "rule": "reader-summary",
+      "tokens": "2e9ef7a63e0014b62662cd2d2018415ad1a12d4a04648f3b68b508fbd59de594",
+      "gate": [],
+      "origin": [
+        "35c5333b6f644b2dd0e16b8076f243ecd4ccb83e79b5cfdda32557d6f39a986b"
+      ],
+      "fingerprint": "d171d1a4524732102e16d5a14c05203b40db7c7a9d5bedea3cd7c10e28270267",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-280",
+      "trigger": "The New task box renders its mentions, or starts the task.",
+      "bound": "The worktrees of the one selected checkout and the branch answer of its machine; no issue or session is enumerated.",
+      "reason": "Joins the synced worktree branches with the machine branch list for the @ menu and the prompt context.",
+      "guard": "apps/web/src/features/setup/ColdStartComposer.mentions.test.tsx"
+    },
+    {
+      "file": "apps/web/src/features/setup/use-task-mentions.ts",
+      "holder": "useTaskMentions/options/useMemo:callback/callback",
+      "rule": "spread",
+      "tokens": "bd0392f687cca053568f97ea1fdae34396d00258d2b706a9e3fdf8d0cf0d2544",
+      "gate": [
+        "exit:then:41c71dbced12a117f452b42d0042a81eda0b6bfb61368c3a8a66f12e5a291d01"
+      ],
+      "origin": [
+        "35c5333b6f644b2dd0e16b8076f243ecd4ccb83e79b5cfdda32557d6f39a986b"
+      ],
+      "fingerprint": "b7e52d0bf28f1f8547ad515345120ceb68782f09a5760a23d5e38d4c3cd2ed16",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-280",
+      "trigger": "The New task box renders its mentions, or starts the task.",
+      "bound": "The worktrees of the one selected checkout and the branch answer of its machine; no issue or session is enumerated.",
+      "reason": "Joins the synced worktree branches with the machine branch list for the @ menu and the prompt context.",
+      "guard": "apps/web/src/features/setup/ColdStartComposer.mentions.test.tsx"
+    },
+    {
+      "file": "apps/web/src/features/setup/use-task-mentions.ts",
+      "holder": "useTaskMentions/options/useMemo:callback/sources/branches",
+      "rule": "consume:map",
+      "tokens": "df7dc5f3d99713f9cb6934a5f332cb7ec367c94dbf1ba5b10acbbbae381b10ac",
+      "gate": [
+        "exit:then:41c71dbced12a117f452b42d0042a81eda0b6bfb61368c3a8a66f12e5a291d01"
+      ],
+      "origin": [
+        "35c5333b6f644b2dd0e16b8076f243ecd4ccb83e79b5cfdda32557d6f39a986b"
+      ],
+      "fingerprint": "3bc00b129a3982d201f267718fc1c192621b881ba442939b7ebb5e58747cd65e",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-280",
+      "trigger": "The New task box renders its mentions, or starts the task.",
+      "bound": "The worktrees of the one selected checkout and the branch answer of its machine; no issue or session is enumerated.",
+      "reason": "Joins the synced worktree branches with the machine branch list for the @ menu and the prompt context.",
+      "guard": "apps/web/src/features/setup/ColdStartComposer.mentions.test.tsx"
+    },
+    {
       "file": "apps/web/src/lib/SessionContextMenu.tsx",
       "holder": "SessionContextMenu",
       "rule": "consume:map",
@@ -45050,6 +45242,204 @@
       "bound": "The source is one addressed session and repository; destination machines and clone identities are projected only while their target list is shown.",
       "reason": "The new origins flow through the existing menu-entry projection and its displayed Handoff choices. Hidden history worktrees are not walked. POD-6422: a chosen target now writes a session.handoff effect record; collection origins, gates and multiplicity are unchanged. Predecessor: 8e29a7808cdd8771ecfd7490889f858804e2dad5e079ed9bfcb5cdfca3b67c42.",
       "guard": "mission-menu.test.ts proves no destination reads or publications before opening and releases them after closing at 1x/4x; real SessionContextMenu and IssueContextMenu tests preserve targets and blocker text."
+    },
+    {
+      "file": "apps/web/src/lib/mentions/mention-options.ts",
+      "holder": "mentionOptions",
+      "rule": "consume:flatMap",
+      "tokens": "93f318be1bf0a7080992016299c920ab83f5379732fe62559de37f7fbff8b1f7",
+      "gate": [],
+      "origin": [
+        "4131ae14f900d98c70526ca25d18a1ea492ff131ce9b246a9c3d1a4170ee94ab"
+      ],
+      "fingerprint": "3747be774c3ef2d38a6d9ea20edbd158f4daf61593a5b961b551a58a8872fdf7",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-280",
+      "trigger": "The @ menu of the New task box is open and its query or sources changed.",
+      "bound": "No cardinality cap is claimed: every running agent session is scored for the query. At most six rows a group are returned.",
+      "reason": "The running agents come from the command launcher session list (readSessions), read only while the menu is open. An addressed, capped session search is still required.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "apps/web/src/lib/mentions/mention-options.ts",
+      "holder": "mentionOptions",
+      "rule": "consume:map",
+      "tokens": "ce495e12b6158acb1338c31d70dfdca72b287c0a59b3285027cda8c2644330d5",
+      "gate": [],
+      "origin": [
+        "4131ae14f900d98c70526ca25d18a1ea492ff131ce9b246a9c3d1a4170ee94ab"
+      ],
+      "fingerprint": "7e96e5176698c3ceb63fadfafa709aee1780ca49aecfd8ce08d00c1f29844083",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-280",
+      "trigger": "The @ menu of the New task box is open and its query or sources changed.",
+      "bound": "No cardinality cap is claimed: every running agent session is scored for the query. At most six rows a group are returned.",
+      "reason": "The running agents come from the command launcher session list (readSessions), read only while the menu is open. An addressed, capped session search is still required.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "apps/web/src/lib/mentions/mention-options.ts",
+      "holder": "mentionOptions",
+      "rule": "consume:sort",
+      "tokens": "898baa24344e9675490e2a8ae78e058501d4c158e0a52bc7d7576742279251df",
+      "gate": [],
+      "origin": [
+        "4131ae14f900d98c70526ca25d18a1ea492ff131ce9b246a9c3d1a4170ee94ab"
+      ],
+      "fingerprint": "a2c8b65387c038f154cd3bd2e954a2618b533f938869c99a9422eed2ac41274e",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-280",
+      "trigger": "The @ menu of the New task box is open and its query or sources changed.",
+      "bound": "No cardinality cap is claimed: every running agent session is scored for the query. At most six rows a group are returned.",
+      "reason": "The running agents come from the command launcher session list (readSessions), read only while the menu is open. An addressed, capped session search is still required.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "apps/web/src/lib/mentions/mention-options.ts",
+      "holder": "mentionOptions/groups",
+      "rule": "consume:map",
+      "tokens": "391f400041440ce0ce553ff8dac442259476d67ac8a3edfc7341eec81e4183ce",
+      "gate": [],
+      "origin": [
+        "4131ae14f900d98c70526ca25d18a1ea492ff131ce9b246a9c3d1a4170ee94ab"
+      ],
+      "fingerprint": "156d9f2dec28f2e7ef92cd3705c2df9a2d36293f2150e9d3dfd91a6cc4e8e6d4",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-280",
+      "trigger": "The @ menu of the New task box is open and its query or sources changed.",
+      "bound": "No cardinality cap is claimed: every running agent session is scored for the query. At most six rows a group are returned.",
+      "reason": "The running agents come from the command launcher session list (readSessions), read only while the menu is open. An addressed, capped session search is still required.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "apps/web/src/lib/mentions/mention-options.ts",
+      "holder": "mentionOptions/groups",
+      "rule": "reader-summary",
+      "tokens": "fd20e1339fb14dc95bfde65c60f48ed8e39add77c1e9c9189669222704d1cff0",
+      "gate": [],
+      "origin": [
+        "4131ae14f900d98c70526ca25d18a1ea492ff131ce9b246a9c3d1a4170ee94ab"
+      ],
+      "fingerprint": "5390ee309bd11b8da075126fb639ac2c8b86b9fe4d33c20c1ec71e191e996900",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-280",
+      "trigger": "The @ menu of the New task box is open and its query or sources changed.",
+      "bound": "No cardinality cap is claimed: every running agent session is scored for the query. At most six rows a group are returned.",
+      "reason": "The running agents come from the command launcher session list (readSessions), read only while the menu is open. An addressed, capped session search is still required.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "apps/web/src/lib/mentions/mention-options.ts",
+      "holder": "mentionOptions/groups",
+      "rule": "helper-consumer",
+      "tokens": "82c8312fd80e7eef9045cc83fa5d85eadebacfbcb9e023fa0e960b6e486daa70",
+      "gate": [],
+      "origin": [
+        "4131ae14f900d98c70526ca25d18a1ea492ff131ce9b246a9c3d1a4170ee94ab"
+      ],
+      "fingerprint": "7fdc4e99ebc4d8c68d9e4cbc49831e1c8330afa7dcb34aa288b4ea1ce7cb30f0",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-280",
+      "trigger": "The @ menu of the New task box is open and its query or sources changed.",
+      "bound": "No cardinality cap is claimed: every running agent session is scored for the query. At most six rows a group are returned.",
+      "reason": "The running agents come from the command launcher session list (readSessions), read only while the menu is open. An addressed, capped session search is still required.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "apps/web/src/lib/mentions/mention-options.ts",
+      "holder": "rank/callback",
+      "rule": "consume:sort",
+      "tokens": "43e7d8ebf9714aa0af855c395a77836f4dc2a658a6963e88cdfaa7ad9ac9fae3",
+      "gate": [],
+      "origin": [
+        "4131ae14f900d98c70526ca25d18a1ea492ff131ce9b246a9c3d1a4170ee94ab"
+      ],
+      "fingerprint": "0677ad64a01fee62cd7b17f0ca0429c5521efa95691a89041cf52439b2c610a0",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-280",
+      "trigger": "The @ menu of the New task box is open and its query or sources changed.",
+      "bound": "No cardinality cap is claimed: every running agent session is scored for the query. At most six rows a group are returned.",
+      "reason": "The running agents come from the command launcher session list (readSessions), read only while the menu is open. An addressed, capped session search is still required.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "apps/web/src/lib/mentions/mention-options.ts",
+      "holder": "rank/callback",
+      "rule": "consume:filter",
+      "tokens": "1cda1709b7f66b22c0dcce50cc7eaab6a1a0dba84a196c7cfc58559e9b599455",
+      "gate": [],
+      "origin": [
+        "4131ae14f900d98c70526ca25d18a1ea492ff131ce9b246a9c3d1a4170ee94ab"
+      ],
+      "fingerprint": "26bf5833ab4456da1bc0ed7ee26188210b063156247fea56416b952d8e079b05",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-280",
+      "trigger": "The @ menu of the New task box is open and its query or sources changed.",
+      "bound": "No cardinality cap is claimed: every running agent session is scored for the query. At most six rows a group are returned.",
+      "reason": "The running agents come from the command launcher session list (readSessions), read only while the menu is open. An addressed, capped session search is still required.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "apps/web/src/lib/mentions/mention-options.ts",
+      "holder": "rank/callback",
+      "rule": "consume:map",
+      "tokens": "a52efd31d48f66f0e7fd73413669c88f977575aff15244a3663549b40b7f7eb0",
+      "gate": [],
+      "origin": [
+        "4131ae14f900d98c70526ca25d18a1ea492ff131ce9b246a9c3d1a4170ee94ab"
+      ],
+      "fingerprint": "60482d55c8c3e82d15ab2d080d81e4fe6d776e5a332cf7270db15a355c9b251f",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-280",
+      "trigger": "The @ menu of the New task box is open and its query or sources changed.",
+      "bound": "No cardinality cap is claimed: every running agent session is scored for the query. At most six rows a group are returned.",
+      "reason": "The running agents come from the command launcher session list (readSessions), read only while the menu is open. An addressed, capped session search is still required.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "apps/web/src/lib/mentions/mention-options.ts",
+      "holder": "rank/callback",
+      "rule": "consume:map",
+      "tokens": "579ba757756da6110dfdf15fefa21b839aa93ea0c24b5034416c39e13e7ba508",
+      "gate": [],
+      "origin": [
+        "4131ae14f900d98c70526ca25d18a1ea492ff131ce9b246a9c3d1a4170ee94ab"
+      ],
+      "fingerprint": "6548d4ab74975cee3ec052a0c72e98054e8659c2655bdf9f1f77c4b0e4f388dd",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-280",
+      "trigger": "The @ menu of the New task box is open and its query or sources changed.",
+      "bound": "No cardinality cap is claimed: every running agent session is scored for the query. At most six rows a group are returned.",
+      "reason": "The running agents come from the command launcher session list (readSessions), read only while the menu is open. An addressed, capped session search is still required.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
+    },
+    {
+      "file": "apps/web/src/lib/mentions/mention-options.ts",
+      "holder": "rank/callback",
+      "rule": "consume:slice",
+      "tokens": "a5df44c142c287058e8eec6894d7a5c144f8281b8efa033df961a0953ab830c4",
+      "gate": [],
+      "origin": [
+        "4131ae14f900d98c70526ca25d18a1ea492ff131ce9b246a9c3d1a4170ee94ab"
+      ],
+      "fingerprint": "826a2b079118b01883163d6e89047624f9eb8fd83a1a624b613b68234d0f670f",
+      "count": 1,
+      "classification": "REQUIRED REPAIR",
+      "owner": "POD-280",
+      "trigger": "The @ menu of the New task box is open and its query or sources changed.",
+      "bound": "No cardinality cap is claimed: every running agent session is scored for the query. At most six rows a group are returned.",
+      "reason": "The running agents come from the command launcher session list (readSessions), read only while the menu is open. An addressed, capped session search is still required.",
+      "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
       "file": "apps/web/src/test-support/mock-screen-pool.ts",
@@ -45188,6 +45578,42 @@
       "bound": "Constant work: the per-user chat history store is created once and handed on by reference; no transcript collection is read or iterated at this site.",
       "reason": "The scan follows transcript-named ports (TranscriptStore, the replica's transcripts cache) through composition and erase wiring; nothing here enumerates messages. POD-6778: normalized panel records change fixture/bootstrap payloads and remove the panel body request; the collection bound and classification are unchanged. POD-6772: per-kind replacement and IndexedDB range wiring change this composition fingerprint; transcript access and its collection bound are unchanged. POD-7086: the facade gains the device's collection reads (markers and stubs) and the assembly hands it the kernel Replica's, which changes this composition fingerprint; transcript access and its collection bound are unchanged. POD-7087: the facade gains the one loader (`loader()`, and `stubRows` among the collection reads) and the assembly builds it beside the kernel Replica and pipes it the Replica's events, which changes this composition fingerprint; transcript access and its collection bound are unchanged. POD-7122: the Replica gains a `load-installed` event (the first download is in memory) that the facade, the loader and the sync progress read, which changes this composition fingerprint; the collection bound and classification are unchanged. POD-7159: the Replica gains its disk layer (disk reads, unload, the record-level disk load the loader batches, the unloaded event the facade reads), which changes this composition fingerprint; the collection bound and classification are unchanged. The credential epic merge with the workspace store (POD-6857) moved its tokens; the classification is unchanged. POD-7211: the replica gains the concertmasterEntries collection (a Concertmaster's curated conversation), which changes this composition fingerprint; the collection bound and classification are unchanged. Fingerprint refreshed when dev/mw and upstream main were merged (POD-7578). POD-7745: the replica gains the on-demand memoryFacts kind (person memory), which changes this composition fingerprint; the collection bound and classification are unchanged. Removal updates source evidence only; predecessor 45d6bc7a65f50721fa75376d8424878d31d23c49a5ee9bce0b62743f252780bd. POD-7970: cold publication now distinguishes its own durable commit from another tab’s cache installation; composition still forwards the same ports without collection work. Count, origins, gates, bound and classification are unchanged. POD-8250 removes retired branches without changing this retained scan's classification. POD-8047: the client Replica gains the optional reading cache (the saved readings read once from the replica's database), which changes this composition fingerprint; transcript access, the collection bound and classification are unchanged. POD-8516: the replica gains the cloudMachine kind (a cloud machine's state), which changes this composition fingerprint; the collection bound and classification are unchanged.",
       "guard": "assembly.test.ts \"chat history database (POD-5801)\" opens one database per user and erases it on sign-out; transcript-log.stored.test.ts drives the wired cache end to end."
+    },
+    {
+      "file": "packages/client-core/src/new-task-mentions.ts",
+      "holder": "mentionContext",
+      "rule": "loop:for-of",
+      "tokens": "4ab5f320043f1f846e232780f4128f48a9de930946d40ee3c6bb43dc27d0de9d",
+      "gate": [],
+      "origin": [
+        "7ad412f97d0313d13538d160a4ce0e504c6a56e6bc6c547a6275c63007ddd423"
+      ],
+      "fingerprint": "0e38c597152a9da1a35bbf6e6d891d97b0ad0e53eccbd622ddcaeae143d1de37",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-280",
+      "trigger": "Start a task whose prompt names agent sessions.",
+      "bound": "Only the sessions whose refs are written in that one prompt.",
+      "reason": "Writes one line of context for each named session; no catalogue is enumerated.",
+      "guard": "packages/client-core/src/new-task-mentions.test.ts"
+    },
+    {
+      "file": "packages/client-core/src/new-task-mentions.ts",
+      "holder": "promptWithMentions/context",
+      "rule": "helper-consumer",
+      "tokens": "afbe7691a63fa82471e7035957367f91b0d65b9e2fa390a0007e1d4740eee2ea",
+      "gate": [],
+      "origin": [
+        "35c5333b6f644b2dd0e16b8076f243ecd4ccb83e79b5cfdda32557d6f39a986b"
+      ],
+      "fingerprint": "04ee36b662642136b3f28c230a85c2ba9c5ad31104e97c29074fd889034733dc",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-280",
+      "trigger": "The New task box renders its mentions, or starts the task.",
+      "bound": "The worktrees of the one selected checkout and the branch answer of its machine; no issue or session is enumerated.",
+      "reason": "Joins the synced worktree branches with the machine branch list for the @ menu and the prompt context.",
+      "guard": "apps/web/src/features/setup/ColdStartComposer.mentions.test.tsx"
     },
     {
       "file": "packages/client-core/src/values/compose/machines/facts.ts",
