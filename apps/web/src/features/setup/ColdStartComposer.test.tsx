@@ -688,11 +688,10 @@ describe('ColdStartComposer', () => {
     try {
       render(<ColdStartComposer first={false} />)
       const start = screen.getByRole('button', { name: 'Start task' }) as HTMLButtonElement
-      const prompt = screen.getByLabelText('What do you want to work on?')
       expect(screen.getByRole('button', { name: 'Agent' }).textContent).toContain('Codex')
       expect(start.disabled).toBe(true)
       expect(screen.getByText('Studio Mac is offline. Choose another machine.')).toBeTruthy()
-      fireEvent.change(prompt, { target: { value: 'Fix the jump' } })
+      typePrompt('Fix the jump')
       expect(start.disabled).toBe(true)
       expect(screen.getByText('Studio Mac is offline. Choose another machine.')).toBeTruthy()
       fireEvent.click(start)
