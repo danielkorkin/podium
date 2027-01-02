@@ -1701,12 +1701,19 @@ export class IssueCrudModule {
    *  dismissal must not advance updatedAt (which would restart the sidebar's
    *  completion decay and re-mark the issue unread). Tucking an OPEN issue is
    *  rejected rather than stored: the fold is for finished work, and a stamp
-   *  parked on an open row would fire the moment it later closed. */
+   *  parked on an open row would fire the moment it later closed.
+   *
+   *  A PERSON'S TUCK ALSO STOPS THE WORK (POD-279, `stopSessions`): their running
+   *  sessions under the row, and every session those started, are parked in the
+   *  same write. Only on the tuck itself: a repeated one must not stop a session
+   *  resumed since. An agent's tuck only folds the row, because tucking asks for
+   *  no more than the right to read the task. */
   async setIssueTucked(
     writer: IssueWriter,
     id: string,
     tucked: boolean,
     member?: UserId,
+    opts: { stopSessions?: boolean } = {},
   ): Promise<IssueProjection> {
     const row = await this.store.draft(await this.store.resolveRef(id))
     if (!row) throw new IssueNotFound(id)
@@ -1722,6 +1729,12 @@ export class IssueCrudModule {
       { tuckedAt: tucked ? (prev ?? this.store.now()) : null },
       viewer,
     )
+    if (tucked && prev == null && opts.stopSessions && viewer)
+      await this.store.deps.parkPutAwayIssue?.(writer, {
+        issueId: row.id,
+        by: viewer,
+        subtree: true,
+      })
     return await this.store.persist(writer, row, { touch: false })
   }
 

@@ -31,7 +31,7 @@ import {
 } from '@podium/model'
 import type { LedgerWriter, WriteScope } from '@podium/sync'
 import { type CommandPrincipal, systemPrincipal } from '../command-principal'
-import type { SessionStore } from '../store'
+import type { SessionRow, SessionStore } from '../store'
 import { afterCommit } from '../store/executor/executor'
 import type { IssueService } from './issues/service'
 import { IssueNotFound } from './issues/service/not-found'
@@ -44,7 +44,12 @@ import {
   removeSessionRows,
 } from './sessions/session-remove-command'
 import { ownedSessions } from './sessions/session-teardown'
-import { type StopRowsPorts, stopIssueRows } from './sessions/stop-rows'
+import {
+  parkArchivedRows,
+  parkSpawnedRows,
+  type StopRowsPorts,
+  stopIssueRows,
+} from './sessions/stop-rows'
 
 export interface DeleteIssueResult {
   issue: IssueProjection
@@ -127,6 +132,48 @@ export class IssueSessionRows {
       principal: systemPrincipal(this.deps.workspaceId, 'issue-close'),
     })
     await this.endIssueMail(writer, issueId)
+  }
+
+  /**
+   * THE ISSUE WAS PUT AWAY (POD-279), tucked or archived, in that write's transaction: `by`'s
+   * running sessions on it are parked, and so is every session those started
+   * (`parkSpawnedRows`). Parked, not ended: bringing the issue back and resuming works, and no
+   * worktree is touched here.
+   *
+   * `subtree`: a tuck hides the whole tree under its row, so its sub-issues' sessions go too. An
+   * archive walks the tree itself, one issue at a time, and spares some of it on a close.
+   */
+  async parkPutAwayIssue(
+    writer: IssueRowsWriter,
+    input: { issueId: IssueId; by?: UserId; subtree: boolean },
+  ): Promise<void> {
+    const { store } = this.deps
+    await writer.commit({
+      write: async (scope) => {
+        const issueIds = input.subtree
+          ? await store.issues.subtreeIds(input.issueId)
+          : [input.issueId]
+        const issues = await store.issues.getIssues(issueIds)
+        const members = new Map<SessionId, SessionRow>()
+        for (const row of await store.sessions.findSessionsByIssueIds(issueIds))
+          members.set(row.id, row)
+        for (const issue of issues.values()) {
+          if (!issue.worktreePath) continue
+          for (const row of await store.sessions.sessionsUnderPath(issue.worktreePath))
+            if (row.machineId === issue.machineId && !row.issueId) members.set(row.id, row)
+        }
+        const own = [...members.values()].filter(
+          (row) => !row.role && (input.by === undefined || row.ownerUserId === input.by),
+        )
+        for (const row of own)
+          if (!row.handoffTargetMachineId) await parkArchivedRows(this.deps, scope, row)
+        await parkSpawnedRows(this.deps, scope, {
+          roots: own.map((row) => row.id),
+          issueIds: new Set(issueIds),
+          ownedBy: input.by,
+        })
+      },
+    })
   }
 
   /**

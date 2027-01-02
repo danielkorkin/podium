@@ -20,7 +20,7 @@ import type { IssueId, SessionId, UserId, WorkState } from '@podium/model'
 import type { LedgerWriter } from '@podium/sync'
 import type { OfferRecord } from '../../store'
 import type { IssueParticipant, SessionRows } from './session-rows'
-import { type ArchiveRowsPorts, archiveSessionRows } from './stop-rows'
+import { type ArchiveOptions, type ArchiveRowsPorts, archiveSessionRows } from './stop-rows'
 
 const log = createLogger('server:session-column-writes')
 
@@ -48,12 +48,14 @@ export class SessionColumnWrites {
     writer: ColumnWriter,
     sessionId: SessionId,
     archived: boolean,
+    options: ArchiveOptions = {},
   ): Promise<{ readonly archived: boolean; readonly parked: boolean } | 'absent'> {
     return await archiveSessionRows(
       { ...this.deps.park, sessionRows: this.deps.rows },
       writer,
       sessionId,
       archived,
+      options,
     )
   }
 

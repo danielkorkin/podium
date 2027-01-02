@@ -8,8 +8,8 @@
     "test": "bun ../../scripts/validation-admission.ts focused --label @podium/desktop:test -- bun --bun ../../node_modules/vitest/vitest.mjs run --config vitest.config.ts --passWithNoTests",
     "preflight": "bun scripts/preflight.ts",
     "stage": "bun scripts/stage-sidecar.ts",
-    "build": "bun scripts/preflight.ts && bun scripts/stage-sidecar.ts && bun scripts/tauri-build.ts",
-    "dev": "bun scripts/preflight.ts && bun scripts/stage-sidecar.ts && tauri dev",
+    "build": "bun scripts/preflight.ts && bun scripts/stage-sidecar.ts && bun scripts/tauri.ts build",
+    "dev": "bun scripts/preflight.ts && bun scripts/stage-sidecar.ts && bun scripts/tauri.ts dev",
     "verify:update-ui": "bun ../../scripts/validation-admission.ts heavy --label @podium/desktop:verify:update-ui -- bun --conditions=@podium/source scripts/verify-update-ui-runtime.ts"
   },
   "devDependencies": {

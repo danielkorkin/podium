@@ -336,7 +336,15 @@ const COLUMN_REGISTRATIONS: Record<SessionColumnCommand, Registration<SessionCol
   'sessions.setArchived': {
     target: ownedSession,
     handler: async (input, _principal, deps, writer) => {
-      await deps.columns.setArchived(writer, sessionIdOf(input.sessionId), input.archived === true)
+      // The sessions it started stop with it (POD-279).
+      await deps.columns.setArchived(
+        writer,
+        sessionIdOf(input.sessionId),
+        input.archived === true,
+        {
+          withSpawned: true,
+        },
+      )
     },
   },
   'sessions.setWorkState': {

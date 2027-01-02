@@ -237,6 +237,18 @@ Two pieces of the macOS build are easy to get wrong when changing it:
   without this step users still get "Apple cannot check it for malicious software" on first
   double-click even though the app inside is notarized.
 
+### Signing a local macOS build
+
+A local `bun run desktop:build` signs with a certificate from your keychain: Developer ID
+Application if there is one, otherwise Apple Development (free; create it in Xcode → Settings →
+Accounts → Manage Certificates). macOS ties folder approvals to the signature. An ad-hoc signature
+is different for every build, so each rebuild asks for Documents access again, and while agent
+sessions started by the previous build are still running, the two builds cancel each other's
+approval and the prompt keeps coming back. With a certificate, one approval covers every build.
+
+`APPLE_SIGNING_IDENTITY` overrides the choice; `-` forces an ad-hoc signature. CI never picks a
+certificate by itself.
+
 ### What the entitlements are for
 
 The plists themselves carry no comments, and must not: `codesign` parses entitlements with

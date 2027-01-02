@@ -1,3 +1,4 @@
+import type { IssueId, SessionId } from '@podium/model'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SessionRegistry } from './live/relay'
 import { attachHostDaemon } from './test-support/host-daemon'
@@ -154,5 +155,99 @@ describe('issue archive cascades to member sessions (real relay #133)', () => {
       (await reg.live.sessions.listSessions(undefined, 'rpc')).find((x) => x.sessionId === s)
         ?.archived,
     ).toBe(true)
+  })
+})
+
+describe('putting work away stops the sessions it started (POD-279)', () => {
+  type Reg = Awaited<ReturnType<typeof regWithDaemon>>
+  const issueIn = async (reg: Reg, title: string, parentId?: IssueId) =>
+    await reg.issues.crud.create(reg.issues.reports.store.serverWriter, {
+      repoPath: '/repo',
+      title,
+      startNow: false,
+      ...(parentId ? { parentId } : {}),
+    })
+  const start = async (reg: Reg, issueId?: IssueId, parent?: SessionId) => {
+    const { sessionId } = await reg.live.sessions.createSession({
+      agentKind: 'claude-code',
+      cwd: '/repo',
+      ...(issueId ? { issueId } : {}),
+      ...(parent ? { spawnedBy: `session:${parent}` } : {}),
+    })
+    await runStarted(reg, sessionId)
+    return sessionId
+  }
+  const running = async (reg: Reg, id: SessionId) =>
+    ['live', 'starting'].includes((await reg.sessionStore.sessions.getSession(id))?.status ?? '')
+  const ownerOf = async (reg: Reg, id: IssueId) => {
+    const owner = (await reg.issues.reports.store.rowOrThrow(id)).ownerUserId
+    if (!owner) throw new Error('the fixture issue has no owner')
+    return owner
+  }
+
+  /** A closed task with a sub-task, and a tree of sessions, all running. */
+  async function tree() {
+    const reg = await regWithDaemon()
+    const w = reg.issues.reports.store.serverWriter
+    const task = await issueIn(reg, 'Task')
+    const sub = await issueIn(reg, 'Sub-task', task.id)
+    const other = await issueIn(reg, 'Other open task')
+    await reg.issues.crud.close(w, task.id)
+    // Resumed after the close, which is how a finished task still has a running agent.
+    const lead = await start(reg, task.id)
+    const onSub = await start(reg, sub.id, lead)
+    const loose = await start(reg, undefined, lead)
+    const deep = await start(reg, undefined, loose)
+    const elsewhere = await start(reg, other.id, lead)
+    const unrelated = await start(reg)
+    return { reg, w, task, sub, lead, onSub, loose, deep, elsewhere, unrelated }
+  }
+
+  it('a tuck parks the whole tree, resumable, and spares work on another open task', async () => {
+    const t = await tree()
+    await t.reg.issues.attention.setIssueTucked(
+      t.w,
+      t.task.id,
+      true,
+      await ownerOf(t.reg, t.task.id),
+      { stopSessions: true },
+    )
+    for (const id of [t.lead, t.onSub, t.loose, t.deep]) {
+      expect(await running(t.reg, id)).toBe(false)
+      expect((await t.reg.sessionStore.sessions.getSession(id))?.archived).toBe(false)
+      expect(await openParkCommands(t.reg.sessionStore, id)).toHaveLength(1)
+    }
+    expect(await running(t.reg, t.elsewhere)).toBe(true)
+    expect(await running(t.reg, t.unrelated)).toBe(true)
+  })
+
+  it("a repeated tuck, and an agent's tuck, stop nothing", async () => {
+    const t = await tree()
+    const owner = await ownerOf(t.reg, t.task.id)
+    const tuck = async (stopSessions: boolean) =>
+      await t.reg.issues.attention.setIssueTucked(t.w, t.task.id, true, owner, { stopSessions })
+    await tuck(false)
+    expect(await running(t.reg, t.lead)).toBe(true)
+    await tuck(true)
+    expect(await running(t.reg, t.lead)).toBe(true)
+  })
+
+  it('an archive of the task stops the sessions started outside it too', async () => {
+    const t = await tree()
+    await t.reg.issues.attention.archive(t.w, t.task.id)
+    for (const id of [t.lead, t.onSub, t.loose, t.deep])
+      expect(await running(t.reg, id)).toBe(false)
+    expect(await running(t.reg, t.elsewhere)).toBe(true)
+    expect(await running(t.reg, t.unrelated)).toBe(true)
+  })
+
+  it('an archived session takes the ones it started with it, when a person asked', async () => {
+    const t = await tree()
+    const columns = t.reg.services.sessionColumns
+    await columns.setArchived(t.w, t.lead, true)
+    expect(await running(t.reg, t.loose)).toBe(true)
+    await columns.setArchived(t.w, t.lead, true, { withSpawned: true })
+    for (const id of [t.onSub, t.loose, t.deep]) expect(await running(t.reg, id)).toBe(false)
+    expect(await running(t.reg, t.elsewhere)).toBe(true)
   })
 })

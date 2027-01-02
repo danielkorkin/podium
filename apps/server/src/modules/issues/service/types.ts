@@ -376,6 +376,12 @@ export interface IssueDeps {
     sessionId: SessionId,
     archived: boolean,
   ): void | Promise<void>
+  /** Park the sessions of a tucked or archived issue, and every session those started, in the
+   *  causing write's transaction (POD-279). Optional so existing test deps literals stay valid. */
+  parkPutAwayIssue?(
+    writer: IssueWriter,
+    input: { issueId: IssueId; by?: UserId; subtree: boolean },
+  ): Promise<void>
   /** End the mail of the issue's stopped sessions when it is archived (POD-9031), in the
    *  archive's transaction. Optional so existing test deps literals stay valid. */
   endIssueMail?(writer: IssueWriter, issueId: IssueId): Promise<void>
