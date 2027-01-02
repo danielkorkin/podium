@@ -1,5 +1,5 @@
 /** Stops read and write rows only. The park's end asks for the worktree free (POD-8069). */
-import type { IssueId, SessionId, UserId } from '@podium/model'
+import { type IssueId, isIssueClosed, type SessionId, type UserId } from '@podium/model'
 import type { SessionParkCommandBody } from '@podium/protocol/daemon'
 import type { WriteScope } from '@podium/sync'
 import { attributionOf, type CommandPrincipal, systemPrincipal } from '../../command-principal'
@@ -266,9 +266,67 @@ export async function stopIssueRows(
   })
 }
 
+export interface ArchiveOptions {
+  /** Park the sessions it started too ({@link parkSpawnedRows}): a person's archive, never the
+   *  timed clean-up of old sessions, whose helpers may still be at work. */
+  readonly withSpawned?: boolean
+}
+
 /** What an archive by row needs (POD-8156): the stop's row ports and the session rows. */
 export interface ArchiveRowsPorts extends Omit<StopRowsPorts, 'writer'> {
   readonly sessionRows: Pick<SessionRows, 'setArchived'>
+}
+
+/**
+ * SESSIONS PUT AWAY TAKE THE ONES THEY STARTED WITH THEM (POD-279), in the caller's transaction.
+ * Hiding a task or a session while its helpers keep running leaves agents nobody can see: they
+ * hold memory and machine access for days. Walks `spawned_by` down from `roots`, through parked
+ * sessions too, and parks each running one as an archive does ({@link parkArchivedRows}): it can
+ * be resumed, and its worktree stays.
+ *
+ * A started session is spared, with everything below it, when it works on a real, open issue
+ * outside `issueIds`: that task is still on the board and its work is its own. So is another
+ * member's session (`ownedBy`, POD-6368), the overseer, and one that is moving to another machine.
+ */
+export async function parkSpawnedRows(
+  ports: Omit<StopRowsPorts, 'writer'>,
+  scope: WriteScope,
+  input: {
+    readonly roots: readonly SessionId[]
+    readonly issueIds: ReadonlySet<IssueId>
+    readonly ownedBy?: UserId | undefined
+  },
+): Promise<SessionId[]> {
+  const { store } = ports
+  const seen = new Set<SessionId>(input.roots)
+  const parked: SessionId[] = []
+  let level: readonly SessionId[] = [...seen]
+  while (level.length > 0) {
+    const children = (
+      await store.sessions.sessionsSpawnedBy(level.map((id) => `session:${id}`))
+    ).filter(
+      (row) =>
+        !seen.has(row.id) &&
+        !row.role &&
+        (input.ownedBy === undefined || row.ownerUserId === input.ownedBy),
+    )
+    const elsewhere = children.flatMap((row) =>
+      row.issueId && !input.issueIds.has(row.issueId) ? [row.issueId] : [],
+    )
+    const issues = elsewhere.length > 0 ? await store.issues.getIssues(elsewhere) : undefined
+    const next: SessionId[] = []
+    for (const row of children) {
+      seen.add(row.id)
+      const issue = row.issueId ? issues?.get(row.issueId) : undefined
+      if (issue && !issue.draft && !issue.archived && !issue.deletedAt && !isIssueClosed(issue))
+        continue
+      next.push(row.id)
+      if (!row.handoffTargetMachineId && (await parkArchivedRows(ports, scope, row)))
+        parked.push(row.id)
+    }
+    level = next
+  }
+  return parked
 }
 
 /**
@@ -281,6 +339,7 @@ export async function archiveSessionRows(
   writer: Pick<SessionWriter, 'commit'>,
   sessionId: SessionId,
   archived: boolean,
+  options: ArchiveOptions = {},
 ): Promise<{ readonly archived: boolean; readonly parked: boolean } | 'absent'> {
   return (
     await writer.commit({
@@ -288,6 +347,14 @@ export async function archiveSessionRows(
         const saved = await ports.sessionRows.setArchived(scope, sessionId, archived)
         if (saved === 'absent') return 'absent' as const
         const parked = archived ? await parkArchivedRows(ports, scope, saved.row) : false
+        if (archived && options.withSpawned) {
+          const { issueId, ownerUserId } = saved.row
+          await parkSpawnedRows(ports, scope, {
+            roots: [sessionId],
+            issueIds: new Set(issueId ? await ports.store.issues.subtreeIds(issueId) : []),
+            ownedBy: ownerUserId ?? undefined,
+          })
+        }
         return { archived: saved.archived, parked }
       },
     })

@@ -1619,7 +1619,10 @@ const defs = {
     handler: async (ctx, input) =>
       await ctx.withMutation(
         input.mutationId,
-        async () => await ctx.attention.setIssueTucked(input.id, input.tucked, ctx.markerUser()),
+        async () =>
+          await ctx.attention.setIssueTucked(input.id, input.tucked, ctx.markerUser(), {
+            stopSessions: ctx.caller.capability.actorSessionId === undefined,
+          }),
       ),
   }),
   // PERSONAL RECORDS (POD-6290): join a task you can read. It enters your own

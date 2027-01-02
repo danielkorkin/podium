@@ -82,7 +82,10 @@ export function registerIssueUserStateRecord(
       if (patch.tuckedAt !== undefined) {
         const tucked = patch.tuckedAt !== null
         await family(
-          async () => await attention().setIssueTucked(ctx.ledger, issueId, tucked, userId),
+          async () =>
+            await attention().setIssueTucked(ctx.ledger, issueId, tucked, userId, {
+              stopSessions: ctx.principal.kind === 'user',
+            }),
         )
       }
       return { ok: true }

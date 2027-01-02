@@ -1027,6 +1027,10 @@ export const PORT_CAPABILITIES: Readonly<Record<string, PortRule>> = {
     kind: 'contained',
     why: 'Reads the durable member-session facts of the issue through issueMemberRows in the API composition; no write or external publication.',
   },
+  'apps/server/src/modules/issues/service/types.ts#IssueDeps.parkPutAwayIssue': {
+    kind: 'contained',
+    why: "IssueSessionRows.parkPutAwayIssue parks the running sessions of a tucked or archived issue, and those they started, as rows in the tuck's or archive's own transaction (POD-279): each session row and its stored `session.park` command, and the failed mail and dropped queue of one that cannot be resumed. It asks no machine anything, so a rollback discards all of it.",
+  },
   'apps/server/src/modules/issues/service/types.ts#IssueDeps.endIssueMail': {
     kind: 'contained',
     why: "IssueSessionRows.endIssueMail ends the queued mail of the issue's stopped sessions in the close's or archive's transaction (POD-9031): queue rows deleted, `session.custody` release commands stored, messages failed or marked unknown with their sender notices stored; the notices' delivery waits for commit through afterCommit.",

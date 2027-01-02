@@ -1309,6 +1309,9 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
     setSessionArchived: async (writer, sessionId, archived) => {
       await sessionColumns.setArchived(writer, sessionId, archived)
     },
+    // A tucked or archived issue leaves no session running out of sight (POD-279).
+    parkPutAwayIssue: async (writer, input) =>
+      await issueSessionRows.parkPutAwayIssue(writer, input),
     // An archived issue's stopped sessions take no more mail (POD-9031).
     endIssueMail: async (writer, issueId) => await issueSessionRows.endIssueMail(writer, issueId),
     clearSessionOffer: async (writer, sessionId) =>
