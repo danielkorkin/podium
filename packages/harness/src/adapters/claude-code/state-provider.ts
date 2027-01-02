@@ -1066,6 +1066,12 @@ export interface ClaudeTranscriptCapture {
    * from {@link prompts} and {@link firstPrompt}. [POD-265]
    */
   waitStandsInRange: boolean
+  /**
+   * Whether the scanned range proves that a wait open at its start was answered: it holds a
+   * tool result, and no call of the turn is still without one. With a call still open, the
+   * result may belong to a neighbour that needed no permission. [POD-282]
+   */
+  waitAnsweredInRange: boolean
   /** Whether the scanned range includes compaction context. */
   compactedInRange: boolean
 }
@@ -1368,6 +1374,17 @@ function callsTool(record: Record<string, unknown>): boolean {
   )
 }
 
+/** The ids of the tool calls, or of the calls answered by the results, in a record. */
+function toolIds(record: Record<string, unknown>, kind: 'tool_use' | 'tool_result'): string[] {
+  const content = (record.message as { content?: unknown } | undefined)?.content
+  if (!Array.isArray(content)) return []
+  return content.flatMap((block: Record<string, unknown> | null) => {
+    const id =
+      block?.type === kind ? str(kind === 'tool_use' ? block.id : block.tool_use_id) : undefined
+    return id === undefined ? [] : [id]
+  })
+}
+
 /**
  * How a range of the transcript ends, for reading a user interrupt (POD-4633).
  * It walks the same range as the prompt scan — from where the open turn began —
@@ -1380,7 +1397,20 @@ function createTurnEndReader() {
   let assistantOutput = false
   let answered = false
   let compaction: ClaudeRecordRow | null = null
+  let toolResult = false
+  const openCalls = new Set<string>()
+  const trackCalls = (record: Record<string, unknown>): void => {
+    // A new turn: a call left open before it (Claude was killed) never gets a result.
+    const prompt = promptPayload(record)
+    if (prompt && prompt.origin !== 'system') openCalls.clear()
+    for (const id of toolIds(record, 'tool_use')) openCalls.add(id)
+    for (const id of toolIds(record, 'tool_result')) openCalls.delete(id)
+  }
   return {
+    /** A record from before the range: only the calls it leaves open count. */
+    addEarlier(row: ClaudeRecordRow): void {
+      trackCalls(row.record)
+    },
     add(row: ClaudeRecordRow): void {
       if (
         isClaudeCompactSummaryRecord(row.record) ||
@@ -1389,6 +1419,8 @@ function createTurnEndReader() {
         compaction = row
         return
       }
+      trackCalls(row.record)
+      if (toolIds(row.record, 'tool_result').length > 0) toolResult = true
       if (row.record.type === 'assistant') assistantOutput = true
       if (conversationalTexts(row.record)) {
         last = row
@@ -1420,7 +1452,11 @@ function createTurnEndReader() {
     },
     result(): Pick<
       ClaudeTranscriptCapture,
-      'terminalInterrupt' | 'assistantOutputInRange' | 'waitStandsInRange' | 'compactedInRange'
+      | 'terminalInterrupt'
+      | 'assistantOutputInRange'
+      | 'waitStandsInRange'
+      | 'waitAnsweredInRange'
+      | 'compactedInRange'
     > {
       const texts = last ? conversationalTexts(last.record) : null
       const interrupted =
@@ -1439,6 +1475,7 @@ function createTurnEndReader() {
           !answered &&
           compaction === null &&
           (last === null || last.record.type === 'user' || callsTool(last.record)),
+        waitAnsweredInRange: toolResult && openCalls.size === 0,
         compactedInRange: compaction !== null,
       }
     },
@@ -1502,6 +1539,17 @@ export async function captureClaudeTranscript(
       promptStart >= 0 &&
       promptStart <= boundary
     ) {
+      // The turn's calls can be older than the range, and a long range than the tail.
+      const earlierRows =
+        promptStart >= classificationStart
+          ? classificationRows
+          : await readDescriptorRange(
+              handle,
+              Math.max(0, promptStart - TAIL_BYTES),
+              promptStart,
+              promptStart > TAIL_BYTES,
+            )
+      for (const row of earlierRows) if (row.offset < promptStart) turnEnd.addEarlier(row)
       await scanDescriptorRange(handle, promptStart, boundary, false, (row) => {
         collectClaudePromptEvidence(row.record, row.offset, row.boundary, promptAccumulator)
         turnEnd.add(row)

@@ -955,6 +955,7 @@ export function createSessionObservers(deps: SessionObserversDeps) {
       terminalInterrupt: null,
       assistantOutputInRange: false,
       waitStandsInRange: false,
+      waitAnsweredInRange: false,
       compactedInRange: false,
     }
     const bootstrapOffset = capture.boundary
@@ -1055,8 +1056,16 @@ export function createSessionObservers(deps: SessionObserversDeps) {
         !capture.compactedInRange && lease.adopted && (openTurn || latestPrompt !== null)
       for (const event of wholeTurn ? capture.turnEvents : capture.bootEvents) {
         if (sameTurn && event.kind === 'session_started') continue
-        // The call a request is about can reach the file after the request.
-        if (wholeTurn && sameTurn && phase === 'needs_user' && event.kind === 'activity') continue
+        // The call a request is about can reach the file after the request; only its
+        // result says that the request was answered (POD-282).
+        if (
+          wholeTurn &&
+          sameTurn &&
+          phase === 'needs_user' &&
+          event.kind === 'activity' &&
+          !capture.waitAnsweredInRange
+        )
+          continue
         bootstrapState = reduceAgentState(bootstrapState, event, new Date().toISOString())
       }
       if (latestPrompt?.hasAssistantOutputAfter === false) {

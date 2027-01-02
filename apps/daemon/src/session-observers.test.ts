@@ -3293,15 +3293,62 @@ describe('Claude user interrupt ends the turn [POD-4633]', () => {
 
   it('Esc ends a restarted turn whose tail proved neither a wait nor an ending [POD-265]', async () => {
     // Two calls at once, one ran on its own: its result cannot say whether the
-    // prompt of the other was answered, so the restart reads a bare idle.
+    // prompt of the other was answered. The turn is open and its process lived
+    // through the restart, so the accepted wait stays until a hook says more.
     const run = await restartAtPermissionPrompt(
       '',
       toolCall('t0') + toolCall('t1') + toolResult('t0'),
     )
     try {
-      expect(run.observations()[0]?.state).toMatchObject({ phase: 'idle' })
-      expect(run.observations()[0]?.state.idle).toBeUndefined()
+      expect(run.observations()[0]?.state).toMatchObject({
+        phase: 'needs_user',
+        need: run.asked.state.need,
+      })
       await run.pressEsc()
+    } finally {
+      await run.cleanup()
+    }
+  })
+
+  const bigRecord = line({ type: 'attachment', attachment: { text: 'x'.repeat(200 * 1024) } })
+  it.each([
+    { when: 'call and result after the ask', before: '', after: toolCall('t1') + toolResult('t1') },
+    { when: 'call before the ask', before: toolCall('t1'), after: toolResult('t1') },
+    {
+      when: 'two calls, both with a result',
+      before: toolCall('t0') + toolCall('t1'),
+      after: toolResult('t0') + toolResult('t1'),
+    },
+    {
+      when: 'a call of an earlier, killed turn left open',
+      before: toolCall('old') + promptRecord('p-1', 'Go on') + toolCall('t1'),
+      after: toolResult('t1'),
+    },
+  ])('a prompt answered while the daemon was down reads as working: $when [POD-282]', async (row) => {
+    const run = await restartAtPermissionPrompt(row.before, row.after)
+    try {
+      expect(run.observations()[0]).toMatchObject({
+        provenance: 'bootstrap',
+        turnEpoch: 1,
+        state: { phase: 'working' },
+      })
+      expect(run.observations()[0]?.state.need).toBeUndefined()
+      await run.pressEsc()
+    } finally {
+      await run.cleanup()
+    }
+  })
+
+  it.each([
+    { when: 'in the tail', after: toolResult('t0') },
+    { when: 'older than the tail', after: bigRecord + toolResult('t0') },
+  ])('a call from before the ask still without a result keeps the wait: $when [POD-282]', async (row) => {
+    const run = await restartAtPermissionPrompt(toolCall('t0') + toolCall('t1'), row.after)
+    try {
+      expect(run.observations()[0]?.state).toMatchObject({
+        phase: 'needs_user',
+        need: run.asked.state.need,
+      })
     } finally {
       await run.cleanup()
     }
