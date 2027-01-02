@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { InputHTMLAttributes } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CloudContext } from '@/features/machines/cloud-place'
+import { CloudContext } from '@/lib/cloud-place'
 import { makeIssue } from '@/lib/test-issue'
 import { modelCatalogFixture } from '@/test-support/model-catalog-mock'
 import '@/test-support/mock-core-store-handle'

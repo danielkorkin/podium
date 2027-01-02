@@ -6,7 +6,7 @@ import { MobxPool } from '@podium/client-graph/pool'
 import { sandboxes } from '@podium/client-graph/sandbox-view'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { CloudContext } from './cloud-place'
+import { CloudContext } from '@/lib/cloud-place'
 import { SandboxChip, TaskSandboxes } from './SandboxChip'
 
 const query = vi.fn()

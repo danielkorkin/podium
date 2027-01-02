@@ -1,4 +1,4 @@
-import { useCloudSettings } from '@/features/machines/cloud-place'
+import { useCloudSettings } from '@/lib/cloud-place'
 import { useFeaturesState } from '@/lib/use-feature'
 import type { AdminViewer } from './admin-viewer'
 import type { SettingsAvailability } from './surfaces'

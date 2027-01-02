@@ -57,6 +57,7 @@ import { AgentRoute } from '../settings/agent-rules'
 import { boundedArray, WIRE_FRAME_LIST_MAX, WIRE_SHORT_LIST_MAX } from '../wire-bounds'
 import { AgentKind, DriverFamilyWire } from './agent'
 import { PlanMode } from './plan-mode'
+import { SessionRoleField } from './session-role'
 
 // ---------------------------------------------------------------------------
 // Terminal value objects
@@ -499,7 +500,7 @@ export const SessionMetaEntity = z.object({
   continuesSessionId: SessionIdField.optional(),
   /** What it is when it works for no task: `overseer` (POD-154). Such a session is in no task
    *  list and no count. */
-  role: z.string().optional(),
+  role: SessionRoleField.optional(),
   /** WHO set `name` (#490): 'user' = a human named it, and no agent may overwrite it;
    *  'agent' = the session named itself (it may re-title itself). Absent = unnamed. */
   nameSource: z.enum(['user', 'agent']).optional(),

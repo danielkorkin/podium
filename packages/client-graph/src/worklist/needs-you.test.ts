@@ -293,6 +293,37 @@ describe('reading the list', () => {
       agent('long', 'one', prompt('plan', 20)),
     )
 
+  it('counts the entries of some tasks as the whole list has them', () => {
+    const asks = (id: string) => agent(`${id}-agent`, id, offer(10))
+    const pool = pooled(
+      task('epic'),
+      task('child', { parentId: 'epic' }),
+      asks('child'),
+      task('other'),
+      asks('other'),
+      task('pinned', { pinned: true }),
+      asks('pinned'),
+      task('snoozed', { deferUntil: new Date(NOW + 3_600_000).toISOString() }),
+      asks('snoozed'),
+      task('closed', { stage: 'done', closedAt: at(100) }),
+      asks('closed'),
+    )
+    const ids = ['epic', 'child', 'other', 'pinned', 'snoozed', 'closed']
+    const sets = [...ids.map((id) => [id]), ['epic', 'child'], ['epic', 'pinned'], ids, ['gone']]
+    for (const set of sets) {
+      const wanted = new Set(set)
+      const listed = read(
+        pool,
+        ({ entries }) => entries.filter(({ issueId }) => issueId && wanted.has(issueId)).length,
+      )
+      expect(
+        read(pool, (needs) => needs.countIn(wanted)),
+        set.join(),
+      ).toBe(listed)
+    }
+    expect(read(pool, (needs) => needs.countIn(new Set(ids)))).toBe(3)
+  })
+
   it('answers a task, an agent, and what opening the task lands on', () => {
     const p = pool()
     expect(read(p, (needs) => needs.waitingAgents('one'))).toEqual(['long', 'short'])

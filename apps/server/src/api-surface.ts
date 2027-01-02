@@ -718,7 +718,7 @@ export const PROCEDURE_VERDICTS: ReadonlyMap<string, Spec> = new Map<string, Spe
     [['history'], A],
     [['summary', 'refresh'], spec('d', 'POD-8026')],
   ]),
-  ...procedures('usage', [[['summary'], spec('d', 'POD-8163')]]),
+  ...procedures('usage', [[['summary', 'history'], spec('d', 'POD-8163')]]),
   ...procedures('effects', [
     [['list'], A],
     // From rows, woken by the change notice of any process (POD-8164).

@@ -17,11 +17,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { CloudChoices } from '@/features/machines/CloudChoices'
-import type { CloudPicker } from '@/features/machines/cloud-place'
 import { ProjectLog } from '@/features/machines/ProjectLog'
 import { type SandboxActions, SandboxControls } from '@/features/machines/SandboxControls'
 import { type SubtaskPlace, SubtaskSandboxField } from '@/features/machines/SubtaskSandboxField'
+import { CloudChoices } from '@/lib/CloudChoices'
+import type { CloudPicker } from '@/lib/cloud-place'
 import '@/index.css'
 import '@/styles.css'
 

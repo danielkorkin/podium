@@ -50,7 +50,10 @@ type Entry =
   | { at: number; from: 'hook'; payload: Record<string, unknown> }
 
 function recording(name: string): Entry[] {
-  const { entries } = JSON.parse(readFileSync(new URL(`${name}.json`, FIXTURES), 'utf8')) as {
+  const text = readFileSync(new URL(`${name}.json`, FIXTURES), 'utf8')
+  // The transcripts do not exist here. macOS mounts /home on demand, so a look for a file below it
+  // takes longer than `settle` waits.
+  const { entries } = JSON.parse(text.replaceAll('"/home/user/', '"/nonexistent/user/')) as {
     entries: (Entry | { from: 'key' })[]
   }
   return entries.filter((entry): entry is Entry => entry.from !== 'key')

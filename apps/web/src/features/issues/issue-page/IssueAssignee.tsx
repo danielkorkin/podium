@@ -14,9 +14,9 @@
 import type { MemberRoster } from '@podium/client-graph/member-roster'
 import type { JSX } from 'react'
 import type { IssueViewModel } from '@/app/store'
+import { AssigneeAvatar } from '@/lib/issue-glyphs'
 import { memberDisplayName } from '@/lib/member-roster'
 import { PropertyMenu } from '@/lib/PropertyMenu'
-import { AssigneeAvatar } from '../issue-glyphs'
 import { issueObserver as observer } from './issue-observer'
 import { PropertyRow, TriggerButton } from './property-chrome'
 

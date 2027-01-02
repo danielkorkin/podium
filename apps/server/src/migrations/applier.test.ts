@@ -270,12 +270,16 @@ describe('runDrizzleMigrations', () => {
 
   it.each(['journal', 'link', 'wrong count'])('never credits a snapshot with %s', (kind) => {
     const dbPath = tmpDbFile('unsafe.db')
-    const db = openDatabase(dbPath)
+    let db = openDatabase(dbPath)
     try {
       runDrizzleMigrations(db, [A])
       const count = kind === 'wrong count' ? 2 : 1
-      if (kind === 'link') linkSync(dbPath, `${dbPath}.backup-vdrizzle-1-2026-12-30T00-00-00-000Z`)
-      else {
+      if (kind === 'link') {
+        // Linked while closed: Apple's SQLite fails every call on a file that is linked while open.
+        db.close()
+        linkSync(dbPath, `${dbPath}.backup-vdrizzle-1-2026-12-30T00-00-00-000Z`)
+        db = openDatabase(dbPath)
+      } else {
         const path = backupDatabase(db, dbPath, `drizzle-${count}`)
         expect(path).toBeDefined()
         if (kind === 'journal') writeFileSync(`${path}-wal`, 'uncheckpointed')

@@ -23,8 +23,8 @@ import { Shortcut } from '@/components/ui/kbd'
 import { Label } from '@/components/ui/label'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
-import { CloudChoices } from '@/features/machines/CloudChoices'
-import { useCloudPicker } from '@/features/machines/cloud-place'
+import { CloudChoices } from '@/lib/CloudChoices'
+import { useCloudPicker } from '@/lib/cloud-place'
 
 export { COORDINATOR_PROMPT, countWords } from '@podium/client-core/new-task'
 export { useFirstTaskRepositoryPicker } from '@podium/client-core/react'
@@ -94,7 +94,6 @@ import {
   useHarnessAccepts,
   useSessionCredentials,
 } from '@/features/credentials/session/use-session-credentials'
-import { PriorityGlyph, StageGlyph } from '@/features/issues/issue-glyphs'
 import { usePromptRulePreview } from '@/features/issues/use-agent-rule-preview'
 import {
   useSettingsPersistedUiState as usePersistedUiState,
@@ -119,6 +118,7 @@ import {
   issueAgentKind,
   issueAgentLabel,
 } from '@/lib/issue-agents'
+import { PriorityGlyph, StageGlyph } from '@/lib/issue-glyphs'
 import { EffortPicker, ModelPicker } from '@/lib/ModelEffortPicker'
 import { type ChipTarget, MentionField, type MentionFieldHandle } from '@/lib/mentions/MentionField'
 import { type MentionOption, modelEffortOptions } from '@/lib/mentions/mention-options'

@@ -8,9 +8,9 @@
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { AssigneeAvatar } from '@/lib/issue-glyphs'
 import { makeIssue } from '@/lib/test-issue'
 import { AnchoredIssueMenu, DisplayMenu, FilterMenu } from './IssuesFilters'
-import { AssigneeAvatar } from './issue-glyphs'
 import { DEFAULT_DISPLAY } from './issues-display'
 
 afterEach(cleanup)

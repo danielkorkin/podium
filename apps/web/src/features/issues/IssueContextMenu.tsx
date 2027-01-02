@@ -42,12 +42,13 @@ import {
   DropdownMenuSubTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
-import { CloudChoices } from '@/features/machines/CloudChoices'
-import { CloudHandoffItem, useCloudHandoff, useCloudPicker } from '@/features/machines/cloud-place'
 import { SetupAgentsMenuItem } from '@/features/setup-agents/setup-agents-menu-item'
 import { CapabilityAgentItem } from '@/lib/agent-capability'
+import { CloudChoices } from '@/lib/CloudChoices'
+import { CloudHandoffItem, useCloudHandoff, useCloudPicker } from '@/lib/cloud-place'
 import { useConfirm } from '@/lib/hooks/use-confirm'
 import { issueAgentIcon, issueAgentOptions, issueDefaultAgentKind } from '@/lib/issue-agents'
+import { PriorityGlyph, StatusGlyph } from '@/lib/issue-glyphs'
 import { MENU_EMPTY, MENU_HINT } from '@/lib/menu-surface'
 import { useMyCodingHarness } from '@/lib/my-preferences'
 import {
@@ -69,7 +70,6 @@ import {
   issueMenuEligibility,
   toggleLabelAcross,
 } from './issue-context-menu'
-import { PriorityGlyph, StatusGlyph } from './issue-glyphs'
 import { IssueCloseDialog, type IssueCloseReason, useIssueCloseGuard } from './issue-lifecycle'
 import {
   createIssueMenuData,

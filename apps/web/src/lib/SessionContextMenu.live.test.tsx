@@ -3,7 +3,7 @@ import type { MissionActionInputs } from '@podium/client-graph/mission-view'
 import { asSessionId } from '@podium/model'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CloudContext } from '@/features/machines/cloud-place'
+import { CloudContext } from '@/lib/cloud-place'
 import { SessionContextMenu } from './SessionContextMenu'
 
 const featureEnabled = vi.hoisted(() => ({ value: true }))

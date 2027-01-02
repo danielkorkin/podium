@@ -244,6 +244,14 @@ export const DURABLE_STORES: readonly DurableStore[] = [
       'apps/daemon/src/codex-identity-receipts.ts',
     ],
   },
+  {
+    store: '<stateDir>/hooks/hook-secret',
+    kind: 'filesystem',
+    row: null,
+    notEntityState:
+      "This machine's own secret, from which the daemon derives the key in each session's hook address (POD-248). Nobody owns it, it never leaves the machine and no agent is told it. Kept only so that agents that live through a daemon restart keep their addresses; without the file the daemon makes a new one.",
+    writeSites: ['apps/daemon/src/hook-key.ts'],
+  },
 
   // -- §6 Settings, secrets, accounts ---------------------------------------
   { store: 'server_secrets', kind: 'drizzle-table', row: 'server-owned-secrets' },
@@ -1957,6 +1965,11 @@ export const NON_CLASS_WRITE_SITES: readonly { readonly file: string; readonly r
       file: 'apps/daemon/src/session-secrets.ts',
       reason:
         "Writes a secret a person gave one session with `/secret` to an owner-only file in that session's runtime folder. It is scratch input for that one process: removed with the folder when the session ends, and by the hourly sweep after a day. Podium stores no record of it, and it is never replicated.",
+    },
+    {
+      file: 'packages/harness/src/adapters/opencode/local-models.ts',
+      reason:
+        "Copies the keys of the person's local model servers, each to an owner-only file that OpenCode's inline config names (POD-273). The person's own settings files hold the keys; the copies are written from them again at a launch, never replicated, and no product state is read from them.",
     },
     {
       file: 'apps/server/src/modules/files/registry.ts',

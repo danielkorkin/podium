@@ -26,6 +26,7 @@ import type { IssueViewModel } from '@/app/store'
 import { IssueFleetSummary } from '@/components/IssueFleetSummary'
 import { NotSavedMark } from '@/components/NotSavedMark'
 import { Button } from '@/components/ui/button'
+import { PriorityGlyph, StageGlyph } from '@/lib/issue-glyphs'
 import { WorkingMark } from '@/lib/motion'
 import { needsYouDot, needsYouInk } from '@/lib/needs-you-icon'
 import { cn } from '@/lib/utils'
@@ -36,7 +37,6 @@ import {
   issueRefLabel,
   STAGE_LABELS,
 } from './issue-card'
-import { PriorityGlyph, StageGlyph } from './issue-glyphs'
 import { isEpic } from './issue-hierarchy'
 import { issueObserver as observer } from './issue-page/issue-observer'
 import type { IssuesDisplay } from './issues-display'

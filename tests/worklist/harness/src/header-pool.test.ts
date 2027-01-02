@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   checkHeader,
   legacyHeaderSnapshot,
+  listedNeeds,
   poolHeaderSnapshot,
 } from '../../diagnostics/header-check'
 import { startHeaderCheck } from '../../diagnostics/header-runtime-check'
@@ -48,6 +49,7 @@ async function fixture(scale: 1 | 4 = 1) {
   const inputs = () => ({
     metrics: headerView(handle.pool).metrics(),
     quotas: [],
+    needs: runInAction(() => listedNeeds(handle.pool)),
     connection: ctx.engine.live.connection,
     lifecycle: headerView(handle.pool).lifecycle() ?? undefined,
     history: headerRequests(handle.pool)?.history ?? undefined,

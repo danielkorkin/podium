@@ -44,7 +44,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from '@/components/ui/dropdown-menu'
-import { CloudHandoffItem, useCloudHandoff } from '@/features/machines/cloud-place'
+import { CloudHandoffItem, useCloudHandoff } from '@/lib/cloud-place'
 import { useSessionGuard } from '@/lib/hooks/use-session-guard'
 import { useFeature } from '@/lib/use-feature'
 import { useDeadlineNow } from './clock-hooks'

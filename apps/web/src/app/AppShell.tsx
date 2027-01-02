@@ -30,7 +30,6 @@ import { chordLabel } from '@/features/chat/use-composer-chord'
 import { ProjectGitHubHost } from '@/features/github/ProjectGitHubHost'
 import { DockIssueProvider } from '@/features/issues/dock-issue'
 import { NewTaskHost } from '@/features/issues/NewTaskHost'
-import { CloudPlaces } from '@/features/machines/cloud-place'
 import { AdminViewerContext, useAdminSections } from '@/features/settings/admin-viewer'
 import {
   hasActivationState,
@@ -62,6 +61,7 @@ import { ResizableAside, ResizableColumn } from '@/features/worklist/sidebar-com
 import { expireSignedInRuntime, useAccount } from '@/lib/account-context'
 import { webAccounts } from '@/lib/accounts'
 import { throughRestarts } from '@/lib/chunk-recovery'
+import { CloudPlaces } from '@/lib/cloud-place'
 import { ConfirmProvider } from '@/lib/hooks/use-confirm'
 import { useSettingsShortcut } from '@/lib/hooks/use-settings-shortcut'
 import { lazy, lazySurfaces } from '@/lib/lazy-surface'

@@ -4,7 +4,7 @@ import type { IssueId } from '@podium/model/browser'
 import { observer } from 'mobx-react-lite'
 import { useState } from 'react'
 import type { Trpc } from '@/app/trpc'
-import { useCloudPicker } from './cloud-place'
+import { useCloudPicker } from '@/lib/cloud-place'
 import { type SubtaskPlace, SubtaskSandboxField } from './SubtaskSandboxField'
 
 export const SubtaskSandboxChoice = observer(function SubtaskSandboxChoice({

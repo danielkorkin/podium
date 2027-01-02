@@ -30,6 +30,9 @@
  */
 import { AgentKind, ResumeRef, SessionIdField } from '@podium/model'
 import { z } from 'zod'
+import { ChatHistoryJoin } from './chat-history-join'
+
+export { ChatHistoryJoin }
 
 /** What became of a session's history: null on the row until the daemon reports. */
 export const CHAT_HISTORY_STATES = ['done', 'none', 'cannot-join'] as const
@@ -106,20 +109,6 @@ export const ChatHistoryListRequestMessage = z.object({
   newestOf: SessionIdField.optional(),
 })
 export type ChatHistoryListRequestMessage = z.infer<typeof ChatHistoryListRequestMessage>
-
-/**
- * The session's lowest stored item: the history ends just before it. Found in the source by its
- * key; when the source names it differently (a codex rollout records no id for a message or a
- * thought), by its content fingerprint (`itemFingerprint` of the harness's read-on) and time.
- */
-export const ChatHistoryJoin = z.object({
-  key: z.string().min(1).max(512),
-  seq: z.number().int(),
-  fingerprint: z.string().min(1).max(512).optional(),
-  /** The item's own time (ISO 8601), when it has one. */
-  ts: z.string().min(1).max(64).optional(),
-})
-export type ChatHistoryJoin = z.infer<typeof ChatHistoryJoin>
 
 /** The place of a stored item in its source: what the daemon's read-on starts after. */
 export const ChatItemPlace = z.object({

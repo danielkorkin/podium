@@ -30,10 +30,10 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { PriorityGlyph, StatusGlyph } from '@/lib/issue-glyphs'
 import { PropertyMenu } from '@/lib/PropertyMenu'
 import { cn } from '@/lib/utils'
 import { BOARD_STATE_FILTERS, type BoardFilter } from './issue-board-filter'
-import { PriorityGlyph, StatusGlyph } from './issue-glyphs'
 import type { IssuesDisplay, IssuesOrdering } from './issues-display'
 import type { IssuesDisplayPatch } from './issues-view-model'
 

@@ -3,7 +3,7 @@ import '@/test-support/mock-request-pool.test.fixture'
 import { normalizeSettings } from '@podium/runtime'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { CloudContext } from '@/features/machines/cloud-place'
+import { CloudContext } from '@/lib/cloud-place'
 
 /**
  * THE ADMIN AREA IN THE SETTINGS RAIL (POD-6299; design §2.6).

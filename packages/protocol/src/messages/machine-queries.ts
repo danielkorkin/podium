@@ -53,7 +53,7 @@ import {
   WIRE_SHORT_LIST_MAX,
 } from '@podium/model'
 import { z } from 'zod'
-import { ChatHistoryJoin } from './chat-history'
+import { ChatHistoryJoin } from './chat-history-join'
 import { CheckpointDiffAnswer, CheckpointId, CheckpointListAnswer } from './checkpoints'
 import { CodexTurnAnswer, CodexTurnRequest } from './codex'
 import { ContextReadResult, SessionContextReadInput } from './context-read'

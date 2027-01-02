@@ -131,7 +131,7 @@
     "features/chat/chat-image-gallery.css": 2,
     "features/concertmaster/desktop/ConcertmasterDesktopSection.tsx": 1,
     "features/concertmaster/desktop/DesktopVideo.tsx": 1,
-    "features/issues/issue-glyphs.tsx": 3,
+    "lib/issue-glyphs.tsx": 3,
     "features/issues/issue-lifecycle.tsx": 6,
     "features/issues/issue-page/IssueAgentActivity.tsx": 1,
     "features/issues/issue-page/chrome.tsx": 3,

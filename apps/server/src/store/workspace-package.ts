@@ -959,6 +959,8 @@ export const NOT_IMPLIED_JOB_KINDS: Readonly<Record<string, string>> = {
   'reaction.overseer.blocked':
     'a push at the moment something is blocked; what still is stays open in the log',
   'overseer.push': 'a push at the moment something is blocked; it is not pushed again',
+  'reaction.interactions.end-permission-holds':
+    "leaves a tool permission a machine of the SOURCE holds to its terminal once the person is back; the agents' processes do not come along, and the next change of the switch runs it again",
   'reaction.messages.recheck-after-move':
     'schedules messages.deliver for every waiting target, implied from the messages',
   'reaction.notices.push':

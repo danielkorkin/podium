@@ -52,8 +52,6 @@ import { IssueStatusPicker } from '@/features/issues/IssueStatusPicker'
 import { STAGE_LABELS } from '@/features/issues/issue-card'
 import { queuedTitleEdit } from '@/features/issues/issue-text-save'
 import { useIssueStatusApply } from '@/features/issues/use-issue-status-apply'
-import { CloudChoices } from '@/features/machines/CloudChoices'
-import { useCloudPicker } from '@/features/machines/cloud-place'
 import { TaskSandboxes } from '@/features/machines/SandboxChip'
 import { SetupAgentsMenuItem } from '@/features/setup-agents/setup-agents-menu-item'
 import { FLIGHT_DECK_ANCHOR } from '@/features/worklist/first-send-tip'
@@ -64,6 +62,8 @@ import {
   CapabilityAgentItem,
   candidateFromAvailability,
 } from '@/lib/agent-capability'
+import { CloudChoices } from '@/lib/CloudChoices'
+import { useCloudPicker } from '@/lib/cloud-place'
 import { forceReload } from '@/lib/force-reload'
 import { type IssueAgentKind, issueAgentOptions, issueDefaultAgentKind } from '@/lib/issue-agents'
 import { renderReadoutMarkdown } from '@/lib/markdown'

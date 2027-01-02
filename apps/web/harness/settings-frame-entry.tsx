@@ -9,7 +9,6 @@ import { ThemeProvider } from '@/app/theme'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Toaster } from '@/components/ui/sonner'
-import { CloudPlaces } from '@/features/machines/cloud-place'
 import { SettingsView } from '@/features/settings/SettingsView'
 import { Row } from '@/features/settings/sections/shared'
 import {
@@ -17,6 +16,7 @@ import {
   SettingsPageActions,
   useSettingsFrame,
 } from '@/features/settings/settings-frame'
+import { CloudPlaces } from '@/lib/cloud-place'
 import { useSettingsShortcut } from '@/lib/hooks/use-settings-shortcut'
 import { installWebLogging } from '@/lib/logging/install'
 import { cloudServer } from '@/test-support/auth-capabilities'

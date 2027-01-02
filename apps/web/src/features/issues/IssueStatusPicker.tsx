@@ -28,8 +28,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { CalmStatusMark, StatusGlyph } from '@/lib/issue-glyphs'
 import { cn } from '@/lib/utils'
-import { CalmStatusMark, StatusGlyph } from './issue-glyphs'
 
 // Latched per page, so the measurement/revert arm uses the same product build.
 const lazyMenus =

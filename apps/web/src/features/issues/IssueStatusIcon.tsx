@@ -1,7 +1,7 @@
 import type { IssueStatus } from '@podium/model/browser'
 import { ListTodo } from 'lucide-react'
 import type { JSX } from 'react'
-import { StatusGlyph } from './issue-glyphs'
+import { StatusGlyph } from '@/lib/issue-glyphs'
 
 /**
  * The unified sidebar's leading icon for a real issue row: a NEUTRAL base task

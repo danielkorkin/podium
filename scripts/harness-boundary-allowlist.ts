@@ -15,10 +15,11 @@ export interface HarnessBoundaryAllowlistEntry {
 }
 
 // POD-5544 retired two cursor homonyms; POD-7196 removes five obsolete entries.
-// Constants must equal the seeded sums (leak 20, policy 34, total 54), so lowering the list lowers them too.
-export const HARNESS_BASELINE_LEAK_COUNT = 20
+// POD-9519 adds one dated migration, to be taken out with it.
+// Constants must equal the seeded sums (leak 21, policy 34, total 55), so lowering the list lowers them too.
+export const HARNESS_BASELINE_LEAK_COUNT = 21
 export const HARNESS_BASELINE_POLICY_COUNT = 34
-export const HARNESS_BASELINE_TOTAL = 54
+export const HARNESS_BASELINE_TOTAL = 55
 
 export const HARNESS_BOUNDARY_ALLOWLIST: readonly HarnessBoundaryAllowlistEntry[] = [
   {
@@ -97,6 +98,14 @@ export const HARNESS_BOUNDARY_ALLOWLIST: readonly HarnessBoundaryAllowlistEntry[
     reason:
       'data: the inference route table names which harness answers for a Claude login; packages/model sits below @podium/harness, and callers run whatever harness the route names',
     policy: 'packages/model/src/credentials/accepts.ts',
+  },
+  {
+    file: 'packages/runtime/src/opencode-store-rescue.ts',
+    count: 1,
+    category: 'leak',
+    reason:
+      'historical migration (remove after 2027-03): the folder name releases up to 0.4.0 used inside the program; runs in the updater, before any adapter is loaded',
+    issue: 'POD-9519',
   },
   {
     file: 'packages/runtime/src/settings.ts',

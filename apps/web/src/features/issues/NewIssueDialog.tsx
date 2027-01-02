@@ -58,8 +58,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
-import { CloudChoices, sizeLabel } from '@/features/machines/CloudChoices'
-import { useCloudPicker } from '@/features/machines/cloud-place'
 import { CapabilityAgentMenu } from '@/features/setup-agents/CapabilityAgentMenu'
 import {
   agentFleetStatus,
@@ -69,6 +67,8 @@ import {
   SIGNED_OUT_HINT,
 } from '@/lib/agent-capability'
 import { usePodiumDefaultParentBranch } from '@/lib/BaseBranchMenu'
+import { CloudChoices, sizeLabel } from '@/lib/CloudChoices'
+import { useCloudPicker } from '@/lib/cloud-place'
 import { useIsMobile } from '@/lib/hooks/use-is-mobile'
 import {
   issueAgentIcon,
@@ -76,6 +76,7 @@ import {
   issueAgentOptions,
   issueDefaultAgentKind,
 } from '@/lib/issue-agents'
+import { PriorityGlyph, StageGlyph } from '@/lib/issue-glyphs'
 import { EffortPicker, ModelPicker } from '@/lib/ModelEffortPicker'
 import { MENU_HEADER, MENU_HEADER_REF, MENU_HINT, MENU_RULE } from '@/lib/menu-surface'
 import { modChord } from '@/lib/mod-chord'
@@ -85,7 +86,6 @@ import { PropertyMenu, type PropertyOption } from '@/lib/PropertyMenu'
 import { useNativeDraftText } from '@/lib/use-native-draft-text'
 import { cn } from '@/lib/utils'
 import { STAGE_LABELS } from './issue-card'
-import { PriorityGlyph, StageGlyph } from './issue-glyphs'
 import type { NewTaskRequest } from './open-new-task'
 
 /**

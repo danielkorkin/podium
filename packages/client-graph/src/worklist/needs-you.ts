@@ -203,6 +203,29 @@ export class NeedsYou {
     return merged([agents, this.overseers(agents)])
   }
 
+  /**
+   * How many of {@link entries} are for these tasks. It reads only the top rows they are nested
+   * in, never the whole list: one mission's count costs the same in any workspace (POD-281).
+   */
+  countIn(issueIds: ReadonlySet<string>): number {
+    const view = worklistView(this.pool)
+    const tops = new Set<WorklistIssue>()
+    for (const id of issueIds) {
+      let row = view.knownRow(id)
+      for (let up = row?.nestParent; up != null; up = row?.nestParent) row = view.knownRow(up)
+      if (row) tops.add(row)
+    }
+    const parts: (readonly NeedsYouEntry[])[] = []
+    for (const row of tops) if (this.lists(row)) parts.push(row.needs.all)
+    return merged(parts).filter(({ issueId }) => issueId !== null && issueIds.has(issueId)).length
+  }
+
+  /** Whether {@link entries} reads this top row: pinned, or open and not snoozed. */
+  private lists({ placed, placement, rank, issue }: WorklistIssue): boolean {
+    if (!placed || placement === undefined || rank === undefined || issue.deferred) return false
+    return placement.pinned || (!placement.closed && rank.band !== 2)
+  }
+
   /** What the overseer says is blocked on me. Read only while I am away: nobody present loads its runs. */
   private overseers(listed: readonly NeedsYouEntry[]): readonly NeedsYouEntry[] {
     const mine = myPreferences(this.pool)

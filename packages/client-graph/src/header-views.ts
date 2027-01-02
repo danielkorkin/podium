@@ -303,9 +303,7 @@ function createHeaderViews(pool: MobxPool) {
       live: crew.length,
       working: crew.filter((member) => member.executing).length,
       // The shared list, for the tasks of this mission.
-      needs: needsYou(pool).entries.filter(
-        (entry) => entry.issueId !== null && visible.has(entry.issueId),
-      ).length,
+      needs: needsYou(pool).countIn(visible),
       loading,
     }
   }

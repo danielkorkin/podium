@@ -9,6 +9,7 @@ import {
 import { headerView } from '@podium/client-graph/header-views'
 import type { HostLifecycle } from '@podium/client-graph/instance-preferences'
 import type { MobxPool } from '@podium/client-graph/pool'
+import { needsYou } from '@podium/client-graph/worklist/needs-you'
 import {
   type HostMetricsWire,
   isMachineOfflineForLiveTerminal,
@@ -27,6 +28,9 @@ export interface HeaderCheckInputs {
   connection: ConnectionCondition | undefined
   history?: AgentConcurrencyHistoryResult
   lifecycle?: HostLifecycle
+  /** The tasks the shared list of what needs you has an entry for, once per entry (POD-222).
+   *  `checkHeader` reads it from the pool. */
+  needs?: readonly string[]
   /** The LiveStore's unsent-write count (POD-5798). */
   outboxSize?: number
   /** Machines the LiveStore knows online: never listed offline (POD-5798). */
@@ -110,6 +114,11 @@ export function poolHeaderSnapshot(pool: MobxPool): SidebarSnapshot {
   )
 }
 
+/** The whole shared list, which the header counts from its mission's own rows (POD-281). Its rule
+ * is `needs-you.ts`'s, and is tested there. */
+export const listedNeeds = (pool: MobxPool): readonly string[] =>
+  needsYou(pool).entries.flatMap(({ issueId }) => issueId ?? [])
+
 export function legacyHeaderSnapshot(
   store: Store<PodiumClientApi>,
   inputs: HeaderCheckInputs,
@@ -126,6 +135,7 @@ export function legacyHeaderSnapshot(
     }))
   const root = selectedMissionRoot(issues, sessions, store.selectedIssueId)
   const first = root ? buildFlightDeckRows(issues, sessions, root.id)[0] : undefined
+  const mission = new Set<string>(first ? [first.issue.id, ...first.descendantIds] : [])
   const aggregates = createHostSessionAggregatesSelector()(sessions)
   const working = sessions.filter((session) => session.agentKind !== 'shell' && worksNow(session))
   const history = inputs.history
@@ -156,7 +166,7 @@ export function legacyHeaderSnapshot(
       progress: missionProgress(issues, sessions, root?.id),
       live: first?.liveAgentCount ?? 0,
       working: first?.workingAgentCount ?? 0,
-      needs: first?.actionableCount ?? 0,
+      needs: inputs.needs?.filter((id) => mission.has(id)).length ?? 0,
     },
     history,
     lifecycle: inputs.lifecycle ?? null,
@@ -183,7 +193,7 @@ export function checkHeader(
   inputs: HeaderCheckInputs,
 ) {
   return compareSidebarSnapshots(
-    legacyHeaderSnapshot(store, inputs, pool.clock.current),
+    legacyHeaderSnapshot(store, { needs: listedNeeds(pool), ...inputs }, pool.clock.current),
     poolHeaderSnapshot(pool),
   )
 }

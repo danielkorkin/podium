@@ -134,7 +134,7 @@ export const SUPPORT_PROCEDURE_RULES: ReadonlyMap<string, SupportRule> = new Map
   ...reads('snoozes', ['list']),
   ...reads('telemetry', ['preview', 'state']),
   ...reads('updates', ['fleet', 'proposal']),
-  ...reads('usage', ['summary']),
+  ...reads('usage', ['history', 'summary']), // token counts; `history` is refused on a shared instance
   ...reads('workflows', ['bindings', 'get', 'list', 'prime', 'runs', 'status']),
   ...reads('workspace', ['limits']), // plan usage and limits (POD-8443): counts, no secrets
   // Queries that read a credential or a secret, or act beyond reading the workspace's records.

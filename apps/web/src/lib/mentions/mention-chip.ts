@@ -5,8 +5,8 @@
  */
 import { type IssueStatus, type Mention, parseMentionHref } from '@podium/model/browser'
 import { isValidElement, type ReactNode } from 'react'
-import { PriorityGlyph, StatusGlyph } from '@/features/issues/issue-glyphs'
 import { agentFleetTileTint, agentIconFor } from '@/lib/agent-tone'
+import { PriorityGlyph, StatusGlyph } from '@/lib/issue-glyphs'
 
 /** A mentioned task or session, as far as this device knows it. */
 export interface RefFacts {

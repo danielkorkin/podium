@@ -39,8 +39,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Spinner } from '@/components/ui/spinner'
+import { sizeLabel } from '@/lib/CloudChoices'
 import { cn } from '@/lib/utils'
-import { sizeLabel } from './CloudChoices'
 import { machineOptionLabel } from './machine-choices'
 import { SandboxStartLine } from './SandboxStartLine'
 

@@ -135,7 +135,8 @@ grep -q Podium "$WORK/headless/NOTICE" \
   || fail "extracted headless/NOTICE is empty or does not name Podium"
 [ -s "$WORK/headless/THIRD-PARTY-NOTICES.md" ] \
   || fail "extracted headless/THIRD-PARTY-NOTICES.md is empty"
-systemd_files="$(find "$WORK/headless/systemd" -mindepth 1 -maxdepth 1 -type f -printf '%f\n' | sort)"
+# Names without GNU find's -printf: the gate also runs on macOS.
+systemd_files="$(cd "$WORK/headless/systemd" && find . -mindepth 1 -maxdepth 1 -type f | sed 's|^\./||' | sort)"
 [ "$systemd_files" = podium.service ] \
   || fail "headless/systemd must contain exactly podium.service (got: ${systemd_files:-none})"
 grep -q '\[Unit\]' "$WORK/headless/systemd/podium.service" \
@@ -267,7 +268,7 @@ case "$file_cli" in
 esac
 # Size floor: a bundled Bun runtime is tens of megabytes. A stub that satisfies every
 # string check above cannot satisfy this one.
-size="$(stat -c%s "$CLI")"
+size="$(wc -c < "$CLI" | tr -d ' ')"
 [ "$size" -ge 20000000 ] \
   || fail "shipped podium-cli is only $size bytes — far too small to embed the Bun runtime"
 pass "shipped podium-cli is $EXPECT_FORMAT $EXPECT_ARCH, $size bytes"

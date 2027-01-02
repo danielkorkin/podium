@@ -37,10 +37,13 @@ export function opencodeStoreDir(home: string): string {
  * for a release that is rolled back to, for another instance still on an old release, and for an
  * OpenCode process that is running and closes its store by that path.
  *
- * Files are hard-linked, so a store that a process has open stays the same file, with its write
- * ahead log and its locks. One file that cannot be read never stops an update: it is moved aside as
- * it is. Any other failure throws, saying what to do, with every store back at its old path, so no
- * store is ever left in the old program once this returns.
+ * The folder moves whole when nothing is at the new place yet, so a store that a process has open
+ * stays the same file, with its write ahead log and its locks. Otherwise its files are hard-linked
+ * one by one. That keeps an open store too, except on macOS: Apple's SQLite fails every call on a
+ * file that was linked or renamed while open, and that OpenCode has to be started again. One file
+ * that cannot be read never stops an update: it is moved aside as it is. Any other failure throws,
+ * saying what to do, with every store back at its old path, so no store is ever left in the old
+ * program once this returns.
  */
 export function rescueOpencodeStores(
   programDir: string,
@@ -112,7 +115,10 @@ function takeOver(from: string, place: string, target: string, aside: string): v
   mkdirSync(target, { recursive: true })
   accessSync(target, constants.W_OK | constants.X_OK)
   const moving = `${place}.moving`
-  if (from !== moving) renameSync(from, moving)
+  if (from !== moving) {
+    if (moveWhole(from, place, target)) return
+    renameSync(from, moving)
+  }
   try {
     // Again while the previous daemon, still running, has added one in between.
     const taken = new Set<string>()
@@ -141,6 +147,31 @@ function takeOver(from: string, place: string, target: string, aside: string): v
   }
 }
 
+/** False when something is at the new place already, or it is on another filesystem. */
+function moveWhole(from: string, place: string, target: string): boolean {
+  const names = readdirSync(from)
+  // A sidecar without its store is left behind, which only the move by file does.
+  if (names.some((name) => SIDECARS.some((end) => strayed(name, end, names)))) return false
+  // Before the move: a run that is cut off after it knows by this folder that links are missing.
+  mkdirSync(`${place}.done`, { recursive: true })
+  try {
+    renameSync(from, target)
+  } catch {
+    return false
+  }
+  fsyncPath(target)
+  fsyncPath(dirname(target))
+  log.info('moved the OpenCode conversations out of the program folder', {
+    from: place,
+    to: target,
+    stores: names.filter((name) => !SIDECARS.some((end) => name.endsWith(end))).length,
+  })
+  return true
+}
+
+const strayed = (name: string, end: string, names: string[]): boolean =>
+  name.endsWith(end) && !names.includes(name.slice(0, -end.length))
+
 function takeStore(from: string, name: string, parts: string[], target: string, aside: string) {
   const source = join(from, name)
   const note = source + NOTE
@@ -153,7 +184,8 @@ function takeStore(from: string, name: string, parts: string[], target: string, 
     if (!['EACCES', 'EPERM', 'EIO'].includes((err as { code?: string }).code ?? '')) throw err
     mkdirSync(aside, { recursive: true })
     const kept = freePlace(aside, name)
-    for (const end of parts) renameSync(existsSync(source + end) ? source + end : to + end, kept + end)
+    for (const end of parts)
+      renameSync(existsSync(source + end) ? source + end : to + end, kept + end)
     for (const end of parts) rmSync(to + end, { force: true })
     rmSync(note)
     log.error('an OpenCode conversation cannot be read; it is moved aside unchanged', { kept, err })

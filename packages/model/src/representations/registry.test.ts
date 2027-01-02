@@ -5,6 +5,7 @@ import { asMatrixRowId } from '../annotations/ownership'
 import { HandoffManifest, HandoffManifestV1, HandoffManifestV2 } from '../entities/handoff'
 import { IssueGraphNode, OrphanIssue } from '../entities/issue'
 import { SessionMeta } from '../entities/session'
+import { SessionRoleField } from '../entities/session-role'
 import { IssueIdentity } from '../fields/issue'
 import { SessionDelegation } from '../identity/delegation'
 import {
@@ -240,6 +241,16 @@ describe('the live registry', () => {
     expect(
       check(z.object({ delegation: z.object({ grantedScope: z.string() }).optional() })),
     ).toHaveLength(1)
+  })
+
+  it('accepts only the session kind as a role, while rejecting any other role', () => {
+    const check = (schema: z.ZodTypeAny) =>
+      representationViolations([{ ...valid, schema }], OWNERSHIP_MATRIX_INDEX).filter(
+        (finding) => finding.kind === 'capability-snapshot',
+      )
+    expect(check(z.object({ role: SessionRoleField.optional() }))).toEqual([])
+    expect(check(z.object({ role: z.string().optional() }))).toHaveLength(1)
+    expect(check(z.object({ member: z.object({ role: SessionRoleField }) }))).toHaveLength(1)
   })
 
   it('carries NO serialized effective-capability snapshot and NO instance partition', () => {

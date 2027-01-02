@@ -6,7 +6,7 @@ import { referenceView } from '@podium/client-graph/issue-reference'
 import type { JSX } from 'react'
 import { memo, useCallback, useLayoutEffect } from 'react'
 import { useWorklistPoolProjection } from '@/app/store-worklist-pool'
-import { StatusGlyph, UnknownRefGlyph } from '@/features/issues/issue-glyphs'
+import { StatusGlyph, UnknownRefGlyph } from '@/lib/issue-glyphs'
 import { cn } from '@/lib/utils'
 
 function unavailable(ref: string, loading = false): IssueReferenceView {

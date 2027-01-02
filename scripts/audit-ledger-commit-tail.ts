@@ -219,6 +219,62 @@ const COMMIT_SITE_ROSTER: ReadonlyMap<string, RosterEntry> = new Map([
     },
   ],
   [
+    'apps/server/src/modules/away/away-mode.ts',
+    {
+      sites: 4,
+      disposition:
+        "The away watch's writes, all rows: it fails messages to a removed overseer, sets a session's desired state, ends a time away that reached its end (the decision and the switch in one write), and clears the choices of one time away. The callers use the returned verdict only; no live state is installed on return.",
+    },
+  ],
+  [
+    'apps/server/src/modules/issues/conflict-hand-over.ts',
+    {
+      sites: 1,
+      disposition:
+        'Records on the failed git effect which session its conflict was handed to. A lost revision race refuses after the commit; no live state is installed on return.',
+    },
+  ],
+  [
+    'apps/server/src/modules/issues/registry.ts',
+    {
+      sites: 2,
+      disposition:
+        'Revoking a monitor command and testing a monitor write monitor, subscription and notice rows; the handlers return the ids and install no live state.',
+    },
+  ],
+  [
+    'apps/server/src/modules/issues/tests-run-command.ts',
+    {
+      sites: 1,
+      disposition:
+        'The end of a tests.run machine command saves the run on its issue; no live state is installed on return.',
+    },
+  ],
+  [
+    'apps/server/src/modules/messages/characterization-support.ts',
+    {
+      sites: 1,
+      disposition:
+        "Test support: commits a person's last-sent time as the synced record it is; no product projection is installed.",
+    },
+  ],
+  [
+    'apps/server/src/test-support/away-fixture.ts',
+    {
+      sites: 1,
+      disposition:
+        'Test-support away fixture: commits preference rows as the server writes them; no product projection is installed.',
+    },
+  ],
+  [
+    'apps/server/src/test-support/api-process-proof/route-fixtures.ts',
+    {
+      sites: 1,
+      disposition:
+        'Test-support API-proof fixture: enrols the cloud machine its routes act on; no product projection is installed.',
+    },
+  ],
+  [
     'apps/server/src/modules/issues/service/mail.ts',
     {
       sites: 2,
@@ -253,9 +309,9 @@ const COMMIT_SITE_ROSTER: ReadonlyMap<string, RosterEntry> = new Map([
   [
     'apps/server/src/modules/approvals/service.ts',
     {
-      sites: 2,
+      sites: 3,
       disposition:
-        'Approval request and decision write effect rows, then append durable issue events and denial mail through the writer; no live state is installed on return. Settlement of a machine operation lives in approvals/machine-operations.ts.',
+        "Approval requests (an agent's own, and one the server asks a person for a session) and the decision write effect rows, then append durable issue events and denial mail through the writer; no live state is installed on return. Settlement of a machine operation lives in approvals/machine-operations.ts.",
     },
   ],
   [
@@ -482,9 +538,9 @@ const COMMIT_SITE_ROSTER: ReadonlyMap<string, RosterEntry> = new Map([
   [
     'apps/server/src/modules/issue-session-rows.ts',
     {
-      sites: 3,
+      sites: 4,
       disposition:
-        'MOVED from modules/issue-session-lifecycle.ts [POD-3366]: delete and restore write session rows plus the issue plan in one commit and defer the plan broadcast through afterCommit; no live state is installed on return. The third releases input queued for stopped sessions when their issue ends: queue and message rows only.',
+        'MOVED from modules/issue-session-lifecycle.ts [POD-3366]: delete and restore write session rows plus the issue plan in one commit and defer the plan broadcast through afterCommit; no live state is installed on return. The third releases input queued for stopped sessions when their issue ends: queue and message rows only. The fourth parks the sessions of an issue put away: desired-state rows only.',
     },
   ],
   [
@@ -730,7 +786,7 @@ const COMMIT_SITE_ROSTER: ReadonlyMap<string, RosterEntry> = new Map([
   [
     'apps/server/src/test-support/api-process-proof/seed-records.ts',
     {
-      sites: 5,
+      sites: 7,
       disposition:
         'Test-support API-proof fixture seeding only: each commit writes fixture sessions, issues, effects or repos; no product projection is installed.',
     },

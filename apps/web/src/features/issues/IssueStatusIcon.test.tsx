@@ -1,9 +1,9 @@
 import { ALL_ISSUE_STATUSES } from '@podium/model'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { StageGlyph } from '@/lib/issue-glyphs'
 import { readAppStyles } from '@/test-support/app-styles'
 import { IssueStatusIcon } from './IssueStatusIcon'
-import { StageGlyph } from './issue-glyphs'
 
 const styles = readAppStyles()
 

@@ -44,6 +44,8 @@ L1 — wire / commands / contracts
                                 deps: @podium/model
   @podium/commands              browser-safe
                                 deps: @podium/model, @podium/protocol
+  @podium/identity-oauth        node-only, host capability — importable only by @podium/identity
+                                deps: nothing — this is the leaf
   @podium/issue-client          node-only
                                 deps: @podium/commands, @podium/model, @podium/protocol
   @podium/mobx-helpers          browser-safe
@@ -55,7 +57,7 @@ L2 — kernels / ports
   @podium/harness               neutral, host capability — importable only by @podium/cli, @podium/daemon, @podium/mobile, scripts/
                                 deps: @podium/commands, @podium/logger, @podium/model, @podium/protocol, @podium/runtime
   @podium/identity              node-only
-                                deps: @podium/model
+                                deps: @podium/identity-oauth, @podium/model
   @podium/pty                   node-only, host capability — importable only by @podium/daemon, scripts/
                                 deps: @podium/logger, @podium/model, @podium/protocol, @podium/runtime
   @podium/runtime               neutral

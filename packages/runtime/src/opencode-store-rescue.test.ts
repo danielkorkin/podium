@@ -140,6 +140,8 @@ describe('rescueOpencodeStores', () => {
   })
 
   it('counts as failed when only some could be moved, and the next try takes them all', () => {
+    // Something is there already, so the files move one by one.
+    store(stores, 'z.db', 'Z')
     // The name of the third leaves no room for the note about it.
     const third = `c${'c'.repeat(249)}.db`
     for (const name of ['a.db', 'b.db', third, 'd.db', 'e.db'])
@@ -148,7 +150,7 @@ describe('rescueOpencodeStores', () => {
     oldReleaseSwaps()
     expect(() => rescueOpencodeStores(program, home)).toThrow(/update again/)
     // 0.4.0 is put back and finds every conversation where it left it; one of them goes on.
-    expect(readdirSync(stores)).toEqual([])
+    expect(readdirSync(stores)).toEqual(['z.db'])
     expect(readdirSync(join(old, 'opencode')).sort()).toEqual(
       ['a.db', 'a.db-wal', 'b.db', third, 'd.db', 'e.db'].sort(),
     )
@@ -164,6 +166,7 @@ describe('rescueOpencodeStores', () => {
       'c.db',
       'd.db',
       'e.db',
+      'z.db',
     ])
     expect(read(stores, 'a.db-wal')).toBe('A wal, longer')
   })
@@ -223,7 +226,9 @@ describe('rescueOpencodeStores', () => {
     store(join(program, 'opencode'), 'a.db', 'A')
     oldReleaseSwaps()
     writeFileSync(stores, 'a file where the folder must go')
-    expect(() => rescueOpencodeStores(program, home)).toThrow(/folder you can write to.*update again/)
+    expect(() => rescueOpencodeStores(program, home)).toThrow(
+      /folder you can write to.*update again/,
+    )
     expect(read(old, 'opencode/a.db')).toBe('A')
   })
 

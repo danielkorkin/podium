@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { CloudContext } from '@/features/machines/cloud-place'
+import { CloudContext } from '@/lib/cloud-place'
 import { useSettingsTrpc } from '../stable-access'
 import { SwitchRow } from './shared'
 
