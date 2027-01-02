@@ -7,7 +7,7 @@ import {
   principalShortName,
   type SessionIssueOutcome,
 } from '@podium/client-core/values'
-import type { SessionId } from '@podium/model/browser'
+import { type SessionId, splitMessageContext, withoutMentionLinks } from '@podium/model/browser'
 import { SWITCH_TRACE_MARKS } from '@podium/protocol'
 import { useVoiceInput } from '@podium/terminal-client-react'
 import { ArrowDownToLine } from 'lucide-react'
@@ -320,7 +320,11 @@ export function ChatView(props: ChatViewProps): JSX.Element {
     return (
       <div className="flex min-h-0 flex-1 flex-col" data-chat-loading>
         {props.initialPendingText && (
-          <div className="transcript-pending">{props.initialPendingText}</div>
+          <div className="transcript-pending">
+            {withoutMentionLinks(
+              splitMessageContext(props.initialPendingText)?.body ?? props.initialPendingText,
+            )}
+          </div>
         )}
       </div>
     )

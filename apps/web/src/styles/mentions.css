@@ -1,0 +1,116 @@
+/* ── MENTIONS [POD-280] ──────────────────────────────────────────────────────
+   A named model, harness, thinking level, priority, branch, task or session,
+   as a chip that sits on the text's own line: in the New task box and in every
+   message that carries one. Sized in em, so it follows the text around it. */
+.mention-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36em;
+  max-width: 100%;
+  padding: 0 0.48em 0 0.28em;
+  border: 1px solid var(--hairline-bar);
+  border-radius: 0.42em;
+  background: color-mix(in srgb, var(--text-strong) 4%, transparent);
+  color: var(--text-strong);
+  font-weight: 500;
+  line-height: 1.36;
+  white-space: nowrap;
+  /* The label gives the chip its baseline, so its words stand on the line of the text. */
+  vertical-align: baseline;
+}
+.mention-chip[data-mention="branch"] .mention-label {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  line-height: 1.581;
+}
+.mention-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-dim);
+}
+.mention-mark svg {
+  display: block;
+  width: 0.84em;
+  height: 0.84em;
+}
+.mention-glyph {
+  display: inline-flex;
+}
+.mention-tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.12em;
+  height: 1.12em;
+  border-width: 1px;
+  border-style: solid;
+  border-radius: 0.28em;
+  font-size: 1em;
+}
+.mention-tile svg {
+  width: 0.74em;
+  height: 0.74em;
+}
+.mention-label {
+  align-self: baseline;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── THE FIELD THEY ARE WRITTEN IN ─────────────────────────────────────────── */
+.mention-field .cm-editor {
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  outline: none;
+}
+.mention-field .cm-editor .cm-scroller {
+  overflow-x: hidden;
+  overflow-y: auto;
+  font-family: inherit;
+  line-height: inherit;
+}
+.mention-field .cm-editor .cm-content {
+  padding: 0;
+  outline: none;
+  overflow-wrap: anywhere;
+}
+.mention-field .cm-editor .cm-line {
+  padding: 0;
+}
+.mention-field .cm-editor .cm-placeholder {
+  color: var(--text-dim);
+}
+.mention-field .cm-editor .cm-cursor {
+  border-left: 1.5px solid var(--text-strong);
+}
+.mention-field .cm-editor .cm-selectionBackground,
+.mention-field .cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground {
+  background: color-mix(in srgb, var(--primary) 28%, transparent);
+}
+.mention-field .mention-chip {
+  cursor: pointer;
+  transition:
+    border-color var(--motion-press) var(--motion-ease-out),
+    background-color var(--motion-press) var(--motion-ease-out);
+}
+.mention-field .mention-chip:hover,
+.mention-field .mention-chip[data-open="true"] {
+  border-color: var(--border-strong);
+  background: color-mix(in srgb, var(--text-strong) 8%, transparent);
+}
+/* It set this launch: the control under the box shows the same value. */
+.mention-field .mention-chip[data-applied="true"] {
+  border-color: color-mix(in srgb, var(--primary) 55%, transparent);
+  background: color-mix(in srgb, var(--primary) 11%, transparent);
+}
+.mention-field .mention-typing {
+  color: var(--info-ink);
+}
+.mention-field .mention-bold {
+  font-weight: 650;
+}

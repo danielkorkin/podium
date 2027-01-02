@@ -72,9 +72,9 @@
     0 1px 2px color-mix(in srgb, var(--carve-drop) 40%, transparent);
 }
 
-/* Geist 18/30. Two lines at rest (`rows=2` plus this min-height), one more per
-   line written, capped at 60% of the window by `useColdStartPromptAutoGrow`,
-   which also hands the overflow to this element's own scrollbar. */
+/* Geist 18/30. Two lines at rest, one more per line written, and past 60% of the
+   window the text scrolls inside the box. The padding and the height are the
+   editable text's own, so a press anywhere in the box puts the caret in it. */
 .cold-start-input {
   min-height: calc(2 * 30px + 26px + 18px);
   padding: 26px 32px 18px;
@@ -82,11 +82,22 @@
   font-size: 18px;
   line-height: 30px;
   letter-spacing: -0.005em;
-  overflow-y: hidden;
   text-wrap: pretty;
 }
-.cold-start-input[data-capped="true"] {
-  overflow-y: auto;
+.cold-start-input.mention-field {
+  min-height: 0;
+  padding: 0;
+  text-wrap: wrap;
+}
+.cold-start-input.mention-field .cm-editor .cm-scroller {
+  max-height: 60dvh;
+}
+.cold-start-input.mention-field .cm-editor .cm-content {
+  min-height: calc(2 * 30px + 26px + 18px);
+  padding: 26px 32px 18px;
+}
+.cold-start-input[data-disabled="true"] {
+  opacity: 0.6;
 }
 
 .cold-start-foot {

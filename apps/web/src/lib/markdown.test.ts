@@ -47,6 +47,23 @@ describe('renderMarkdown', () => {
     expect(html).toContain('href="https://e.com"')
   })
 
+  it('draws a mention as a chip, and never as a link (POD-280)', () => {
+    setKnownRefPrefixes(['POD'])
+    const box = document.createElement('div')
+    box.innerHTML = renderMarkdown(
+      'Use [Opus 5.5 · high](mention:model/claude-code/claude-opus-5-5/high) on [fix/POD-12](mention:branch/fix%2FPOD-12) and [x](mention:nonsense)',
+    )
+    const chips = [...box.querySelectorAll<HTMLElement>('.mention-chip')]
+    expect(chips.map((chip) => [chip.dataset.mention, chip.textContent])).toEqual([
+      ['model', 'Opus 5.5 · high'],
+      ['branch', 'fix/POD-12'],
+    ])
+    expect(chips[0]!.querySelector('.mention-tile svg path')).not.toBeNull()
+    expect(box.querySelector('a[href]')).toBeNull()
+    expect(renderReadoutMarkdown('[Opus](mention:agent/claude-code)')).toContain('Opus')
+    setKnownRefPrefixes([])
+  })
+
   it('opens external links in a new tab with a safe rel', () => {
     const html = renderMarkdown('[x](https://e.com)')
     expect(html).toContain('target="_blank"')

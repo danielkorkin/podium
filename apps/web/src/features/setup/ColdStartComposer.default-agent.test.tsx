@@ -7,6 +7,7 @@ import { draftLaunchEffect } from '@podium/client-core'
 import { asIssueId, asMachineId, asSessionId } from '@podium/model'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { typePrompt } from '@/test-support/prompt-field'
 import { ColdStartComposer } from './ColdStartComposer'
 
 const machineId = asMachineId('machine-a')
@@ -314,9 +315,7 @@ describe('cold-start run mode: Chat or CLI (POD-7516)', () => {
     publishDrivers([terminal, server, second])
     await waitFor(() => expect(runChip().textContent).toContain('Chat'))
     expect(runChip().textContent).not.toContain('opencode')
-    fireEvent.change(screen.getByLabelText('What do you want to work on?'), {
-      target: { value: 'Start a chat task' },
-    })
+    typePrompt('Start a chat task')
     fireEvent.click(screen.getByTestId('cold-start-launch'))
     expect(store.spawnDraftAgent).toHaveBeenLastCalledWith(
       expect.objectContaining({

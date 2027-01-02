@@ -483,13 +483,40 @@ export const useClientRuntime = () => ({})
 export const useCommands = () => ({
   machines: { rename: noop, setUpdateChannel: noop },
   preferences: { setPreferences: client.setPreferences },
+  github,
   // The planned agent and a session row (`agent-rules-entry.tsx`).
   issues: { update: noop },
   sessions: { rename: noop },
   automations: { setSubscriptionEnabled: noop, removeSubscription: noop },
 })
-export const useModelCatalog = () => ({})
-export const useModelCatalogState = () => ({ catalog: {}, status: 'unavailable' })
+/** With `?mentions`: what the New task box's machine can run (POD-280). */
+const models = params.has('mentions')
+  ? {
+      'claude-code': [
+        { value: 'claude-opus-5-5', label: 'Opus 5.5', efforts: ['low', 'medium', 'high', 'max'] },
+        { value: 'claude-sonnet-5-5', label: 'Sonnet 5.5', efforts: ['low', 'medium', 'high'] },
+        { value: 'claude-haiku-5-5', label: 'Haiku 5.5' },
+      ],
+      codex: [
+        { value: 'gpt-6.1-sol', label: 'GPT-6.1 Sol', efforts: ['low', 'medium', 'high', 'max'] },
+      ],
+      grok: [{ value: 'grok-5', label: 'Grok 5', efforts: ['low', 'high'] }],
+    }
+  : {}
+export const useModelCatalog = () => models
+export const useModelCatalogState = () => ({
+  catalog: models,
+  status: params.has('mentions') ? 'ready' : 'unavailable',
+})
+const github = {
+  branches: async () => ({
+    branches: ['main', 'issue/41-comparison-layout', 'fix/inbox-read-state'].map((name) => ({
+      name,
+      worktreePath: name === 'main' ? '/workspace/podium' : null,
+    })),
+    more: false,
+  }),
+}
 export const useHarnessDescriptors = () => ({ served: undefined, status: 'unavailable' })
 const updates = {
   fleet: {

@@ -6,6 +6,7 @@ import { asIssueId, asMachineId, asSessionId } from '@podium/model'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { modelCatalogFixture } from '@/test-support/model-catalog-mock'
+import { typePrompt } from '@/test-support/prompt-field'
 import { ColdStartComposer } from './ColdStartComposer'
 
 const a = asMachineId('machine-a')
@@ -209,9 +210,7 @@ describe('desktop last launched pair', () => {
     await choosePill('Model', 'Auto')
     await expectPair('auto', 'auto')
     expect(pairWrites()).toHaveLength(1)
-    fireEvent.change(screen.getByLabelText('What do you want to work on?'), {
-      target: { value: 'Start with Auto' },
-    })
+    typePrompt('Start with Auto')
     fireEvent.click(screen.getByTestId('cold-start-launch'))
     expect(JSON.parse(uiValues.get(LAST_LAUNCH_PICK_KEY)!)).toEqual({
       [a]: { 'claude-code': { model: 'auto', effort: 'auto' } },

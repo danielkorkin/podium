@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanCodexTitle } from './discovery.js'
+import { cleanCodexTitle, codexPromptTitle } from './discovery.js'
 
 describe('cleanCodexTitle', () => {
   it('keeps a short prompt as-is and collapses whitespace', () => {
@@ -27,5 +27,13 @@ describe('cleanCodexTitle', () => {
     // The kept head is a prefix of the original and ends at a word boundary.
     expect(runon.startsWith(head)).toBe(true)
     expect(runon[head.length]).toBe(' ')
+  })
+
+  it('reads past the context a mention adds, and shows its label (POD-280)', () => {
+    const message =
+      '[PODIUM CONTEXT]\nfacts\n[/PODIUM CONTEXT]\n\nCheck with [GPT-6.1 Sol · max](mention:model/codex/gpt-6.1-sol/max)'
+    expect(
+      codexPromptTitle({ type: 'event_msg', payload: { type: 'user_message', message } }),
+    ).toBe('Check with GPT-6.1 Sol · max')
   })
 })

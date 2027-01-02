@@ -27,6 +27,7 @@ import { asIssueId, asMachineId, asMutationId, asSessionId } from '@podium/model
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readAppStyles } from '@/test-support/app-styles'
+import { promptBox, promptText, promptView, typePrompt } from '@/test-support/prompt-field'
 import { ColdStartComposer } from './ColdStartComposer'
 
 const styles = readAppStyles()
@@ -143,8 +144,6 @@ afterEach(() => {
   start.mockReset()
 })
 
-const field = (): HTMLTextAreaElement =>
-  screen.getByLabelText('What do you want to work on?') as HTMLTextAreaElement
 const launch = (): HTMLButtonElement => screen.getByTestId('cold-start-launch') as HTMLButtonElement
 
 function seedDraft(over: Record<string, unknown>): void {
@@ -161,8 +160,7 @@ function seedDraft(over: Record<string, unknown>): void {
 describe('the new task box', () => {
   it('asks the question and offers no way to fold it', () => {
     render(<ColdStartComposer first={false} />)
-    expect(field().getAttribute('placeholder')).toBe('What should change, and why?')
-    expect(field().getAttribute('rows')).toBe('2')
+    expect(promptBox().textContent).toBe('What should change, and why?')
     expect(screen.queryByTestId('cold-start-collapse')).toBeNull()
   })
 
@@ -172,9 +170,9 @@ describe('the new task box', () => {
     // Quiet secondary face while empty; the filled primary once there is text.
     expect(launch().dataset.quiet).toBe('true')
     expect(launch().title).toMatch(/with no prompt/)
-    fireEvent.change(field(), { target: { value: 'Fix it' } })
+    typePrompt('Fix it')
     expect(launch().dataset.quiet).toBeUndefined()
-    fireEvent.change(field(), { target: { value: '' } })
+    typePrompt('')
     fireEvent.click(launch())
 
     expect(spawnDraftAgent).toHaveBeenCalledWith(
@@ -191,7 +189,7 @@ describe('the new task box', () => {
 
   it('starts a draft session with the written prompt', () => {
     render(<ColdStartComposer first={false} />)
-    fireEvent.change(field(), { target: { value: 'Fix the flaky test' } })
+    typePrompt('Fix the flaky test')
     fireEvent.click(launch())
 
     expect(spawnDraftAgent).toHaveBeenCalledWith(
@@ -203,7 +201,7 @@ describe('the new task box', () => {
   it('tells the overlay a launch went out', () => {
     const onLaunched = vi.fn()
     render(<ColdStartComposer first={false} onLaunched={onLaunched} />)
-    fireEvent.change(field(), { target: { value: 'Fix the flaky test' } })
+    typePrompt('Fix the flaky test')
     fireEvent.click(launch())
     expect(onLaunched).toHaveBeenCalledTimes(1)
   })
@@ -211,21 +209,21 @@ describe('the new task box', () => {
   it('comes back holding the persisted sentence', () => {
     seedDraft({ title: 'Half a thought' })
     render(<ColdStartComposer first={false} />)
-    expect(field().value).toBe('Half a thought')
+    expect(promptText()).toBe('Half a thought')
   })
 
   it('takes focus when the overlay opens it', () => {
     seedDraft({ title: 'Half a thought' })
     render(<ColdStartComposer first={false} autoFocus />)
-    expect(document.activeElement).toBe(field())
-    expect(field().selectionStart).toBe('Half a thought'.length)
+    expect(document.activeElement).toBe(promptBox())
+    expect(promptView().state.selection.main.head).toBe('Half a thought'.length)
   })
 
   // WHITESPACE IS NOT A PROMPT. It takes the same promptless path as an
   // untouched box.
   it('treats a box holding only spaces as promptless', () => {
     render(<ColdStartComposer first={false} />)
-    fireEvent.change(field(), { target: { value: '   ' } })
+    typePrompt('   ')
     expect(launch().disabled).toBe(false)
 
     fireEvent.click(launch())
@@ -256,15 +254,15 @@ describe('the new task box', () => {
 describe('the seed a sidebar button writes', () => {
   it('reaches a composer that is already on screen', async () => {
     render(<ColdStartComposer first={false} />)
-    fireEvent.focus(field())
-    fireEvent.change(field(), { target: { value: 'Half a thought' } })
-    expect(field().value).toBe('Half a thought')
+    fireEvent.focus(promptBox())
+    typePrompt('Half a thought')
+    expect(promptText()).toBe('Half a thought')
 
     // Exactly what `startNewTask` does: rewrite the key from outside.
     seedDraft({ title: '' })
     for (const listener of uiListeners) listener(new Set([FIRST_TASK_ACTIVATION_DRAFT_KEY]))
 
-    await waitFor(() => expect(field().value).toBe(''))
+    await waitFor(() => expect(promptText()).toBe(''))
   })
 
   it('carries the project the button named', async () => {
@@ -285,7 +283,8 @@ describe('a retry in flight', () => {
     seedDraft({ title: 'Fix the flaky test', pendingIssueId: 'issue-half-made' })
     render(<ColdStartComposer first={false} />)
 
-    expect(field().disabled).toBe(true)
+    expect(promptBox().getAttribute('contenteditable')).toBe('false')
+    expect(promptBox().getAttribute('aria-disabled')).toBe('true')
     expect(launch().getAttribute('aria-label')).toBe('Retry starting work')
   })
 
@@ -335,7 +334,7 @@ describe('the launch chooses the panel surface', () => {
 
   it('opens the chat on the optimistic session a written prompt started', () => {
     render(<ColdStartComposer first={false} />)
-    fireEvent.change(field(), { target: { value: 'Fix the flaky test' } })
+    typePrompt('Fix the flaky test')
     fireEvent.click(launch())
 
     expect(setPanelMode).toHaveBeenCalledWith('session-new', 'chat')
@@ -346,7 +345,7 @@ describe('the launch chooses the panel surface', () => {
 
   it('does not wait for a replicated session before choosing chat', () => {
     render(<ColdStartComposer first={false} />)
-    fireEvent.change(field(), { target: { value: 'Fix the flaky test' } })
+    typePrompt('Fix the flaky test')
     fireEvent.click(launch())
 
     expect(focusIssueSession).not.toHaveBeenCalled()
@@ -355,32 +354,15 @@ describe('the launch chooses the panel surface', () => {
 })
 
 /* Happy DOM has no layout engine, so assert the rules that carry the resting
- * height and the overflow, and drive the sizing hook with stubbed metrics. */
+ * height and the overflow. */
 describe('the prompt grows with the text', () => {
-  it('rests two Geist 18/30 lines tall and scrolls only once capped', () => {
-    expect(styles).toMatch(/\.cold-start-input\s*\{[^}]*min-height:\s*calc\(2 \* 30px/)
+  it('rests two Geist 18/30 lines tall and scrolls past 60% of the window', () => {
+    expect(styles).toMatch(
+      /\.cold-start-input\.mention-field \.cm-editor \.cm-content\s*\{[^}]*min-height:\s*calc\(2 \* 30px/,
+    )
     expect(styles).toMatch(/\.cold-start-input\s*\{[^}]*line-height:\s*30px/)
-    expect(styles).toMatch(/\.cold-start-input\[data-capped="true"\]\s*\{[^}]*overflow-y:\s*auto/)
-  })
-
-  it('grows with the draft, then caps at 60% of the window and scrolls', () => {
-    render(<ColdStartComposer first />)
-    const textarea = field()
-    let contentHeight = 420
-    Object.defineProperty(textarea, 'offsetHeight', { configurable: true, get: () => 104 })
-    Object.defineProperty(textarea, 'scrollHeight', {
-      configurable: true,
-      get: () => contentHeight,
-    })
-    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 1000 })
-
-    fireEvent.change(textarea, { target: { value: 'A prompt that fits' } })
-    expect(textarea.style.height).toBe('420px')
-    expect(textarea.dataset.capped).toBe('false')
-
-    contentHeight = 900
-    fireEvent.change(textarea, { target: { value: 'A much longer prompt that fills the window' } })
-    expect(textarea.style.height).toBe('600px')
-    expect(textarea.dataset.capped).toBe('true')
+    expect(styles).toMatch(
+      /\.cold-start-input\.mention-field \.cm-editor \.cm-scroller\s*\{[^}]*max-height:\s*60dvh/,
+    )
   })
 })

@@ -1,6 +1,7 @@
 import { readFile, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { createLogger } from '@podium/logger'
+import { splitMessageContext, withoutMentionLinks } from '@podium/model'
 import {
   contentToText,
   dateField,
@@ -11,6 +12,11 @@ import {
   stringField,
 } from '../../discovery/jsonl.js'
 import { canonicalPath, listFilesRecursive, pathExists } from '../../discovery/paths.js'
+import {
+  type CodexStateMetadataResult,
+  type CodexThreadMetadata,
+  createTimedCodexStateMetadataReader,
+} from '../../discovery/providers/codex-state.js'
 import type {
   AgentConversation,
   AgentConversationDiagnostic,
@@ -25,11 +31,6 @@ import type {
   ProviderSummaryResult,
 } from '../../discovery/types.js'
 import { AgentConversationLoadError } from '../../discovery/types.js'
-import {
-  type CodexStateMetadataResult,
-  type CodexThreadMetadata,
-  createTimedCodexStateMetadataReader,
-} from '../../discovery/providers/codex-state.js'
 import { codexRoots } from './roots.js'
 
 const log = createLogger('harness:discovery')
@@ -372,7 +373,9 @@ export function codexPromptTitle(record: unknown): string | undefined {
   if (!isRecord(record) || stringField(record, 'type') !== 'event_msg') return undefined
   const payload = codexPayload(record)
   if (stringField(payload, 'type') !== 'user_message') return undefined
-  return cleanCodexTitle(stringField(payload, 'message') ?? contentToText(payload.text_elements))
+  const text = stringField(payload, 'message') ?? contentToText(payload.text_elements)
+  // What the person typed: not the context Podium put in front, nor a mention's address.
+  return cleanCodexTitle(text && withoutMentionLinks(splitMessageContext(text)?.body ?? text))
 }
 
 /** The first human-typed prompt across `records`, condensed to a one-line title. */

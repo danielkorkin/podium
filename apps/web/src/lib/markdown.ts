@@ -1,7 +1,9 @@
+import { parseMentionHref } from '@podium/model/browser'
 import { anyRefMatcher, parseAnyRef, parsePodiumLink, soleRefToken } from '@podium/protocol'
 import DOMPurify, { type UponSanitizeAttributeHook } from 'dompurify'
 import { getKnownRefPrefixes, isKnownRefPrefix } from './markdown-references'
 import { renderMarkdownUnsafe } from './markdown-renderer'
+import { drawMentionLinks } from './mentions/mention-chip'
 import { classifyPodiumLink, internalPodiumTarget, systemBrowserPodiumHref } from './podium-link'
 
 /**
@@ -99,7 +101,8 @@ export function addCodeCopyButtons(html: string): string {
 }
 
 /**
- * Keep validated `podium:` navigation hrefs and inert file hrefs through DOMPurify. A global
+ * Keep validated `podium:` navigation hrefs, inert file hrefs and mentions (drawn as chips right
+ * after, POD-280) through DOMPurify. A global
  * URI-regexp override would also allow the scheme in image/form attributes;
  * the hook is deliberately limited to an anchor href that the shared parser
  * accepts, and is removed immediately after the synchronous sanitize call.
@@ -110,14 +113,15 @@ export function sanitizeMarkdownHtml(html: string): string {
     if (
       (/^podium:/i.test(event.attrValue) &&
         parsePodiumLink(event.attrValue)?.kind === 'internal') ||
-      FILE_HREF.test(event.attrValue)
+      FILE_HREF.test(event.attrValue) ||
+      parseMentionHref(event.attrValue) !== null
     ) {
       event.forceKeepAttr = true
     }
   }
   DOMPurify.addHook('uponSanitizeAttribute', keepPodiumHref)
   try {
-    return DOMPurify.sanitize(html, MARKDOWN_SANITIZE_CONFIG)
+    return drawMentionLinks(DOMPurify.sanitize(html, MARKDOWN_SANITIZE_CONFIG))
   } finally {
     DOMPurify.removeHook('uponSanitizeAttribute', keepPodiumHref)
   }
@@ -190,7 +194,7 @@ export function linkifyRefs(html: string): string {
   const textNodes: Text[] = []
   while (walker.nextNode()) textNodes.push(walker.currentNode as Text)
   for (const node of textNodes) {
-    if (node.parentElement?.closest('a, pre')) continue
+    if (node.parentElement?.closest('a, pre, .mention-chip')) continue
     const code = node.parentElement?.closest('code')
     if (code) {
       // Only a code span containing one plain ref becomes an unwrapped chip.

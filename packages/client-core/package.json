@@ -300,6 +300,11 @@
       "types": "./src/agent-models.ts",
       "import": "./src/agent-models.ts"
     },
+    "./new-task-mentions": {
+      "@podium/source": "./src/new-task-mentions.ts",
+      "types": "./src/new-task-mentions.ts",
+      "import": "./src/new-task-mentions.ts"
+    },
     "./new-task": {
       "@podium/source": "./src/new-task.ts",
       "types": "./src/new-task.ts",

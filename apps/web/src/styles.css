@@ -20,6 +20,7 @@
 @import './styles/diff.css';
 @import './styles/surfaces.css';
 @import './styles/new-task.css';
+@import './styles/mentions.css';
 @import './styles/notices.css';
 @import './styles/usage-ledger.css';
 @import './styles/flight-deck-full.css';

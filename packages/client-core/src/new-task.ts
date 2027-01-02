@@ -1,5 +1,5 @@
 import type { GitRepositoryWire, MachineFacts } from '@podium/model/browser'
-import { machinePathKey, preferredMachineChoices } from '@podium/model/browser'
+import { machinePathKey, preferredMachineChoices, withoutMentionLinks } from '@podium/model/browser'
 import {
   type ActivationAgentReadiness,
   AGENT_NOT_READY_COPY,
@@ -70,7 +70,7 @@ export const COORDINATOR_PROMPT =
 
 /** Words, as a person counts them: runs of non-space. */
 export function countWords(text: string): number {
-  const trimmed = text.trim()
+  const trimmed = withoutMentionLinks(text).trim()
   return trimmed ? trimmed.split(/\s+/).length : 0
 }
 

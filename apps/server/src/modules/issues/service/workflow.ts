@@ -22,7 +22,9 @@ import {
   type SessionId,
   type SessionMeta,
   spawnedByTag,
+  splitMessageContext,
   type UserId,
+  withoutMentionLinks,
 } from '@podium/model'
 import { formatIssueRef, type WorktreeGcObservation } from '@podium/protocol'
 import type { IssueWorkFolderPlan, IssueWorktreeWrite } from '@podium/protocol/daemon'
@@ -398,6 +400,11 @@ export class IssueGitWorkflowModule {
     if (!routing || !forUser) return undefined
     const row = await this.store.row(id)
     if (!row) return undefined
+    // The person's own words: not the context a mention adds, nor its address.
+    const words =
+      prompt === undefined
+        ? undefined
+        : withoutMentionLinks(splitMessageContext(prompt)?.body ?? prompt)
     const open = agentLeftOpen({
       agentProfileId: row.agentProfileId,
       agent: row.defaultAgent,
@@ -408,11 +415,11 @@ export class IssueGitWorkflowModule {
     const labels = await this.store.deps.store.issues.labelsOfIssues([row.id])
     return await routing.route({
       task: {
-        title: prompt === undefined ? row.title : promptTitle(prompt),
+        title: words === undefined ? row.title : promptTitle(words),
         type: row.type,
         labels: labels.get(row.id) ?? [],
         repoId: row.repoId,
-        description: prompt ?? row.description,
+        description: words ?? row.description,
         brief: row.brief,
       },
       userId: forUser,

@@ -175,6 +175,7 @@ export * from './identity/worktree'
 export * from './ids'
 export * from './machine-path'
 // The block the server types in front of a message, and how a reader finds it (POD-7777).
+export * from './mentions'
 export * from './message-context'
 // Every event a monitor may watch (POD-155).
 export * from './monitors/catalogue'

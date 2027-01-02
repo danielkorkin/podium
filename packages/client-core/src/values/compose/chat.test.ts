@@ -223,6 +223,14 @@ describe('operator prompts and the sticky continuation', () => {
       }),
     ).toBeNull()
     expect(messageContextOf({ role: 'user', text: 'plain' })).toBeNull()
+    // Files sent with it are typed as their paths, in front of the block (POD-280).
+    const path = '/home/p/.podium/uploads/s1/0b8f7f0e-3f0e-4c55-9d2e-0f6a6b9a1c11.png'
+    expect(
+      messageContextOf({
+        role: 'user',
+        text: `${path}\n[PODIUM CONTEXT]\nfacts\n[/PODIUM CONTEXT]\n\nLook at this`,
+      }),
+    ).toMatchObject({ context: 'facts', body: `${path}\nLook at this` })
   })
 
   it('respects an envelope whose operator half is empty', () => {

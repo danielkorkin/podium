@@ -25,6 +25,7 @@ import { TipContext } from '@/features/tips/tip-context'
 import type { TipEngine } from '@/features/tips/tip-engine'
 import type { TipMoment } from '@/features/tips/types'
 import { readAppStyles } from '@/test-support/app-styles'
+import { promptBox, promptText, typePrompt } from '@/test-support/prompt-field'
 import { ColdStartComposer } from './ColdStartComposer'
 
 const styles = readAppStyles()
@@ -296,10 +297,9 @@ describe('ColdStartComposer', () => {
 
   describe('Save for later', () => {
     const write = (value: string): void => {
-      fireEvent.change(screen.getByLabelText('What do you want to work on?'), { target: { value } })
+      typePrompt(value)
     }
-    const text = (): string =>
-      (screen.getByLabelText('What do you want to work on?') as HTMLTextAreaElement).value
+    const text = (): string => promptText()
 
     it('files the words as a task and starts nothing', async () => {
       create.mockResolvedValue({ id: 'iss_saved' })
@@ -411,9 +411,7 @@ describe('ColdStartComposer', () => {
     render(<ColdStartComposer first />)
 
     expect(screen.getByRole('heading', { name: /First task in podium/ })).toBeTruthy()
-    fireEvent.change(screen.getByLabelText('What do you want to work on?'), {
-      target: { value: 'Ship the new onboarding\nKeep the empty state subtle.' },
-    })
+    typePrompt('Ship the new onboarding\nKeep the empty state subtle.')
     fireEvent.click(screen.getByRole('button', { name: 'Model' }))
     fireEvent.click(screen.getByRole('button', { name: 'Effort' }))
     fireEvent.click(screen.getByRole('button', { name: 'Start task' }))
@@ -463,9 +461,7 @@ describe('ColdStartComposer', () => {
     })
     render(<ColdStartComposer first={false} />)
 
-    fireEvent.change(screen.getByLabelText('What do you want to work on?'), {
-      target: { value: 'Crash-safe launch' },
-    })
+    typePrompt('Crash-safe launch')
     fireEvent.click(screen.getByRole('button', { name: 'Start task' }))
 
     expect(spawnDraftAgent).toHaveBeenCalledTimes(1)
@@ -483,9 +479,7 @@ describe('ColdStartComposer', () => {
     })
     render(<ColdStartComposer first={false} />)
 
-    fireEvent.change(screen.getByLabelText('What do you want to work on?'), {
-      target: { value: 'Ship the new onboarding' },
-    })
+    typePrompt('Ship the new onboarding')
     fireEvent.click(screen.getByRole('button', { name: 'Start task' }))
 
     expect(setSelectedIssueId).toHaveBeenCalledWith(asIssueId('instant-issue'))
@@ -507,9 +501,7 @@ describe('ColdStartComposer', () => {
     })
     render(<ColdStartComposer first={false} />)
 
-    fireEvent.change(screen.getByLabelText('What do you want to work on?'), {
-      target: { value: 'Do not lose this request' },
-    })
+    typePrompt('Do not lose this request')
     fireEvent.click(screen.getByRole('button', { name: 'Start task' }))
 
     await waitFor(() => expect(screen.getByText(/Couldn't start the agent/)).toBeTruthy())
@@ -524,9 +516,7 @@ describe('ColdStartComposer', () => {
     cleanup()
     render(<ColdStartComposer first={false} />)
     expect(screen.getByText(/Couldn't start the agent/)).toBeTruthy()
-    expect(
-      (screen.getByLabelText('What do you want to work on?') as HTMLTextAreaElement).value,
-    ).toBe('Do not lose this request')
+    expect(promptText()).toBe('Do not lose this request')
     fireEvent.click(screen.getByRole('button', { name: 'Start task' }))
     expect(spawnDraftAgent).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -921,19 +911,16 @@ describe('ColdStartComposer', () => {
   it('counts words once the prompt has any', () => {
     render(<ColdStartComposer first={false} />)
     expect(screen.queryByTestId('cold-start-words')).toBeNull()
-    fireEvent.change(screen.getByLabelText('What do you want to work on?'), {
-      target: { value: 'Keep the cart  for\n24 hours' },
-    })
+    typePrompt('Keep the cart  for\n24 hours')
     expect(screen.getByTestId('cold-start-words').textContent).toBe('6 words')
   })
 
   /* POD-2079. The coordinator prompt is behind a link rather than on screen. */
   it('adds the coordinator prompt after what was written', () => {
     render(<ColdStartComposer first={false} />)
-    const field = screen.getByLabelText('What do you want to work on?') as HTMLTextAreaElement
-    fireEvent.change(field, { target: { value: 'Rebuild billing' } })
+    typePrompt('Rebuild billing')
     fireEvent.click(screen.getByRole('button', { name: 'Try adding a coordinator prompt' }))
-    expect(field.value).toBe(
+    expect(promptText()).toBe(
       'Rebuild billing\n\nThis is a complex epic. You are the designated coordinator. Organize your work accordingly. Check with me on key decisions.',
     )
     expect(screen.queryByTestId('cold-start-coordinator')).toBeNull()
@@ -978,8 +965,8 @@ describe('ColdStartComposer', () => {
 
     it('shows the demo without writing it into the draft, and restores the field', () => {
       const { moment } = renderWithTips(true)
-      const field = screen.getByLabelText('What do you want to work on?') as HTMLTextAreaElement
-      fireEvent.change(field, { target: { value: 'Half a thought' } })
+      const field = promptBox().closest<HTMLElement>('.mention-field')!
+      typePrompt('Half a thought')
       const stored = uiValues.get(FIRST_TASK_ACTIVATION_DRAFT_KEY)
       act(() => moment().cards[0]?.onShow?.())
       expect(screen.getByTestId('first-prompt-ghost')).toBeTruthy()
@@ -993,7 +980,7 @@ describe('ColdStartComposer', () => {
       })
       expect(screen.queryByTestId('first-prompt-ghost')).toBeNull()
       expect(field.dataset.ghosted).toBeUndefined()
-      expect(field.value).toBe('Half a thought')
+      expect(promptText()).toBe('Half a thought')
       expect(uiValues.get(FIRST_TASK_ACTIVATION_DRAFT_KEY)).toBe(stored)
       act(() => moment().cards[1]?.onHide?.())
       expect(screen.getByTestId('cold-start-coordinator').closest('p')?.style.visibility).toBe('')
@@ -1077,9 +1064,7 @@ describe('ColdStartComposer', () => {
         writes.mockClear()
         mounted.rerender(<ColdStartComposer first />)
         expect(writes).not.toHaveBeenCalled()
-        fireEvent.change(screen.getByLabelText('What do you want to work on?'), {
-          target: { value: 'Review the image' },
-        })
+        typePrompt('Review the image')
         expect(writes).toHaveBeenCalledTimes(1)
         expect(
           readFirstTaskDraft(uiValues.get(FIRST_TASK_ACTIVATION_DRAFT_KEY) ?? null).attachments,
@@ -1104,9 +1089,7 @@ describe('ColdStartComposer', () => {
     it('hands the held files to the task’s create while leaving its metadata to the agent', async () => {
       render(<ColdStartComposer first />)
 
-      fireEvent.change(screen.getByLabelText('What do you want to work on?'), {
-        target: { value: 'Match this mock' },
-      })
+      typePrompt('Match this mock')
       attach(new File(['bytes'], 'mock.png', { type: 'image/png' }))
       await waitForAttachment('mock.png')
       fireEvent.click(screen.getByRole('button', { name: 'Start task' }))
@@ -1130,9 +1113,7 @@ describe('ColdStartComposer', () => {
       })
       render(<ColdStartComposer first />)
 
-      fireEvent.change(screen.getByLabelText('What do you want to work on?'), {
-        target: { value: 'Review the attachment' },
-      })
+      typePrompt('Review the attachment')
       attach(new File(['bytes'], 'retry.png', { type: 'image/png' }))
       await waitForAttachment('retry.png')
       fireEvent.click(screen.getByRole('button', { name: 'Start task' }))
@@ -1155,9 +1136,7 @@ describe('ColdStartComposer', () => {
         }),
       })
       const mounted = render(<ColdStartComposer first />)
-      fireEvent.change(screen.getByLabelText('What do you want to work on?'), {
-        target: { value: 'Review the attachment' },
-      })
+      typePrompt('Review the attachment')
       attach(new File(['bytes'], 'retry.png', { type: 'image/png' }))
       await waitForAttachment('retry.png')
       const preview = screen.getByRole('img', { name: 'retry.png' }).getAttribute('src')
@@ -1169,9 +1148,7 @@ describe('ColdStartComposer', () => {
       await act(async () => fail(false))
       render(<ColdStartComposer first />)
       expect(screen.getByText(/Couldn't start the agent/)).toBeTruthy()
-      expect(
-        (screen.getByLabelText('What do you want to work on?') as HTMLTextAreaElement).value,
-      ).toBe('Review the attachment')
+      expect(promptText()).toBe('Review the attachment')
       expect(screen.getByRole('img', { name: 'retry.png' }).getAttribute('src')).toBe(preview)
       fireEvent.click(screen.getByRole('button', { name: 'Start task' }))
       expect(spawnDraftAgent.mock.calls[1]?.[0]).toEqual(first)
@@ -1209,9 +1186,7 @@ describe('ColdStartComposer', () => {
         }),
       })
       const mounted = render(<ColdStartComposer first />)
-      fireEvent.change(screen.getByLabelText('What do you want to work on?'), {
-        target: { value: 'Original prompt' },
-      })
+      typePrompt('Original prompt')
       attach(new File(['old bytes'], 'old.png', { type: 'image/png' }))
       await waitForAttachment('old.png')
       expect(screen.getByRole('img', { name: 'old.png' })).toBeTruthy()
@@ -1221,9 +1196,7 @@ describe('ColdStartComposer', () => {
 
       render(<ColdStartComposer first />)
       fireEvent.click(screen.getByRole('button', { name: 'Remove old.png' }))
-      fireEvent.change(screen.getByLabelText('What do you want to work on?'), {
-        target: { value: 'Newer prompt' },
-      })
+      typePrompt('Newer prompt')
       if (replacement) {
         attach(new File(['new bytes'], 'new.png', { type: 'image/png' }))
         await waitForAttachment('new.png')
@@ -1238,9 +1211,7 @@ describe('ColdStartComposer', () => {
 
       expect(uiValues.get(FIRST_TASK_ACTIVATION_DRAFT_KEY)).toBe(current)
       expect(screen.queryByRole('button', { name: 'Remove old.png' })).toBeNull()
-      expect(
-        (screen.getByLabelText('What do you want to work on?') as HTMLTextAreaElement).value,
-      ).toBe('Newer prompt')
+      expect(promptText()).toBe('Newer prompt')
       expect(screen.queryByText(/Couldn't start the agent/)).toBeNull()
       fireEvent.click(screen.getByRole('button', { name: 'Start task' }))
       const next = spawnDraftAgent.mock.calls[1]?.[0]
@@ -1253,9 +1224,7 @@ describe('ColdStartComposer', () => {
     it('refuses to launch until the browser has read the attachment bytes', async () => {
       render(<ColdStartComposer first />)
 
-      fireEvent.change(screen.getByLabelText('What do you want to work on?'), {
-        target: { value: 'Read this spec' },
-      })
+      typePrompt('Read this spec')
       attach(new File(['bytes'], 'spec.pdf', { type: 'application/pdf' }))
 
       const launch = () => screen.getByRole('button', { name: 'Start task' }) as HTMLButtonElement
@@ -1269,9 +1238,7 @@ describe('ColdStartComposer', () => {
     it('takes a document, not only a screenshot', async () => {
       render(<ColdStartComposer first />)
 
-      fireEvent.change(screen.getByLabelText('What do you want to work on?'), {
-        target: { value: 'Read the brief' },
-      })
+      typePrompt('Read the brief')
       attach(new File(['%PDF'], 'brief.pdf', { type: 'application/pdf' }))
       await waitForAttachment('brief.pdf')
       expect(screen.getByText('brief.pdf')).toBeTruthy()
@@ -1332,9 +1299,7 @@ describe('ColdStartComposer', () => {
           settled: new Promise<boolean>(() => {}),
         })
         render(<ColdStartComposer first={false} />)
-        fireEvent.change(screen.getByLabelText('What do you want to work on?'), {
-          target: { value: 'Ship the new onboarding' },
-        })
+        typePrompt('Ship the new onboarding')
         fireEvent.click(screen.getByRole('button', { name: 'Start task' }))
         await waitFor(() => expect(spawnDraftAgent).toHaveBeenCalled())
 
@@ -1350,13 +1315,13 @@ describe('ColdStartComposer', () => {
 describe('/secret in the New task box (POD-132)', () => {
   /** Obviously fake. */
   const PLANTED = 'sk-FAKE-planted-new-task-secret'
-  const box = () => screen.getByLabelText('What do you want to work on?') as HTMLTextAreaElement
-  const type = (value: string) => fireEvent.change(box(), { target: { value } })
+  const type = typePrompt
   const startTask = () => fireEvent.click(screen.getByRole('button', { name: 'Start task' }))
   const form = () => screen.queryByRole('dialog', { name: 'Give the agent a secret' })
   const addSecret = async (text: string) => {
     type(`${text}/secret ${PLANTED}`)
-    expect(box().value).toBe(text)
+    await screen.findByRole('dialog', { name: 'Give the agent a secret' })
+    expect(promptText()).toBe(text)
     expect((screen.getByLabelText(/^Value/) as HTMLInputElement).value).toBe(PLANTED)
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'stripe key' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add to message' }))
@@ -1369,7 +1334,7 @@ describe('/secret in the New task box (POD-132)', () => {
     giveSecret.mockReturnValue(new Promise((resolve) => (place = resolve)))
     render(<ColdStartComposer first={false} />)
     await addSecret('Deploy it with ')
-    expect(box().value).toBe('Deploy it with [secret STRIPE_KEY] ')
+    expect(promptText()).toBe('Deploy it with [secret STRIPE_KEY] ')
     expect(giveSecret).not.toHaveBeenCalled()
     expect([...uiValues.values()].join()).not.toContain(PLANTED)
 
@@ -1420,7 +1385,7 @@ describe('/secret in the New task box (POD-132)', () => {
     type('Deploy. /secret')
     startTask()
     expect(form()).not.toBeNull()
-    expect(box().value).toBe('Deploy. ')
+    expect(promptText()).toBe('Deploy. ')
     fireEvent.keyDown(screen.getByLabelText('Name'), { key: 'Escape' })
     type('Deploy with [secret FROM_BEFORE_A_RELOAD]')
     startTask()
