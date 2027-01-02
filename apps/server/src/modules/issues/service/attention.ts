@@ -9,6 +9,7 @@ import type {
   UserId,
 } from '@podium/model'
 import { asSessionId, DRAFT_ISSUE_TITLE, MONITOR_ACTIVE_MAX } from '@podium/model'
+import type { WriteScope } from '@podium/sync'
 import {
   attributionOf,
   type CommandPrincipal,
@@ -149,6 +150,12 @@ export class IssueAttentionModule {
     via: IssueJoinVia,
   ): Promise<void> {
     await this.store.recordParticipation(writer, issueId, member, via)
+  }
+
+  /** `user` sent a message to the task or to a session on it (POD-9612), written in the
+   *  send's own commit. */
+  async recordSent(scope: WriteScope, issueId: IssueId, user: UserId, at: string): Promise<void> {
+    await this.store.recordSent(scope, issueId, user, at)
   }
 
   /** An explicit join (`issues.join`): `member`'s join record, or their agent's

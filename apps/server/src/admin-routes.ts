@@ -29,6 +29,7 @@ import type { UserId, UserRole } from '@podium/model'
 import { type Context, Hono } from 'hono'
 import { z } from 'zod'
 import { isForeignOrigin, type OriginPolicy, OWN_ORIGIN_ONLY } from './request-origin'
+import type { ServerMode } from './server-mode'
 import type { SessionsRepository } from './store/sessions'
 import type { SettingsRepository } from './store/settings'
 import {
@@ -57,6 +58,8 @@ export type AdminSection = (typeof ADMIN_SECTIONS)[number]
 export interface ViewerCapabilities {
   addMachine: boolean
   setUpServer: boolean
+  hasImportGrant?: boolean
+  hasMemoryFacts?: boolean
 }
 
 /** How many sign-ins and events one answer carries at most. */
@@ -227,6 +230,10 @@ export function registerAdminRoutes(
     resolveUserId: (request: Request) => Promise<UserId | undefined>
     loginRequired: () => Promise<boolean>
     originPolicy?: OriginPolicy
+    /** A hosted process never offers the move to Podium Cloud. */
+    mode?: ServerMode
+    hasImportGrant?: () => boolean
+    hasMemoryFacts?: (owner: UserId) => Promise<boolean>
     now?: () => number
   },
 ) {
@@ -273,6 +280,10 @@ export function registerAdminRoutes(
         // Every enabled member may bring a machine of their own (POD-6883).
         addMachine: true,
         setUpServer: firstAdmin?.id === who.id,
+        ...((await options.hasMemoryFacts?.(who.id)) ? { hasMemoryFacts: true } : {}),
+        ...(who.role === 'admin' && options.mode === 'self-hosted' && options.hasImportGrant?.()
+          ? { hasImportGrant: true }
+          : {}),
       } satisfies ViewerCapabilities,
       setupFinished:
         (await options.settings.setupFinished()) || (await options.sessions.hasAnySession()),

@@ -15,6 +15,6 @@
  * shipped browser bundle.
  */
 export * from './idb'
-export * from './page-freeze'
+export * from './lock-bound'
 export * from './schema'
 export * from './store'

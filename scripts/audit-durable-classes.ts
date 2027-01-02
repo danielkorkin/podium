@@ -682,7 +682,12 @@ export const DURABLE_STORES: readonly DurableStore[] = [
     store: '<machine>/working-tree-files',
     kind: 'filesystem',
     row: 'machine',
-    writeSites: ['apps/daemon/src/dir-ops.ts', 'apps/daemon/src/machine-commands/clone.ts'],
+    writeSites: [
+      'apps/daemon/src/dir-ops.ts',
+      'apps/daemon/src/machine-commands/clone.ts',
+      // Restores the moved checkout in a Git worktree. The temporary index and path list are removed.
+      'apps/daemon/src/base-checkout-move.ts',
+    ],
   },
   {
     store: '<stateDir>/staged-attachments',
@@ -1084,6 +1089,21 @@ export const DURABLE_STORES: readonly DurableStore[] = [
  */
 export const NON_CLASS_WRITE_SITES: readonly { readonly file: string; readonly reason: string }[] =
   [
+    {
+      file: 'apps/daemon/src/machine-commands/project-hooks.ts',
+      reason:
+        'Overwrites project-logs/<project hash>/<hook>.log with the latest sandbox script diagnostics. The command reports its result even if the file cannot be written. No state is reconstructed from this log.',
+    },
+    {
+      file: 'apps/web/harness/chat-scroll-recording.ts',
+      reason:
+        'Records the harness build revision, CPU profiles, scroll timelines and summaries for a benchmark run. These are regenerated measurement outputs.',
+    },
+    {
+      file: 'apps/web/harness/click-test/click-test.ts',
+      reason:
+        'Writes browser probe and step reports and a click-turn trigger for the test agent when a simulated prompt is missed. Only the test rig consumes them.',
+    },
     {
       file: 'apps/daemon/src/sandbox-git/sandbox-git.ts',
       reason:
@@ -1538,6 +1558,25 @@ export const NON_CLASS_WRITE_SITES: readonly { readonly file: string; readonly r
       file: 'apps/server/src/migrations/store-lifecycle.ts',
       reason:
         'Opens and migrates the container of the already classified database tables; physical database lifecycle owns no second classification of their rows.',
+    },
+    {
+      file: 'apps/mobile/scripts/generate-service-worker.ts',
+      reason: 'Build step: writes the phone website’s sw.js into its export. No product data.',
+    },
+    {
+      file: 'apps/server/src/migrations/backup-update-state.ts',
+      reason:
+        'Edits a published pre-update backup, never the live database: it removes the update the copy was taken in, so an older server that opens it does not take that update up again.',
+    },
+    {
+      file: 'packages/runtime/src/opencode-store-rescue.ts',
+      reason:
+        'Moves the opencode harness’s own conversation store out of the program folder an update replaces. A third-party store; Podium keeps nothing of its own in it.',
+    },
+    {
+      file: 'apps/server/src/migrations/superagent-export.ts',
+      reason:
+        'Exports retired Superagent conversations to user-readable Markdown on upgrade. The server never reads the files back as product state.',
     },
     {
       file: 'apps/server/src/modules/server-transfer/operation.ts',

@@ -686,6 +686,32 @@ describe('ColdStartComposer', () => {
     ])
   })
 
+  it('refuses offline starts with or without a prompt even for a signed-in agent', () => {
+    const host = store.machines[0]
+    if (!host) throw new Error('Missing fixture machine')
+    store.machines[0] = {
+      ...host,
+      online: false,
+      availability: { ...host.availability, daemon: false, supervisor: false },
+    }
+    uiValues.set('podium.firstTaskActivation.draft', JSON.stringify({ agent: 'codex' }))
+    try {
+      render(<ColdStartComposer first={false} />)
+      const start = screen.getByRole('button', { name: 'Start task' }) as HTMLButtonElement
+      const prompt = screen.getByLabelText('What do you want to work on?')
+      expect(screen.getByRole('button', { name: 'Agent' }).textContent).toContain('Codex')
+      expect(start.disabled).toBe(true)
+      expect(screen.getByText('Studio Mac is offline. Choose another machine.')).toBeTruthy()
+      fireEvent.change(prompt, { target: { value: 'Fix the jump' } })
+      expect(start.disabled).toBe(true)
+      expect(screen.getByText('Studio Mac is offline. Choose another machine.')).toBeTruthy()
+      fireEvent.click(start)
+      expect(spawnDraftAgent).not.toHaveBeenCalled()
+    } finally {
+      store.machines[0] = host
+    }
+  })
+
   /* POD-1582. Both dead ends reported `unavailable`, and the single message
    * sent this one to Settings → Agents, where nothing changes the outcome. The
    * agent is fine; there is no checkout on the machine that got selected — a

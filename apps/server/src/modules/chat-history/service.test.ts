@@ -14,6 +14,7 @@ import {
   type SessionId,
   type TranscriptItem,
 } from '@podium/model'
+import { CHAT_HISTORY_NO_PAGE } from '@podium/protocol/daemon'
 import { type ChatPackRow, encodeChatPack } from '@podium/runtime/chat-pack'
 import { fixtureCommitWriter, fixtureWriteScope } from '@podium/sync/testing'
 import { sql } from 'drizzle-orm'
@@ -144,6 +145,13 @@ describe('chat history service', () => {
         join: { key: 'r1', seq: 1, ...content('r1', at(60)) },
       }),
     ])
+
+    // One of them by its id (POD-9520): the same facts as in the page, on both engines.
+    const inPage = await store.chatHistory.candidates(MACHINE, undefined, 50)
+    expect(inPage).toHaveLength(5)
+    for (const candidate of inPage)
+      expect(await store.chatHistory.candidate(candidate.sessionId)).toEqual(candidate)
+    expect(inPage[0]).toMatchObject({ machineId: MACHINE })
   })
 
   it('leaves out only the sessions whose lowest pack is missing or changed, until it is back', async () => {
@@ -218,6 +226,25 @@ describe('chat history service', () => {
     })
     const page = await service.list(MACHINE, { type: 'chatHistoryListRequest', requestId: 'q' })
     expect(page).toMatchObject({ ok: true, sessions: [], waitMs: CHAT_HISTORY_COPY_WAIT_MS })
+  })
+
+  it('names no session while copies of transcripts are off, and all of them once they are on (POD-9520)', async () => {
+    const { store, service } = await fixture()
+    await session(store, 'old', 1)
+    const list = async () =>
+      (await service.list(MACHINE, { type: 'chatHistoryListRequest', requestId: 'q' })).sessions.map(
+        (s) => s.sessionId,
+      )
+    const mirror = async (on: boolean) =>
+      await store.settings.setSettings({
+        ...(await store.settings.getSettings()),
+        transcripts: { mirror: on },
+      })
+    expect(await list()).toEqual(['old'])
+    await mirror(false)
+    expect(await list()).toEqual([])
+    await mirror(true)
+    expect(await list()).toEqual(['old'])
   })
 
   it('mints a token for the machine of the link, good for 15 minutes', async () => {
@@ -357,5 +384,48 @@ describe('chat history service', () => {
     await report(elsewhere, 'not-sent')
     expect(await stored(s)).toEqual(['done', undefined])
     expect(await stored(elsewhere)).toEqual([undefined, undefined])
+  })
+})
+
+describe('where a session’s chat stands (POD-9567)', () => {
+  const ask = (service: ChatHistoryService, newestOf: SessionId, machineId = MACHINE) =>
+    service.list(machineId, {
+      type: 'chatHistoryListRequest',
+      requestId: 'q',
+      after: CHAT_HISTORY_NO_PAGE,
+      newestOf,
+    })
+
+  it('names the newest stored item, for the session’s own machine only', async () => {
+    const { store, service } = await fixture()
+    const id = await session(store, 'stands', 1, { status: 'live' })
+    const answer = { type: 'chatHistoryList', requestId: 'q', ok: true, sessions: [] }
+    expect(await ask(service, id)).toEqual({ ...answer, newest: {} })
+    await storeSql(store).transaction(
+      async () =>
+        await store.chatItems.append(id, [
+          item('one', at(1)),
+          { ...item('two', at(2)), cursor: 'c:2' },
+        ]),
+    )
+    expect(await ask(service, id)).toEqual({
+      ...answer,
+      newest: { place: { key: 'two', cursor: 'c:2', ...content('two', at(2)) } },
+    })
+    expect(await ask(service, id, asMachineId('another'))).toMatchObject({ ok: false })
+    expect(await ask(service, asSessionId('nobody'))).toMatchObject({ ok: false })
+  })
+
+  it('a server that does not know the question reads no page for it either', async () => {
+    const { store, service } = await fixture()
+    await session(store, 'listed', 1)
+    // What such a server sees: the request without the field it drops.
+    expect(
+      await service.list(MACHINE, {
+        type: 'chatHistoryListRequest',
+        requestId: 'q',
+        after: CHAT_HISTORY_NO_PAGE,
+      }),
+    ).toEqual({ type: 'chatHistoryList', requestId: 'q', ok: true, sessions: [] })
   })
 })

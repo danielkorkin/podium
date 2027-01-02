@@ -152,6 +152,9 @@ import { ChatBodySpool } from './chat-bodies/spool'
 import { ChatBodyUploader } from './chat-bodies/uploader'
 import { ChatHistoryBackfill } from './chat-history/backfill'
 import { ChatHistoryCalls } from './chat-history/calls'
+import { TranscriptCopies } from './chat-history/copies'
+import { OlderPages } from './chat-history/older-pages'
+import type { ChatHold } from './chat-hold'
 import { createCheckpointRecorder, inTurn } from './checkpoints/recorder'
 import {
   type CheckpointDeps,
@@ -186,7 +189,7 @@ import {
   stopSessionProcess,
 } from './control/session'
 import { headlessTurnChildEnv } from './control/session-env'
-import { sourceForRead, transcriptAnnotations } from './control/transcripts'
+import { addressOf, sourceForRead, transcriptAnnotations } from './control/transcripts'
 import {
   createSchemaGate,
   refuseConvergence,
@@ -294,6 +297,7 @@ import { createDaemonMachineRuntime, type DaemonMachineRuntime } from './runtime
 import { monitorRunCommand } from './runtime/monitor-run-command'
 import type { ClientTerminalKind } from './runtime/opencode-attach'
 import { createClientTerminalsFor } from './runtime/opencode-attach'
+import { createRowTurns } from './runtime/row-turns'
 import { createScopeMonitor } from './runtime/scope-monitor'
 import { beginServerDriverReap, type ServerReapIo } from './runtime/server-reap'
 import { SERVER_GRACEFUL_EXIT_MS } from './runtime/server-teardown-budget'
@@ -562,6 +566,8 @@ export async function createDaemonHostRuntime(args: {
   observationCheckpoints?: ObservationCheckpointStore
   /** Each session's last finished item in the outbox (POD-9055). */
   itemPositions?: import('./db').ItemPositionStore
+  /** A chat's new messages wait behind the ones the server is missing (POD-9567). */
+  chatHold?: ChatHold
   /**
    * The `machineInventory` and `machineHarnessDescriptors` report kinds (POD-8005). Absent
    * (tests): a probe reports nothing.
@@ -606,6 +612,15 @@ export async function createDaemonHostRuntime(args: {
   if (process.env.PODIUM_REHEARSAL === '1')
     throw new Error('Daemon execution disabled during upgrade rehearsal')
   const { options: opts, instance, build, installDir, send: sendUpstream, sendOutput } = args
+  // Which turn each typed message opened, for a Stop that names the message (POD-9602): heard
+  // from the journal the drivers' delivery queues write and from the agent state owner.
+  const rowTurns = createRowTurns({
+    state: (sessionId) => args.agentState?.readAgent(sessionId),
+    onStateChange: (listener) => args.agentState?.onChange(listener) ?? (() => undefined),
+  })
+  const storedJournal = args.deliveryJournal
+  const driverJournal: typeof storedJournal =
+    storedJournal && ((sessionId) => rowTurns.listening(sessionId, storedJournal(sessionId)))
   /**
    * THE AGENT RUNTIME CONTRACT'S TERMINAL DRIVER (POD-1761 W3), when the flag is
    * on for this daemon or for an individual session.
@@ -1623,6 +1638,10 @@ export async function createDaemonHostRuntime(args: {
         forwarding: logForwarding,
       })
     : undefined
+  // The older messages of chats that are kept off the server, read here (POD-9520).
+  const olderPages = new OlderPages({
+    readSource: async (request) => await sourceForRead(ctx, addressOf(request)),
+  })
   const ctx: DaemonContext = {
     send,
     topicWatches,
@@ -1733,6 +1752,7 @@ export async function createDaemonHostRuntime(args: {
         credentials: () => credentialPorts(ctx),
         managementAccount: async () => await resolveManagementAccount(ctx),
         archive: ctx,
+        olderPages,
         usage: ctx,
         checkpoints: checkpointDeps,
       }),
@@ -1777,6 +1797,7 @@ export async function createDaemonHostRuntime(args: {
         handle: (sessionId) => ctx.agentRuntime?.handleFor(sessionId),
         state: (sessionId) => agentStateOwner.readAgent(sessionId),
         onStateChange: (listener) => agentStateOwner.onChange(listener),
+        rowTurns,
         shellAbort: async (sessionId) => {
           if ((await bindingStore.read(sessionId))?.agentKind !== 'shell') return undefined
           if (sessions.get(sessionId)?.terminal?.kind !== 'headed') return 'no-terminal'
@@ -2018,7 +2039,7 @@ export async function createDaemonHostRuntime(args: {
   terminalRuntime = createTerminalRuntime(
     contractHost,
     primeSource,
-    driverSlotsOver(ctx.sessions, args.deliveryJournal),
+    driverSlotsOver(ctx.sessions, driverJournal),
   )
   // Engine-family facts (POD-4494, spec §4.1/§5): this composition root reads
   // the registry ONCE per harness and hands each family exactly the sections
@@ -2179,7 +2200,7 @@ export async function createDaemonHostRuntime(args: {
   claudeRuntime = createClaudeSdkSessionRuntime({
     agentDetail: (id) => agentDetails.open(id),
     send,
-    driverSlots: driverSlotsOver(ctx.sessions, args.deliveryJournal),
+    driverSlots: driverSlotsOver(ctx.sessions, driverJournal),
     ...sessionFrames,
     facts: claudeFacts,
     engine: claudeEngine,
@@ -2247,7 +2268,7 @@ export async function createDaemonHostRuntime(args: {
   opencodeRuntime = createOpencodeSessionRuntime({
     flavor: ocFacts,
     engine: opencodeEngine,
-    driverSlots: driverSlotsOver(ctx.sessions, args.deliveryJournal),
+    driverSlots: driverSlotsOver(ctx.sessions, driverJournal),
     send,
     ...sessionFrames,
   })
@@ -2276,7 +2297,7 @@ export async function createDaemonHostRuntime(args: {
   opencode2Runtime = createOpencodeSessionRuntime({
     flavor: oc2Facts,
     engine: opencodeEngine2,
-    driverSlots: driverSlotsOver(ctx.sessions, args.deliveryJournal),
+    driverSlots: driverSlotsOver(ctx.sessions, driverJournal),
     send,
     ...sessionFrames,
   })
@@ -2335,7 +2356,7 @@ export async function createDaemonHostRuntime(args: {
   codexRuntime = createCodexSessionRuntime({
     facts: codexFacts,
     engine: codexEngine,
-    driverSlots: driverSlotsOver(ctx.sessions, args.deliveryJournal),
+    driverSlots: driverSlotsOver(ctx.sessions, driverJournal),
     send,
     ...sessionFrames,
   })
@@ -2385,7 +2406,7 @@ export async function createDaemonHostRuntime(args: {
     facts: grokFacts,
     engine: grokEngine,
     stageAttachment,
-    driverSlots: driverSlotsOver(ctx.sessions, args.deliveryJournal),
+    driverSlots: driverSlotsOver(ctx.sessions, driverJournal),
     send,
     ...sessionFrames,
   })
@@ -2532,8 +2553,28 @@ export async function createDaemonHostRuntime(args: {
       readFileBytes: contractHost.readArchiveBytes,
       now: () => Date.now(),
     },
-    driverSlotsOver(ctx.sessions, args.deliveryJournal),
+    driverSlotsOver(ctx.sessions, driverJournal),
   )
+  // The history backfill (POD-9060): after every connect, the sessions whose history from
+  // before the item store is not on the server yet, uploaded in the background.
+  const chatHistoryCalls = new ChatHistoryCalls({
+    send,
+    problemsAccepted: () => args.historyProblemsAccepted?.() === true,
+  })
+  ctx.chatHistoryCalls = chatHistoryCalls
+  // Where each chat stands on the server, asked once a session (POD-9567).
+  const { chatHold } = args
+  const itemFlow = args.itemPositions
+    ? createSessionItemFlow(
+        args.itemPositions,
+        chatHold && {
+          // Granted by every server that knows the older-chats list, not by 0.4.0.
+          answers: () => args.historyProblemsAccepted?.() === true,
+          hold: chatHold,
+          newestOf: (sessionId, signal) => chatHistoryCalls.newestOf(sessionId, signal),
+        },
+      )
+    : undefined
   agentRuntime = createDaemonMachineRuntime({
     terminal: terminalRuntime,
     // One uniform shape per server family (1.5): the machine runtime never
@@ -2541,7 +2582,7 @@ export async function createDaemonHostRuntime(args: {
     // is one of them (POD-4612) — same journal-adopt, reap and bind arms.
     servers: [opencodeRuntime, opencode2Runtime, codexRuntime, grokRuntime, claudeRuntime],
     headless: headlessRuntime,
-    ...(args.itemPositions ? { itemFlow: createSessionItemFlow(args.itemPositions) } : {}),
+    ...(itemFlow ? { itemFlow } : {}),
     inventory: async () =>
       harnessRuntime
         ? (await harnessRuntime.current()).inventory
@@ -2556,13 +2597,6 @@ export async function createDaemonHostRuntime(args: {
   // Closes the cycle the `let context` declaration above describes. Nothing that
   // binds a session may move above this line — see that comment.
   context = ctx
-  // The history backfill (POD-9060): after every connect, the sessions whose history from
-  // before the item store is not on the server yet, uploaded in the background.
-  const chatHistoryCalls = new ChatHistoryCalls({
-    send,
-    problemsAccepted: () => args.historyProblemsAccepted?.() === true,
-  })
-  ctx.chatHistoryCalls = chatHistoryCalls
   // Git in a cloud sandbox (POD-9341): idle until the server says this machine is one.
   const sandboxGitCalls = new SandboxGitCalls({
     send,
@@ -2582,6 +2616,8 @@ export async function createDaemonHostRuntime(args: {
   const unregisterSandboxGit = args.machineSettings
     ? sandboxGit?.register(args.machineSettings, () => machineId)
     : undefined
+  // Whether chats are copied up (POD-9520): the server's setting, on while there is none.
+  const transcriptCopies = new TranscriptCopies(args.machineSettings, () => machineId)
   const chatHistory =
     args.runtimeEventsPending && args.machineUploadUrl
       ? new ChatHistoryBackfill({
@@ -2589,6 +2625,7 @@ export async function createDaemonHostRuntime(args: {
           readSource: (session) => sourceForRead(ctx, session),
           outboxPending: args.runtimeEventsPending,
           holdsRunning: (sessionId) => heldSessions?.holds(sessionId) ?? false,
+          copies: () => transcriptCopies.on(),
           uploadUrl: args.machineUploadUrl,
           spoolRoot: join(stateDir(), 'chat-history-spool'),
         })
@@ -2597,6 +2634,7 @@ export async function createDaemonHostRuntime(args: {
   const chatBodySpool = new ChatBodySpool(join(stateDir(), 'chat-body-spool'))
   chatBodyCapture = createChatBodyCapture({
     spool: chatBodySpool,
+    copies: () => transcriptCopies.on(),
     toolOutputDirOf: (sessionId) =>
       observers.toolOutputDirOf(sessionId) ??
       ctx.sessions.get(sessionId)?.harnessContext?.roots.toolOutput,
@@ -2622,10 +2660,18 @@ export async function createDaemonHostRuntime(args: {
           outboxPending: args.runtimeEventsPending,
           uploadUrl: args.machineUploadUrl,
           linked: () => args.isConnected(),
+          copies: () => transcriptCopies.on(),
         })
       : undefined
   // A first start waits for the setup of its new worktree (POD-18).
   const projectSetups = args.machineCommands ? plannedSetups(args.machineCommands) : undefined
+  transcriptCopies.onChange((on) => {
+    if (!on) chatHistory?.stop()
+    if (!args.isConnected()) return
+    // Copies are on again: what stayed here goes up. Off: bodies that wait are reported lost.
+    if (on) void chatHistory?.linkUp()
+    void chatBodies?.linkUp()
+  })
   if (args.heldSessionStore) {
     heldSessions = new HeldSessions({
       store: args.heldSessionStore,
@@ -2882,7 +2928,7 @@ export async function createDaemonHostRuntime(args: {
     readBinding: (sessionId) => ctx.sessionBinding.read(sessionId),
     adoptTransfer: (binding, input) => ctx.sessionBinding.adoptTransfer(binding, input),
     adoptObservations: (input) => ctx.sessionBinding.adoptObservations(input),
-    admitsTargetClaim: (input) => ctx.bindingStore.admitsTargetClaim(input),
+    targetClaimRefusal: (input) => ctx.bindingStore.targetClaimRefusal(input),
     exportConversation: (sessionId, expected) =>
       exportConversationViaDriver(ctx, sessionId, expected),
     archiveTranscript: contractHost.archiveTranscript,
@@ -3202,6 +3248,8 @@ export async function createDaemonHostRuntime(args: {
     ctx.chatgptCallbacks?.linkUp()
     // The history backfill's open calls go again, and a pass starts if none runs (POD-9060).
     ctx.chatHistoryCalls?.linkUp()
+    // Where the server is behind the machine in a chat, it is asked and told (POD-9567).
+    itemFlow?.linkUp()
     // A git that waits for its login asks again, and the commit identity is read anew (POD-9341).
     sandboxGitCalls.linkUp()
     sandboxGit?.linkUp()
@@ -3288,6 +3336,8 @@ export async function createDaemonHostRuntime(args: {
     keepAwake?.close()
     cloudSleep?.close()
     forgetSleepListener?.()
+    transcriptCopies.close()
+    olderPages.close()
     chatHistory?.close()
     unregisterSandboxGit?.()
     sandboxGitCalls.close()

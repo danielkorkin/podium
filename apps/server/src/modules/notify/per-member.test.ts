@@ -114,6 +114,7 @@ beforeEach(async () => {
     store,
     hibernationChanged: async () => {},
     keepAwakeChanged: async () => {},
+    transcriptCopiesChanged: async () => {},
     notificationsChanged: async (previous, next, member) =>
       await notify.notifyAttentionForNewExternalTargets(previous, next, member),
   })

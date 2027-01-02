@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process'
 import { mkdtempSync, readdirSync, readlinkSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -146,10 +147,10 @@ describe.skipIf(process.platform !== 'linux')('temp store: memory for traffic, f
     }
   }
 
-  it('a migration connection keeps temp files on disk, so a large savepoint journal spills', () => {
+  it('a migration connection keeps temp files on disk, so a large savepoint journal spills', async () => {
     const db = openDatabase(scratchPath())
     try {
-      migrateStoreConnection(db, ':memory:')
+      await migrateStoreConnection(db, ':memory:')
       expect(tempStore(db)).toBe(0)
       expect(tempFilesDuringSavepointWrite(db)).toHaveLength(1)
     } finally {
@@ -179,6 +180,43 @@ describe.skipIf(process.platform !== 'linux')('temp store: memory for traffic, f
 
 // A server that a half-finished move paused opens its store with `queryOnly`, also right after an
 // update: its database is the one the older build left, change capture triggers included (POD-9233).
+describe('the start while the stopped server still closes the file (POD-9632)', () => {
+  it('waits for the file instead of failing with "database is locked"', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'podium-start-locked-'))
+    const path = join(dir, 'podium.db')
+    const seed = openDatabase(path)
+    seed.exec('PRAGMA journal_mode = WAL')
+    seed.exec('CREATE TABLE seeded (x)')
+    seed.close()
+    // The last connection of the old release, as it is while it closes: it holds the whole file.
+    const holder = spawn(
+      'bun',
+      [
+        '-e',
+        `const db = new (require('bun:sqlite').Database)(process.argv[1])
+         db.exec('PRAGMA locking_mode = EXCLUSIVE'); db.exec('BEGIN EXCLUSIVE'); db.exec('COMMIT')
+         console.log('held'); setTimeout(() => db.close(), 700)`,
+        path,
+      ],
+      { stdio: ['ignore', 'pipe', 'inherit'] },
+    )
+    const exited = new Promise((resolve) => holder.once('exit', resolve))
+    try {
+      const held = new Promise((resolve) => holder.stdout.once('data', () => resolve('held')))
+      expect(await Promise.race([held, exited])).toBe('held')
+      const probe = openDatabase(path)
+      expect(() => probe.exec('SELECT count(*) FROM seeded')).toThrow(/database is locked/)
+      probe.close()
+      const store = await SessionStore.open(path)
+      await store.close()
+    } finally {
+      holder.kill('SIGKILL')
+      await exited
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }, 30_000)
+})
+
 describe('the start of a paused server after an update', () => {
   const dirs: string[] = []
   afterEach(() => {

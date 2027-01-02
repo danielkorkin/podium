@@ -13,12 +13,19 @@ export interface ViewerCapabilities {
    * Undefined until the server answers.
    */
   setUpServer?: boolean
+  hasImportGrant?: boolean
+  hasMemoryFacts?: boolean
 }
 const PENDING: ViewerCapabilities = { addMachine: false }
 
 function readCapabilities(raw: unknown): ViewerCapabilities {
   const answer = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
-  return { addMachine: answer.addMachine === true, setUpServer: answer.setUpServer === true }
+  return {
+    addMachine: answer.addMachine === true,
+    setUpServer: answer.setUpServer === true,
+    hasImportGrant: answer.hasImportGrant === true,
+    hasMemoryFacts: answer.hasMemoryFacts === true,
+  }
 }
 
 interface ViewerRead {

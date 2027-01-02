@@ -47,6 +47,7 @@ import { SettingsFrame } from './settings-frame'
 import { settingsReceipt } from './settings-receipt'
 import { useSettingsClient } from './stable-access'
 import { adminSectionOf, visibleSettingsGroups } from './surfaces'
+import { useSettingsAvailability } from './use-settings-availability'
 
 export { SETTINGS_GROUPS, SETTINGS_TABS } from './page-definitions'
 export type SettingsTab = SettingsPage
@@ -364,7 +365,8 @@ const SettingsViewBody = observer(function SettingsViewBody({
   // The admin area is drawn only from the server's answer (POD-6299).
   const adminViewer = useAdminSections()
   const adminSections = adminViewer.sections
-  const offeredGroups = visibleSettingsGroups(SETTINGS_GROUPS, adminSections, server)
+  const availability = useSettingsAvailability(adminViewer)
+  const offeredGroups = visibleSettingsGroups(SETTINGS_GROUPS, adminSections, server, availability)
   const settingsTabs = offeredGroups.flatMap((g) => g.tabs)
   const pool = useWorklistPool()
   // Both preference tiers are synced records: my `userPreferences` (POD-6673)
@@ -532,6 +534,7 @@ const SettingsViewBody = observer(function SettingsViewBody({
   return (
     <SettingsFrame
       page={tab}
+      availability={availability}
       selectedPage={settingsTab !== null}
       onPageChange={setSettingsTab}
       onClose={onClose}

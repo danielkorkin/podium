@@ -702,6 +702,12 @@ export const PROCESS_STATE: readonly ProcessStateEntry[] = [
     "a store's ledger composition, reached only with that store",
   ),
   nothing(
+    `${S}modules/chat-history/copies.ts`,
+    'fixedAnswers',
+    'a StoreDatabase, weakly',
+    'what the environment and the kind of server decide above the switch; read once at boot',
+  ),
+  nothing(
     `${S}modules/files/job-storage.ts`,
     'storage',
     'a StoreDatabase, weakly',
@@ -1056,6 +1062,12 @@ export const PROCESS_STATE: readonly ProcessStateEntry[] = [
     'the last time cutoff per window length; a time, no data',
   ),
   // --- packages/sync ---
+  nothing(
+    `${P}sync/src/adapters/browser/page-transactions.ts`,
+    'ofThisPage',
+    'the browser page',
+    "a client app page's one transaction guard; undefined without a window, so never set on the server",
+  ),
   nothing(
     `${P}sync/src/adapters/sqlite/prepared.ts`,
     'definitions',

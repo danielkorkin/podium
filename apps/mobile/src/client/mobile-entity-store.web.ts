@@ -6,14 +6,14 @@ import {
 } from '@podium/client-core/accounts'
 import { retainReplicaEntity } from '@podium/client-core/replica'
 import { createLogger } from '@podium/logger'
+import { browserPageTransactions } from '@podium/sync/adapters/browser'
 import {
   type DurabilityDegradation,
   type IdbFactoryLike,
   type IdbKeyRangeLike,
-  IndexedDbLockedError,
+  IndexedDbBusyError,
   IndexedDbOpenTimeoutError,
   IndexedDbSyncStore,
-  pageFreezeSource,
 } from '@podium/sync/adapters/indexeddb'
 import { startStorageRecovery } from '../lib/phone-storage-recovery'
 
@@ -37,7 +37,7 @@ async function open(
     keyRange: (globalThis as { IDBKeyRange?: IdbKeyRangeLike }).IDBKeyRange,
     databaseName,
     retainEntity: retainReplicaEntity,
-    ...(typeof window === 'undefined' ? {} : { pageFreeze: pageFreezeSource(window) }),
+    pageTransactions: browserPageTransactions(),
     lockTimeoutMs: LOCK_TIMEOUT_MS,
     onDegraded,
   })
@@ -126,7 +126,7 @@ export async function openMobileReplicaStore(
   let locked: unknown
   const store = await open(databaseName, (degradation) => {
     if (
-      degradation.error instanceof IndexedDbLockedError ||
+      degradation.error instanceof IndexedDbBusyError ||
       degradation.error instanceof IndexedDbOpenTimeoutError
     )
       locked = degradation.error

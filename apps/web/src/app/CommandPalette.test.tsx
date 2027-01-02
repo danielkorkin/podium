@@ -28,6 +28,7 @@ const fixture = vi.hoisted(() => ({
   paneA: null as string | null,
   enabledFeatures: new Set<string>(),
   adminSections: [] as string[],
+  hasMemoryFacts: false,
   store: {
     trpc: {
       settings: { get: { query: vi.fn(async () => ({})) } },
@@ -81,9 +82,17 @@ vi.mock('./store', async () => {
   }
 })
 vi.mock('@/features/settings/admin-viewer', () => ({
-  useAdminSections: () => ({ status: 'ready', sections: fixture.adminSections, retry: vi.fn() }),
+  useAdminSections: () => ({
+    status: 'ready',
+    sections: fixture.adminSections,
+    capabilities: { hasMemoryFacts: fixture.hasMemoryFacts },
+    retry: vi.fn(),
+  }),
 }))
 vi.mock('@/lib/use-feature', () => ({
+  useFeaturesState: () => ({
+    flags: Array.from(fixture.enabledFeatures, (id) => ({ id, listed: true, enabled: true })),
+  }),
   useFeature: (id: string) => fixture.enabledFeatures.has(id),
 }))
 vi.mock('@/lib/hooks/use-session-guard', () => ({
@@ -95,7 +104,9 @@ import { CommandPalette } from './CommandPalette'
 
 const styles = readAppStyles()
 
-function makeSession(over: Partial<UnbrandIds<SessionMeta>> & { sessionId: string; activityAt?: string }): SessionMeta {
+function makeSession(
+  over: Partial<UnbrandIds<SessionMeta>> & { sessionId: string; activityAt?: string },
+): SessionMeta {
   return {
     agentKind: 'claude-code',
     title: 'agent',
@@ -121,6 +132,7 @@ afterEach(() => {
   fixture.issues = []
   fixture.paneA = null
   fixture.enabledFeatures.clear()
+  fixture.hasMemoryFacts = false
   fixture.adminSections = []
   fixture.store.openIssueId = null
   fixture.store.repos = []
@@ -370,6 +382,17 @@ describe('the active project on GitHub', () => {
 })
 
 describe('settings page commands', () => {
+  it('offers neither Memory command on a channel without the lab until the member has facts', () => {
+    const { rerender } = render(<CommandPalette />, { wrapper: ConfirmProvider })
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Memory' } })
+    expect(screen.queryByText('Go to Memory')).toBeNull()
+    expect(screen.queryByText('Settings · Memory')).toBeNull()
+    fixture.hasMemoryFacts = true
+    rerender(<CommandPalette />)
+    expect(screen.getByText('Go to Memory')).toBeTruthy()
+    expect(screen.getByText('Settings · Memory')).toBeTruthy()
+  })
+
   it('has one entry per page, including Notifications without its old flag', () => {
     fixture.adminSections = ['people', 'access', 'machines', 'instance', 'audit']
     render(<CommandPalette />, { wrapper: ConfirmProvider })
@@ -377,7 +400,7 @@ describe('settings page commands', () => {
     const entries = screen
       .getAllByRole('option')
       .filter((entry) => entry.textContent?.includes('Settings ·'))
-    expect(entries).toHaveLength(19)
+    expect(entries).toHaveLength(17)
     expect(entries.map((entry) => entry.textContent).join(' ')).toContain('Credentials')
     expect(entries.map((entry) => entry.textContent).join(' ')).toContain('Audit log')
     fireEvent.click(entries.find((entry) => entry.textContent?.includes('Agents'))!)
@@ -390,9 +413,9 @@ describe('settings page commands', () => {
     const entries = screen
       .getAllByRole('option')
       .filter((entry) => entry.textContent?.includes('Settings ·'))
-    expect(entries).toHaveLength(15)
+    expect(entries).toHaveLength(13)
     const labels = entries.map((entry) => entry.textContent).join(' ')
-    for (const label of ['Memory', 'Skills', 'Machines', 'Projects', 'Members', 'Updates'])
+    for (const label of ['Skills', 'Machines', 'Projects', 'Members', 'Updates'])
       expect(labels).toContain(label)
     for (const label of ['Access', 'Audit log', 'Privacy', 'Labs'])
       expect(labels).not.toContain(`Settings · ${label}`)

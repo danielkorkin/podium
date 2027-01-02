@@ -1,8 +1,9 @@
 import {
-  PageFreezeGuard,
-  type PageFreezeSource,
-  probeWriteLock,
-} from '@podium/sync/adapters/indexeddb'
+  type PageTransactions,
+  runTransaction,
+  type TransactionAttempt,
+} from '@podium/sync/adapters/browser'
+import { withinLockBound } from '@podium/sync/adapters/indexeddb'
 import type {
   StoredTranscriptChat,
   StoredTranscriptMessage,
@@ -45,8 +46,6 @@ interface IdbStore {
 }
 interface IdbTransaction {
   abort(): void
-  commit?(): void
-  addEventListener?(type: 'complete' | 'abort', listener: () => void): void
   objectStore(name: string): IdbStore
   error: { name: string; message: string } | null
   oncomplete: ((ev: unknown) => void) | null
@@ -77,8 +76,8 @@ export interface IndexedDbTranscriptBackendInit {
   readonly keyRange: TranscriptIdbKeyRange
   /** One database per signed-in user, e.g. `podium-transcripts:<namespace>`. */
   readonly databaseName: string
-  /** The page's trips into and out of the back/forward cache (POD-36). */
-  readonly pageFreeze?: PageFreezeSource
+  /** Web: ends these transactions when the browser keeps the page that is left (POD-9596). */
+  readonly pageTransactions?: PageTransactions
   /** Refuse the open when another page keeps the stores locked this long. Absent, it waits. */
   readonly lockTimeoutMs?: number
 }
@@ -151,35 +150,25 @@ export async function openIndexedDbTranscriptBackend(
     db = undefined
   }
 
-  const guard = new PageFreezeGuard(init.pageFreeze)
+  const run = <T>(body: (begin: TransactionAttempt['begin']) => Promise<T>): Promise<T> =>
+    runTransaction(init.pageTransactions, (attempt) => body(attempt.begin))
+  const live = (): IdbDatabase => {
+    if (!db) throw new Error('transcript database is closed')
+    return db
+  }
   const close = (): void => {
-    guard.dispose()
     db?.close()
     db = undefined
   }
-  const begin = (names: string | string[], mode: 'readonly' | 'readwrite'): IdbTransaction => {
-    if (!db) throw new Error('transcript database is closed')
-    const tx = db.transaction(names, mode)
-    guard.track(tx)
-    return tx
-  }
-  /** One transaction's work; a freeze that cuts it short runs it again on restore. */
-  const guarded = <T>(work: () => Promise<T>): Promise<T> =>
-    guard.run(async () => {
-      while (guard.restored !== undefined) await guard.restored
-      return work()
-    })
   const { lockTimeoutMs } = init
   if (lockTimeoutMs !== undefined) {
-    const opened = db
     try {
-      await guarded(() =>
-        // The surface this file names is wider than the probe's, never narrower.
-        probeWriteLock(
-          opened as unknown as Parameters<typeof probeWriteLock>[0],
-          [MESSAGES, CHATS],
+      await run((begin) =>
+        withinLockBound(
+          begin(() => live().transaction([MESSAGES, CHATS], 'readwrite')),
+          MESSAGES,
           lockTimeoutMs,
-          guard,
+          (tx) => request(tx.objectStore(MESSAGES).get(['', ''])),
         ),
       )
     } catch (error) {
@@ -193,15 +182,17 @@ export async function openIndexedDbTranscriptBackend(
 
   return {
     chats() {
-      return guarded(async () => {
-        const tx = begin(CHATS, 'readonly')
+      return run(async (begin) => {
+        const tx = begin(() => live().transaction(CHATS, 'readonly'))
         return (await request(tx.objectStore(CHATS).getAll())) as StoredTranscriptChat[]
       })
     },
     async messages(chat, before, limit) {
       if (limit <= 0) return []
-      return guarded(async () => {
-        const index = begin(MESSAGES, 'readonly').objectStore(MESSAGES).index(ORDER)
+      return run(async (begin) => {
+        const index = begin(() => live().transaction(MESSAGES, 'readonly'))
+          .objectStore(MESSAGES)
+          .index(ORDER)
         const range = before === undefined ? orderOf(chat) : orderOf(chat, -Infinity, before, true)
         // One bounded request avoids scheduling a cursor callback per message
         // while the main thread is rendering the newly opened conversation.
@@ -227,10 +218,10 @@ export async function openIndexedDbTranscriptBackend(
       })
     },
     commit(chat, change: TranscriptBackendChange) {
-      return guarded(
-        () =>
+      return run(
+        (begin) =>
           new Promise((resolve, reject) => {
-            const tx = begin([MESSAGES, CHATS], 'readwrite')
+            const tx = begin(() => live().transaction([MESSAGES, CHATS], 'readwrite'))
             const messages = tx.objectStore(MESSAGES)
             const chats = tx.objectStore(CHATS)
             let prev: StoredTranscriptChat | undefined
@@ -344,33 +335,34 @@ export async function openIndexedDbTranscriptBackend(
                   bytes,
                 }
                 chats.put(result)
-                // The last request: from here the write lands without this page (POD-36).
-                tx.commit?.()
               },
             ])
           }),
       )
     },
     remove(ids) {
-      return guarded(
-        () =>
+      return run(
+        (begin) =>
           new Promise((resolve, reject) => {
             if (ids.length === 0) return resolve()
-            const tx = begin([MESSAGES, CHATS], 'readwrite')
+            const tx = begin(() => live().transaction([MESSAGES, CHATS], 'readwrite'))
             tx.oncomplete = () => resolve()
             tx.onabort = () => reject(tx.error ?? new Error('transcript delete aborted'))
             for (const chat of ids) {
               tx.objectStore(MESSAGES).delete(allOf(chat))
               tx.objectStore(CHATS).delete(chat)
             }
-            tx.commit?.()
           }),
       )
     },
     async erase() {
-      close()
+      db?.close()
+      db = undefined
       await request(factory.deleteDatabase(databaseName))
     },
-    close,
+    close() {
+      db?.close()
+      db = undefined
+    },
   }
 }

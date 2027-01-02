@@ -465,6 +465,8 @@ describe('customer upgrade skew lane', () => {
   }, 120_000)
 
   it('new daemon + old server: a refused protocol preserves service and the release credential', async () => {
+    // The old server has no live directory. A self-hosted daemon still tries
+    // the direct link, where the old server refuses its newer wire version.
     const server = await bootServer(oldServerCli, OLD_SERVER, 'old-server')
     const pairing = (await server.api.machines.pairingCode.mutate()) as { code: string }
     // Upgrade a genuinely enrolled release credential. Fresh current enrollment

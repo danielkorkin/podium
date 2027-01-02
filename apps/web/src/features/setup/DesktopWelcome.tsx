@@ -80,7 +80,7 @@ export function DesktopWelcome(props: Welcome) {
       title={choosing ? 'Welcome to Podium' : 'Sign in to Podium Cloud'}
       description={
         choosing
-          ? 'Choose where to run your workspace.'
+          ? 'Start on this computer or connect to a server you run.'
           : 'Finish signing in in your browser, then return to Podium.'
       }
     >
@@ -90,25 +90,23 @@ export function DesktopWelcome(props: Welcome) {
           size="lg"
           className="w-full"
           disabled={busy}
-          onClick={() => void run(true)}
+          onClick={() => void run(!choosing)}
         >
-          {choosing
-            ? 'Continue with Podium Cloud'
-            : busy
-              ? 'Opening browser…'
-              : 'Open browser again'}
+          {choosing ? 'Use my own server' : busy ? 'Opening browser…' : 'Open browser again'}
         </Button>
         {choosing && (
-          <Button
-            type="button"
-            variant="outline"
-            size="lg"
-            className="w-full"
-            disabled={busy}
-            onClick={() => void run(false)}
-          >
-            Use my own server
-          </Button>
+          <p className="mt-2 text-center type-secondary text-muted-foreground">
+            Already have an account?{' '}
+            <Button
+              type="button"
+              variant="link"
+              className="h-auto p-0"
+              disabled={busy}
+              onClick={() => void run(true)}
+            >
+              Continue with Podium Cloud
+            </Button>
+          </p>
         )}
       </div>
       {failed && (

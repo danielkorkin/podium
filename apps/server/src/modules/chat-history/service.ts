@@ -1,7 +1,7 @@
 /**
  * THE MACHINE ROLE'S SIDE OF THE HISTORY BACKFILL (POD-9060; design POD-9047).
  *
- * A daemon asks, over its link, for three things; each is answered from the database (and, for
+ * A daemon asks, over its link, for four things; each is answered from the database (and, for
  * a packed session, its lowest pack file), and nothing is held between two frames:
  *
  * - an upload token (`machineUploadTokenRequest`), signed with the workspace's key;
@@ -10,7 +10,10 @@
  *   of its lowest stored item. A session that is running and has no stored item yet is left out
  *   until its first item is stored: the upload and the live path could both carry the same item.
  *   While the copy of the event log's items (`chat.copy-runtime-items`, POD-9054) has not
- *   finished, no page is served: a history range numbered now could meet the rows it copies;
+ *   finished, no page is served: a history range numbered now could meet the rows it copies.
+ *   While the person keeps transcripts off the server (`copies.ts`), no session is named: what is
+ *   not handled stays on its machine and is read from there (`older-on-machine.ts`);
+ * - the newest stored item of one session (the same request with `newestOf`, POD-9567);
  * - what became of one session (`chatHistoryResult`), written to `sessions.history_state` once,
  *   only for a session of that machine. The column is part of the synced session record, so the
  *   write is a ledger commit on the daemon's writer (`sessions.daemon`): the commit drains the
@@ -38,6 +41,7 @@ import {
   type ChatHistoryResultMessage,
   type ChatHistoryResultSavedMessage,
   type ChatHistorySession,
+  type ChatItemPlace,
   type MachineUploadTokenMessage,
   type MachineUploadTokenRequestMessage,
 } from '@podium/protocol/daemon'
@@ -45,8 +49,10 @@ import { chatPackSha256, decodeChatPackWithHeader } from '@podium/runtime/chat-p
 import type { LedgerWriter } from '@podium/sync'
 import type { SessionStore } from '../../store'
 import type { ChatHistoryCandidate, ChatHistoryCursor } from '../../store/chat-history'
+import { chatItemKey } from '../../store/chat-items'
 import { scheduleJob } from '../jobs/schedule'
 import { CHAT_COPY_RUNTIME_ITEMS } from '../sessions/chat-copy'
+import { keepsTranscriptCopies } from './copies'
 import { CHAT_HISTORY_FROM_COPY } from './from-copy'
 import { mintMachineUploadToken } from './upload-token'
 
@@ -58,13 +64,27 @@ export const CHAT_HISTORY_COPY_WAIT_MS = 10 * 60 * 1000
 /** A pass of a machine's backfill reports many sessions: the fill from the raw copy starts after. */
 const CHAT_HISTORY_FROM_COPY_DELAY_MS = 60 * 1000
 
+/** How many of a session's newest events are looked through for its newest item (see newestOf):
+ *  a few first, since a machine asks for every session it holds right after an update. */
+const NEWEST_ITEM_EVENTS = [32, 512]
+/** The longest cursor the answer names; the key finds the item without it. */
+const CURSOR_MAX = 2048
+
 /** Session states with a process: a running session with no stored item is left out. */
 const RUNNING = new Set(['starting', 'live'])
 
 export interface ChatHistoryServiceDeps {
   readonly store: Pick<
     SessionStore,
-    'chatHistory' | 'conversations' | 'database' | 'secrets' | 'workspaceId'
+    | 'chatHistory'
+    | 'chatItems'
+    | 'conversations'
+    | 'database'
+    | 'events'
+    | 'secrets'
+    | 'sessions'
+    | 'settings'
+    | 'workspaceId'
   >
   /**
    * The writer of a daemon's reports about its sessions (`sessions.daemon`): the result's row
@@ -97,6 +117,18 @@ function contentOf(item: TranscriptItem | undefined): Pick<ChatHistoryJoin, 'fin
   return { fingerprint: itemFingerprint(item), ...(item.ts ? { ts: item.ts } : {}) }
 }
 
+/** Where an item stands in its source, or undefined when nothing names it. */
+function placeOf(item: TranscriptItem): ChatItemPlace | undefined {
+  const keyed = chatItemKey(item)
+  if ('refused' in keyed) return undefined
+  return {
+    key: keyed.key,
+    ...(item.cursor && item.cursor.length <= CURSOR_MAX ? { cursor: item.cursor } : {}),
+    fingerprint: itemFingerprint(item),
+    ...(item.ts ? { ts: item.ts } : {}),
+  }
+}
+
 /** The list cursor as the daemon carries it: opaque to it. */
 function encodeCursor(cursor: ChatHistoryCursor): string {
   return Buffer.from(JSON.stringify([cursor.createdAt, cursor.id]), 'utf8').toString('base64url')
@@ -110,6 +142,41 @@ function decodeCursor(text: string | undefined): ChatHistoryCursor | undefined |
     return { createdAt, id }
   } catch {
     return 'bad'
+  }
+}
+
+/**
+ * The session's lowest stored item: its lowest row, or the first item of its lowest pack of
+ * rows when that is lower (a session packed before its machine came back).
+ */
+export async function historyJoinOf(
+  files: Pick<BlobStore, 'get'>,
+  candidate: Pick<ChatHistoryCandidate, 'sessionId' | 'lowestRow' | 'lowestPack'>,
+): Promise<ChatHistoryJoin | undefined | 'unreadable'> {
+  const { lowestRow, lowestPack } = candidate
+  if (
+    lowestPack === undefined ||
+    (lowestRow !== undefined && lowestRow.seq < lowestPack.firstSeq)
+  ) {
+    if (!lowestRow) return undefined
+    return { key: lowestRow.key, seq: lowestRow.seq, ...contentOf(parsedItem(lowestRow.body)) }
+  }
+  try {
+    const found = await files.get(lowestPack.fileKey as BlobKey)
+    if (!found) throw new Error('the pack file is missing')
+    const bytes = new Uint8Array(await new Response(found.body).arrayBuffer())
+    if (chatPackSha256(bytes) !== lowestPack.sha256)
+      throw new Error('the pack file does not match its row')
+    const first = (await decodeChatPackWithHeader(bytes)).items[0]
+    if (!first) throw new Error('the pack file holds no item')
+    return { key: first.key, seq: first.seq, ...contentOf(first.item) }
+  } catch (err) {
+    log.warn('the lowest pack of a session could not be read; its history waits', {
+      sessionId: candidate.sessionId,
+      fileKey: lowestPack.fileKey,
+      err,
+    })
+    return 'unreadable'
   }
 }
 
@@ -141,15 +208,18 @@ export class ChatHistoryService {
     const answer = (
       fields: Omit<ChatHistoryListMessage, 'type' | 'requestId'>,
     ): ChatHistoryListMessage => ({ type: 'chatHistoryList', requestId: msg.requestId, ...fields })
+    if (msg.newestOf !== undefined) {
+      const newest = await this.newestOf(machineId, msg.newestOf as SessionId)
+      return newest
+        ? answer({ ok: true, sessions: [], newest })
+        : answer({ ok: false, sessions: [], reason: 'not a session of this machine' })
+    }
     const after = decodeCursor(msg.after)
     if (after === 'bad') return answer({ ok: false, sessions: [], reason: 'bad cursor' })
     const store = this.deps.store
-    const copying = await store.database.jobs.get(
-      store.workspaceId,
-      CHAT_COPY_RUNTIME_ITEMS.kind,
-      '',
-    )
-    if (copying)
+    if (!(await keepsTranscriptCopies(store)))
+      return answer({ ok: true, sessions: [], reason: 'transcripts stay on their machines' })
+    if (await this.copying())
       return answer({
         ok: true,
         sessions: [],
@@ -177,6 +247,44 @@ export class ChatHistoryService {
     })
   }
 
+  /**
+   * WHERE A SESSION'S CHAT STANDS HERE (POD-9567): its newest stored item, for a daemon that
+   * cannot know what this server took from the daemon before it. Right after an update from
+   * before the item store, the items still only in the event log are being copied in the
+   * background: until the session has a row of its own, the newest is then read from the log.
+   * Undefined for a session that is not this machine's.
+   */
+  private async newestOf(
+    machineId: MachineId,
+    sessionId: SessionId,
+  ): Promise<NonNullable<ChatHistoryListMessage['newest']> | undefined> {
+    const store = this.deps.store
+    const row = await store.sessions.loadSession(sessionId)
+    if (!row || row.deletedAt || row.machineId !== machineId) return undefined
+    const stored = (await store.chatItems.newest(sessionId, 1)).items.at(-1)
+    let newest = stored?.item
+    // The copy numbers what it brings from 0 down; a row above is the live path's, and newer.
+    if ((stored === undefined || stored.seq < 1) && (await this.copying()))
+      for (const events of NEWEST_ITEM_EVENTS) {
+        const logged = (await store.events.listRuntimeEvents(sessionId, events))
+          .flatMap((event) =>
+            event.t === 'item' && event.item.kind === 'complete' ? [event.item.item] : [],
+          )
+          .at(-1)
+        if (!logged) continue
+        newest = logged
+        break
+      }
+    const place = newest && placeOf(newest)
+    return place ? { place } : {}
+  }
+
+  /** The copy of the event log's items into the store (POD-9054) has not finished. */
+  private async copying(): Promise<boolean> {
+    const { database, workspaceId } = this.deps.store
+    return Boolean(await database.jobs.get(workspaceId, CHAT_COPY_RUNTIME_ITEMS.kind, ''))
+  }
+
   /** What the daemon needs for one candidate, or undefined to leave it out of this page. */
   private async sessionOf(
     candidate: ChatHistoryCandidate,
@@ -184,7 +292,7 @@ export class ChatHistoryService {
   ): Promise<ChatHistorySession | undefined> {
     const agentKind = AgentKind.safeParse(candidate.agentKind)
     if (!agentKind.success || candidate.cwd === '') return undefined
-    const join = await this.joinOf(candidate)
+    const join = await historyJoinOf(this.deps.files, candidate)
     if (join === 'unreadable') return undefined
     if (join === undefined && RUNNING.has(candidate.status)) return undefined
     const resume: ResumeRef | undefined =
@@ -199,40 +307,6 @@ export class ChatHistoryService {
       ...(resume ? { resume } : {}),
       ...(pathHint ? { pathHint } : {}),
       ...(join ? { join } : {}),
-    }
-  }
-
-  /**
-   * The session's lowest stored item: its lowest row, or the first item of its lowest pack of
-   * rows when that is lower (a session packed before its machine came back).
-   */
-  private async joinOf(
-    candidate: ChatHistoryCandidate,
-  ): Promise<ChatHistoryJoin | undefined | 'unreadable'> {
-    const { lowestRow, lowestPack } = candidate
-    if (
-      lowestPack === undefined ||
-      (lowestRow !== undefined && lowestRow.seq < lowestPack.firstSeq)
-    ) {
-      if (!lowestRow) return undefined
-      return { key: lowestRow.key, seq: lowestRow.seq, ...contentOf(parsedItem(lowestRow.body)) }
-    }
-    try {
-      const found = await this.deps.files.get(lowestPack.fileKey as BlobKey)
-      if (!found) throw new Error('the pack file is missing')
-      const bytes = new Uint8Array(await new Response(found.body).arrayBuffer())
-      if (chatPackSha256(bytes) !== lowestPack.sha256)
-        throw new Error('the pack file does not match its row')
-      const first = (await decodeChatPackWithHeader(bytes)).items[0]
-      if (!first) throw new Error('the pack file holds no item')
-      return { key: first.key, seq: first.seq, ...contentOf(first.item) }
-    } catch (err) {
-      log.warn('the lowest pack of a session could not be read; its history waits', {
-        sessionId: candidate.sessionId,
-        fileKey: lowestPack.fileKey,
-        err,
-      })
-      return 'unreadable'
     }
   }
 

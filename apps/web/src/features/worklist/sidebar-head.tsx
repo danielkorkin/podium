@@ -5,12 +5,13 @@ import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { Shortcut } from '@/components/ui/kbd'
 import { newTaskChordBound, useNewTask } from './new-task'
+import { TaskSortMenu } from './task-sort'
 import { LaneFilter, LaneLine, type WorkLane } from './work-folders'
 import { type WorkFilter, WorkSearchField } from './work-search'
 
 /**
- * The sidebar's one row of controls: New task, search, and which tasks are
- * listed. An open search takes New task's place in the same row, so opening it
+ * The sidebar's one row of controls: New task, search, the order of the
+ * tasks and which are listed. An open search takes New task's place in the same row, so opening it
  * moves nothing below. New task is not gold: gold here means "needs you".
  */
 export function SidebarHead({
@@ -81,6 +82,7 @@ export function SidebarHead({
             </IconButton>
           </>
         )}
+        <TaskSortMenu />
         <LaneFilter lane={lane} counts={counts} onChange={onLane} />
         <span className="pointer-events-none absolute right-0 top-[22px]">
           <ScreenRefreshMark refreshing={refreshing} />

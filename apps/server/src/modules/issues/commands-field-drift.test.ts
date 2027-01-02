@@ -102,7 +102,7 @@ describe('CLI table ↔ server registry FIELD drift (#347)', () => {
     //    issues.update before starting, so it is deliberately not a start input. The cloud flags
     //    go with it.
     cliKeys.delete('machineId')
-    cliKeys.delete('cloud')
+    cliKeys.delete('cloud') // saved by the same placement update before the start
     expect([...cliKeys].sort()).toEqual([...serverKeys].sort())
   })
 

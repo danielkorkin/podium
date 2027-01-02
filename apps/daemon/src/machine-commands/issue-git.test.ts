@@ -22,7 +22,7 @@ import type {
 } from '@podium/protocol/daemon'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { conflictEnding, issueRefsOf, readConflictNow } from '../git/conflict-facts'
-import { repoLockKey, repoLockWaiting, withRepoLock } from '../git/repo-lock'
+import { repoLockKey, repoLockWaiting, withRepoLockKey } from '../git/repo-lock'
 import { type GitResult, type GitRunner, runGit } from '../git/run-git'
 import { type IssueGitCommandDeps, issueGitKinds } from './issue-git'
 import type { CommandRunContext, CommandRunOutcome } from './kinds'
@@ -328,7 +328,9 @@ describe('issue.merge', () => {
       release = resolve
     })
     // A worktree being made in the same repository holds the lock first.
-    const making = withRepoLock(repo, async () => {
+    const key = await repoLockKey(repo)
+    if (!key) throw new Error('test repository has no lock key')
+    const making = withRepoLockKey(key, async () => {
       order.push('worktree')
       await held
       git(
@@ -345,7 +347,6 @@ describe('issue.merge', () => {
     })
     // Each joins the queue before the next asks: a caller looks the lock's key up with git
     // first, so callers that ask at once reach the lock in any order.
-    const key = (await repoLockKey(repo)) as string
     const queued = (count: number) =>
       vi.waitFor(() => expect(repoLockWaiting(key)).toBe(count), { timeout: 5_000 })
     await vi.waitFor(() => expect(order).toEqual(['worktree']), { timeout: 5_000 })

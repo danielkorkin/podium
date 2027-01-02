@@ -103,7 +103,7 @@ export const SUPPORT_PROCEDURE_RULES: ReadonlyMap<string, SupportRule> = new Map
   ]),
   ...reads('layout', ['get']),
   ...reads('lock', ['status']),
-  ...reads('machines', ['descriptors', 'list']),
+  ...reads('machines', ['descriptors', 'list', 'listWithRepos']),
   ...reads('memory', ['corrections', 'export', 'preview', 'search']), // each reads the caller's own
   ...reads('monitorCommands', ['approved']), // the caller's own
   ...reads('projectCommands', ['get']),

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { openBoardColumn, RELAY, saveTaskForLater } from './_harness'
+import { deferUpdateOffers, openBoardColumn, RELAY, saveTaskForLater } from './_harness'
 
 /**
  * THROWAWAY verification spec for issue #49: command palette (Ctrl+K) and the
@@ -9,6 +9,7 @@ import { openBoardColumn, RELAY, saveTaskForLater } from './_harness'
 test.skip(({ isMobile }) => isMobile, 'desktop-only verification')
 
 async function openShell(page: Page): Promise<void> {
+  await deferUpdateOffers(page)
   await page.goto(`/?server=${RELAY}&e2e=1`)
   await page.waitForFunction(() => !document.querySelector('.app-loading'), undefined, {
     timeout: 60_000,

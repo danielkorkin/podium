@@ -1209,6 +1209,9 @@ describe('oracle: sendText / resumeAndSend', () => {
       sessionId: unsupportedId,
       code: 1,
     })
+    await vi.waitFor(async () =>
+      expect((await unsupported.meta(unsupportedId)).status).toBe('exited'),
+    )
     unsupported.daemon.length = 0
 
     expect(

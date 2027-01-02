@@ -237,6 +237,7 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
       })
   const readiness = activationAgentReadiness(checkout, machine ? [machine] : machines, agent)
   const machineDenied = firstTaskMachineDenied(machine, machines)
+  const hasPrompt = !!draft.title.trim()
   const ready = cloud
     ? picker.supports(shell ? 'shell' : agent)
     : shell
@@ -395,15 +396,16 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
         hasProject: !!selectedRepo,
         hasCheckout: !!checkout,
         machineDenied,
+        canSave: status.canSave,
         shell,
         machineOnline: cloud || machine?.online === true,
         ready: cloud || ready,
         signInFirst,
-        readiness,
+        readiness: cloud ? { state: 'ready' } : readiness,
         agentLabel: issueAgentLabel(agent, served),
         projectLabel: selectedRepo?.name ?? 'This project',
         machineLabel: machine?.name ?? 'this machine',
-        hasPrompt: !!draft.title.trim(),
+        hasPrompt,
         attachmentCount: attachments.attachments.length,
       })
     : undefined
@@ -426,6 +428,7 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
     : (firstTaskLaunchNote({
         hasProject: repoChoices.length > 0,
         machineDenied,
+        canSave: status.canSave,
         signInFirst,
         ready,
         hasCheckout: !!checkout,
@@ -825,7 +828,7 @@ export const NewIssueScreen = observer(function NewIssueScreen() {
   }
   const headerProps = {
     ...status,
-    hasPrompt: !!draft.title.trim(),
+    hasPrompt,
     busy,
     onCancel: close,
     onStart: start,

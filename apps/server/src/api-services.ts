@@ -90,6 +90,7 @@ import type { AwayPorts } from './modules/away/away-mode'
 import { registerOverseerHandover } from './modules/away/handover-sync-write'
 import { itemFollows, logAnsweredInTerminal } from './modules/away/held-items'
 import { registerOverseerPrompts } from './modules/away/prompt-sync-write'
+import { OlderOnMachineReads } from './modules/chat-history/older-on-machine'
 import { scanCheckouts } from './modules/checkouts/query'
 import { CloudMachineService } from './modules/cloud/machines'
 import { SandboxPlacement } from './modules/cloud/placement'
@@ -1007,6 +1008,7 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
   const transcripts = new SessionTranscripts({
     store,
     canReadSession: async (reader, sessionId) => await memory.canReadSession(reader, sessionId),
+    older: new OlderOnMachineReads({ store, files: parts.files, queries: machineQueries }),
   })
   const transcriptReads = new SessionTranscriptReads({
     sessions: store.sessions,
@@ -2359,7 +2361,9 @@ export async function composeApiServices(parts: ApiServiceParts): Promise<ApiSer
       (await sessionRecords.byId(sessionId))?.driverFamily,
     causalFailuresOwned: async (sessionId) => {
       const checkpoint = await store.events.runtimeEventCheckpoint(sessionId)
-      if (!checkpoint) return false
+      // A failed turn is a closed one: an open turn owns no failure, though one of the daemon
+      // before it may stand in the log under the same number (POD-9567).
+      if (!checkpoint || checkpoint.closedTurnEpoch !== checkpoint.turnEpoch) return false
       return await store.events.hasCausalTurnFailure(sessionId, checkpoint.turnEpoch)
     },
     permissionHookWaits: async (sessionId) => {

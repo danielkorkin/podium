@@ -503,14 +503,16 @@ it('marks work on a machine without a link as stale, and only work', async () =>
       quiet: ['idle', undefined, undefined],
       mute: ['unknown', undefined, undefined],
       'new-turn': ['working', true, later],
-      starts: ['working', true, heard],
+      // Its start waits for the machine: that is no last report of a running agent (POD-9590).
+      starts: ['waiting', undefined, undefined],
     },
     tasks: {
-      Mission: ['working', true],
+      // A start that will happen outranks a last report.
+      Mission: ['waiting', undefined],
       Task: ['working', true],
-      'Queued start': ['working', true],
+      'Queued start': ['waiting', undefined],
     },
     working: 0,
-    idle: 2,
+    idle: 1,
   })
 })

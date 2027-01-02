@@ -50,9 +50,8 @@ export interface IdbObjectStoreLike {
 export interface IdbTransactionLike {
   objectStore(name: string): IdbObjectStoreLike
   abort(): void
-  /** Says no more requests are coming, so the transaction ends without the page's help. */
+  /** Absent in browsers before 2021. */
   commit?(): void
-  addEventListener?(type: 'complete' | 'abort', listener: () => void): void
   error: { name: string; message: string } | null
   oncomplete: ((this: unknown, ev: unknown) => void) | null
   onerror: ((this: unknown, ev: unknown) => void) | null

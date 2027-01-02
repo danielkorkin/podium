@@ -129,7 +129,7 @@ it('opens no stand-in when the browser refuses to remember it', async () => {
       throw new Error('refused')
     },
   })
-  await expect(openMobileReplicaStore(DB, () => {})).rejects.toThrow(/did not answer/)
+  await expect(openMobileReplicaStore(DB, () => {})).rejects.toThrow(/gave no lock/)
   expect((await indexedDB.databases()).map((db) => db.name)).toEqual([DB])
   release()
 })
@@ -150,7 +150,7 @@ it('never reports an account erased while its saved copy is locked away', async 
   ;(await openMobileReplicaStore(DB, () => {})).close()
   const release = await lock()
   const store = await openMobileReplicaStore(DB, () => {})
-  await expect(store.erasePrincipal(ME)).rejects.toThrow(/did not answer/)
+  await expect(store.erasePrincipal(ME)).rejects.toThrow(/gave no lock/)
   store.close()
   release()
 })

@@ -5555,19 +5555,19 @@
       "file": "apps/web/src/features/settings/SettingsView.tsx",
       "holder": "SettingsViewBody/SettingsViewBody/offeredGroups",
       "rule": "reader-summary",
-      "tokens": "42307a03f9daf28a62a6be8b1e336ae25755d81f6fc0cb86c3e66599de3f2fa6",
+      "tokens": "3512bf154d4e5506bbb48fabc248eac1d852d977c69bed0db3ff1eae28ea386b",
       "gate": [],
       "origin": [
         "d49f274c5b2705c6ab314db7db852ee2c21f193774334621c352ee9e5979f60d"
       ],
-      "fingerprint": "f4199668c2d9f622c406955c3ac37d4890d783530b2c9ee5be33e4195e540fa6",
+      "fingerprint": "a51139911cb1b776748d170a00abd60baea3fe9b4c533a2a0d9ed48d3c8dc8c1",
       "count": 1,
       "classification": "bounded local work",
-      "owner": "POD-6652",
-      "trigger": "Settings opens, its page changes, or the admin viewer settles or retries.",
-      "bound": "Two static groups and 15 source-defined settings pages, with 110 source-defined search rows (including the fixed FEATURES registry). Search renders at most 14 results. No issue, session, machine or member records are traversed.",
-      "reason": "Filters or renders the fixed settings page catalogue against at most five section names from /auth/admin/viewer and whether the server names an assistant address. This is navigation metadata, not an entity collection.",
-      "guard": "apps/web/src/features/settings/surfaces.test.ts pins the 15 pages and viewer visibility. settings-frame.test.ts covers catalog row coverage, cross-page row search and lazy target navigation; searchSettings caps results with slice(0, 14)."
+      "owner": "POD-9523",
+      "trigger": "Settings opens or the selected page, viewer permissions, server capabilities or Labs change.",
+      "bound": "The two static SETTINGS_GROUPS and their source-defined pages and search rows. Search returns at most 14 results.",
+      "reason": "Filters the fixed catalogue by viewer section and capability flags. Cloud, Memory and Concertmaster availability are boolean inputs.",
+      "guard": "SettingsView.admin-area.test.tsx covers deep links. settings-frame.test.tsx covers search with and without Cloud and Concertmaster."
     },
     {
       "file": "apps/web/src/features/settings/SettingsView.tsx",
@@ -5812,37 +5812,37 @@
       "file": "apps/web/src/features/settings/surfaces.ts",
       "holder": "visibleSettingsGroups",
       "rule": "consume:filter",
-      "tokens": "9038c1e34b55c1fff35e66cefa20376bfeaef71beb9b72149ca8d5d0b12a2599",
+      "tokens": "158d16cf08bf6e651dff3889c9a63e8db04e8e2b922fed77f1de298874adceb8",
       "gate": [],
       "origin": [
         "d49f274c5b2705c6ab314db7db852ee2c21f193774334621c352ee9e5979f60d"
       ],
-      "fingerprint": "e31230c0f9b126ec7d117fe507f3351e59f7135271b5d00258db8caa4751b771",
+      "fingerprint": "da47f5b38c4b9474914aad3e2c905931f8265bca446e00ce22e94349df944dc9",
       "count": 1,
       "classification": "bounded local work",
-      "owner": "POD-6652",
-      "trigger": "Settings opens, its page changes, or the admin viewer settles or retries.",
-      "bound": "Two static groups and 15 source-defined settings pages, with 110 source-defined search rows (including the fixed FEATURES registry). Search renders at most 14 results. No issue, session, machine or member records are traversed.",
-      "reason": "Filters or renders the fixed settings page catalogue against at most five section names from /auth/admin/viewer and whether the server names an assistant address. This is navigation metadata, not an entity collection.",
-      "guard": "apps/web/src/features/settings/surfaces.test.ts pins the 15 pages and viewer visibility. settings-frame.test.ts covers catalog row coverage, cross-page row search and lazy target navigation; searchSettings caps results with slice(0, 14)."
+      "owner": "POD-9523",
+      "trigger": "Settings opens or the selected page, viewer permissions, server capabilities or Labs change.",
+      "bound": "The two static SETTINGS_GROUPS and their source-defined pages and search rows. Search returns at most 14 results.",
+      "reason": "Filters the fixed catalogue by viewer section and capability flags. Cloud, Memory and Concertmaster availability are boolean inputs.",
+      "guard": "SettingsView.admin-area.test.tsx covers deep links. settings-frame.test.tsx covers search with and without Cloud and Concertmaster."
     },
     {
       "file": "apps/web/src/features/settings/surfaces.ts",
       "holder": "visibleSettingsGroups/map:callback/tabs",
       "rule": "consume:filter",
-      "tokens": "0eb798236a6870ed5b5a10c46c2aac1cfb254befe3773cef4b3a7a744a387698",
+      "tokens": "d3c576aac9c3303bf49ba70f737c01b328d56dc19397fcdc5815ffcba916f2f3",
       "gate": [],
       "origin": [
         "d49f274c5b2705c6ab314db7db852ee2c21f193774334621c352ee9e5979f60d"
       ],
-      "fingerprint": "ecb3d8c0cad9c1643e68fb7b0518bae445e22a8b983906620d470cecd47a6c49",
+      "fingerprint": "6d45bf3a494a22cf7e08ddbd6903f0b8bb760ccfcfeb99ac07e582756d2e2ae3",
       "count": 1,
       "classification": "bounded local work",
-      "owner": "POD-6652",
-      "trigger": "Settings opens, its page changes, or the admin viewer settles or retries.",
-      "bound": "Two static groups and 15 source-defined settings pages, with 110 source-defined search rows (including the fixed FEATURES registry). Search renders at most 14 results. No issue, session, machine or member records are traversed.",
-      "reason": "Filters or renders the fixed settings page catalogue against at most five section names from /auth/admin/viewer and whether the server names an assistant address. This is navigation metadata, not an entity collection.",
-      "guard": "apps/web/src/features/settings/surfaces.test.ts pins the 15 pages and viewer visibility. settings-frame.test.ts covers catalog row coverage, cross-page row search and lazy target navigation; searchSettings caps results with slice(0, 14)."
+      "owner": "POD-9523",
+      "trigger": "Settings opens or the selected page, viewer permissions, server capabilities or Labs change.",
+      "bound": "The two static SETTINGS_GROUPS and their source-defined pages and search rows. Search returns at most 14 results.",
+      "reason": "Filters the fixed catalogue by viewer section and capability flags. Cloud, Memory and Concertmaster availability are boolean inputs.",
+      "guard": "SettingsView.admin-area.test.tsx covers deep links. settings-frame.test.tsx covers search with and without Cloud and Concertmaster."
     },
     {
       "file": "apps/web/src/features/settings/MachinesPanel.tsx",
@@ -10800,13 +10800,14 @@
       "rule": "spread",
       "tokens": "d1bd52769420ecb75210941fadaa615b41bd42b2b9bbd507740f1145e5d25f79",
       "gate": [
-        "exit:then:8cddfe7a8450c3ac43f375595b0bf0b6fd15f61e58e656489bf47d673eef0e18",
+        "exit:then:e61aaf584c7bec2b200b4d31cd9d81913d84077135520c4600c9aa8ead8da3cd",
+        "exit:then:e81fde03ce080c74e688dbc297bbd63862ab39878d2e7c84b7d8f615a5364c30",
         "exit:then:6d6a6f6b36bc0443f46dc6650a79b724bc6db8c627183f7d11ea828aa04914a4"
       ],
       "origin": [
         "40bfe2cb8da61cc58952dbeb7b9bce024cddf2791654685a461bf0d7aa895b79"
       ],
-      "fingerprint": "b9cf9e2029bf02bb66ab4cb625530878c0caf642438e947a49f7d4d503e01b62",
+      "fingerprint": "6f92fc37728ad474757181ad34d70b522ad7573668b91466f2a92a863698eba8",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
@@ -10817,7 +10818,7 @@
     },
     {
       "file": "packages/client-core/src/runtime-root/services/pane-link-service.ts",
-      "holder": "PaneLinkService/openLinkedSession",
+      "holder": "PaneLinkService/openLinkedSession/landing",
       "rule": "reader-summary",
       "tokens": "25dbbba8aa85d58a95277af44e16957df6b65cff49d9a770aea112868dd79e4f",
       "gate": [
@@ -10826,7 +10827,7 @@
       "origin": [
         "40bfe2cb8da61cc58952dbeb7b9bce024cddf2791654685a461bf0d7aa895b79"
       ],
-      "fingerprint": "3b3bee6295bae93643ee9026a19111aa3a00df0c247ff1c9c6504482982ecafa",
+      "fingerprint": "1ebd38fa7cafe46983701685cfd1f92dee79f5ed427809028acf37fc3c56ed93",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
@@ -19879,19 +19880,19 @@
       "file": "apps/web/src/features/settings/settings-frame.tsx",
       "holder": "SettingsFrame/groups",
       "rule": "reader-summary",
-      "tokens": "e0ee94b8bbeea4556dde0ea35d4ecb2b8d275122e6c830cc633200a0474bb52f",
+      "tokens": "15b73a9616f19b65494e7124dc0c77acb5bd6e61125b1b656e20265978dfa1a3",
       "gate": [],
       "origin": [
         "d49f274c5b2705c6ab314db7db852ee2c21f193774334621c352ee9e5979f60d"
       ],
-      "fingerprint": "e3a6226b3912917027c5fdcedbcfa5db70afbaf88c634a14b902e6a6602f5ba8",
+      "fingerprint": "673d3ea3dee972b3ccd17741e4661cfbae01406dff1aa6553551f01e7d7c20e5",
       "count": 1,
       "classification": "bounded local work",
-      "owner": "POD-6652",
-      "trigger": "Settings opens, its page changes, or the admin viewer settles or retries.",
-      "bound": "Two static groups and 15 source-defined settings pages, with 110 source-defined search rows (including the fixed FEATURES registry). Search renders at most 14 results. No issue, session, machine or member records are traversed.",
-      "reason": "Filters or renders the fixed settings page catalogue against at most five section names from /auth/admin/viewer and whether the server names an assistant address. This is navigation metadata, not an entity collection.",
-      "guard": "apps/web/src/features/settings/surfaces.test.ts pins the 15 pages and viewer visibility. settings-frame.test.ts covers catalog row coverage, cross-page row search and lazy target navigation; searchSettings caps results with slice(0, 14)."
+      "owner": "POD-9523",
+      "trigger": "Settings opens or the selected page, viewer permissions, server capabilities or Labs change.",
+      "bound": "The two static SETTINGS_GROUPS and their source-defined pages and search rows. Search returns at most 14 results.",
+      "reason": "Filters the fixed catalogue by viewer section and capability flags. Cloud, Memory and Concertmaster availability are boolean inputs.",
+      "guard": "SettingsView.admin-area.test.tsx covers deep links. settings-frame.test.tsx covers search with and without Cloud and Concertmaster."
     },
     {
       "file": "apps/web/src/features/settings/settings-frame.tsx",
@@ -26198,6 +26199,44 @@
     },
     {
       "file": "packages/client-graph/src/reader-queries.ts",
+      "holder": "ReaderQueries/bindActivity",
+      "rule": "loop:for-of",
+      "tokens": "f6ee173aa0f21ab2285e9670c88604d134d9cc1a93ec0df47850de512151c9d4",
+      "gate": [],
+      "origin": [
+        "864db8eb5d99edb47d1081b50e32d95d9478c47e008baa31fc395099fa15bf0e",
+        "d2e46998eeb1d124bb66db7c047a11aca8933396d3c34b9e9d258e64d45967fa"
+      ],
+      "fingerprint": "2e016f04db0504d6f8e86069471d008dced70894087a50484d159844caadb28d",
+      "count": 1,
+      "classification": "ingest",
+      "owner": "POD-5530",
+      "trigger": "Binding the pool to its LiveStore, once per runtime; no interaction reaches it.",
+      "bound": "One pass over the resident sessions per pool lifetime.",
+      "reason": "Startup only: files the sessions the feed already dates when the pool is bound to it (POD-9497). Later feed entries refile one session each through the observer.",
+      "guard": "Construction/attachment call sites or publish replace/fresh branch, captured in source tokens and control-gate fingerprints."
+    },
+    {
+      "file": "packages/client-graph/src/reader-queries.ts",
+      "holder": "ReaderQueries/bindActivity",
+      "rule": "reader-summary",
+      "tokens": "0a5ceecc801d3451d3b6db64491d33770f1d0440853a05b3322f280121b35e33",
+      "gate": [],
+      "origin": [
+        "864db8eb5d99edb47d1081b50e32d95d9478c47e008baa31fc395099fa15bf0e",
+        "d2e46998eeb1d124bb66db7c047a11aca8933396d3c34b9e9d258e64d45967fa"
+      ],
+      "fingerprint": "8f7b945b88f93fdf1c77a6436e4e3dec74db59694b765c9f59cbc559d5757c1a",
+      "count": 1,
+      "classification": "ingest",
+      "owner": "POD-5530",
+      "trigger": "Binding the pool to its LiveStore, once per runtime; no interaction reaches it.",
+      "bound": "One pass over the resident sessions per pool lifetime.",
+      "reason": "Startup only: files the sessions the feed already dates when the pool is bound to it (POD-9497). Later feed entries refile one session each through the observer.",
+      "guard": "Construction/attachment call sites or publish replace/fresh branch, captured in source tokens and control-gate fingerprints."
+    },
+    {
+      "file": "packages/client-graph/src/reader-queries.ts",
       "holder": "ReaderQueries/indexed/ids",
       "rule": "dynamic-question",
       "tokens": "06e91a0f6e80aabdc6939fd551d60ce05006dbb038aa7bf7f218126503a79a84",
@@ -26480,7 +26519,7 @@
       "file": "packages/client-graph/src/reader-queries.ts",
       "holder": "ReaderQueries/publish",
       "rule": "loop:for-of",
-      "tokens": "7e2ee0c73bc82627600ca437cd51ecfb57aec2df2405059717784ebbc35d7132",
+      "tokens": "6a35edad256de93501d7c3d7867fb8e16152eb85439e8a6e08bfa39ca7f9175a",
       "gate": [
         "then:52c47668d15ab2273ac75c5866e01589317b0bcb4d960eedc22d30467f0de05b"
       ],
@@ -26488,7 +26527,7 @@
         "864db8eb5d99edb47d1081b50e32d95d9478c47e008baa31fc395099fa15bf0e",
         "d2e46998eeb1d124bb66db7c047a11aca8933396d3c34b9e9d258e64d45967fa"
       ],
-      "fingerprint": "d9df493d578a891f144ef6dbbb0b7562414ebcd0878b3eedfe4e88bf88e4a4e4",
+      "fingerprint": "babb958cd31d119c79e2b1f5e0cd8d610d4cbae8e39f5296b8a3ebb5ebac10b0",
       "count": 1,
       "classification": "ingest",
       "owner": "POD-5530",
@@ -33911,36 +33950,36 @@
       "rule": "reader-summary",
       "tokens": "73ef294c6129cac466f29d0b83fe0f8f577a66cc1f1ed432e11b5df65511ac7f",
       "gate": [
-        "??:d80c081dc4d70b8a85a3c6f6335e12ffddb1fc21fd6bc982ef124d9b4f067c60"
+        "??:b5a0de0ac022bc7b410b82f54c2b6298dc6c46e9201d8b0e6e544bad7ff9f150"
       ],
       "origin": [
         "571d643e56951ba67e1dccf71daf6c377a3fd78430a5ab217513636e377b9891"
       ],
-      "fingerprint": "4e153188439e1b9a3bc52891bbca002573048c3734cac06da5147627c35c6ba2",
+      "fingerprint": "fa2d123b798d742d3078d6adaa0673e3660bce961e9b20e4ff74f22c54d36c61",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5872",
       "trigger": "Initialize or refresh one open conversation’s existing message-record port.",
       "bound": "The addressed noticeSession membership only; no new numeric cap on held notices or records is asserted.",
-      "reason": "The existing snapshot and row-version subscription moved from a manual computed to a lazy service field. Collection ownership and work are preserved; transcript refresh and subscription redesign belongs to POD-5800. Predecessor: 5a80f4115b2dbeb6ff8b12905e2a116be7defbfb9ca7b491a74d8368f6488b55. POD-2304 retains the displayed turn boundary through an addressed callback; unrelated collection ownership and classifications are unchanged. Predecessor: 52b1428c198e0a4d9caae68a8dbe399b9648052a248cbadea6bee09fcbcb24ba. Predecessor: 49d2cc3aa158194d0844119f9c3deaf2a12a95b37a5e606f54bacbbd932f992b (POD-6397: the conversation's Stop writes a turn-scoped effect record through the store; collection demand is unchanged). Predecessor: 9a0b429be4417f397150e675cb56fa20e25197252b07b91e643794f402be3dba. POD-6682 moved the command or transport home; its collection strategy is unchanged. Removal updates source evidence only; predecessor d80dbd83101420e6ede8e83db3d924e3da7f558e58ba473075513bd4f9a07d67. Predecessor: 1de3efcf3e9c93ad58ecd42d6aad7ece4539c44de9bea76e13d65b943763fe29. POD-8253 removes the internal headless session path; this retained scan keeps its collection demand and classification.",
+      "reason": "The existing snapshot and row-version subscription moved from a manual computed to a lazy service field. Collection ownership and work are preserved; transcript refresh and subscription redesign belongs to POD-5800. Predecessor: 5a80f4115b2dbeb6ff8b12905e2a116be7defbfb9ca7b491a74d8368f6488b55. POD-2304 retains the displayed turn boundary through an addressed callback; unrelated collection ownership and classifications are unchanged. Predecessor: 52b1428c198e0a4d9caae68a8dbe399b9648052a248cbadea6bee09fcbcb24ba. Predecessor: 49d2cc3aa158194d0844119f9c3deaf2a12a95b37a5e606f54bacbbd932f992b (POD-6397: the conversation's Stop writes a turn-scoped effect record through the store; collection demand is unchanged). Predecessor: 9a0b429be4417f397150e675cb56fa20e25197252b07b91e643794f402be3dba. POD-6682 moved the command or transport home; its collection strategy is unchanged. Removal updates source evidence only; predecessor d80dbd83101420e6ede8e83db3d924e3da7f558e58ba473075513bd4f9a07d67. Predecessor: 1de3efcf3e9c93ad58ecd42d6aad7ece4539c44de9bea76e13d65b943763fe29. POD-8253 removes the internal headless session path; this retained scan keeps its collection demand and classification. Predecessor: 4e153188439e1b9a3bc52891bbca002573048c3734cac06da5147627c35c6ba2 (POD-9602: a Stop goes through the shared stopTurn and answers once its record ended; collection demand is unchanged).",
       "guard": "ChatView.test.tsx and conversation-service.parity.test.ts preserve delivery and record answers; exact fingerprint and multiplicity remain enforced. This entry does not claim a repaired collection bound."
     },
     {
       "file": "apps/web/src/features/chat/use-conversation.ts",
       "holder": "createWebConversation/sends/records/subscribe/callback/reaction:callback",
       "rule": "consume:map",
-      "tokens": "7a15648e19b83a5a96f252ad0e816a69a43498ce416944fdd7cb15f01dce61f0",
+      "tokens": "a75a56173ab8ae637a561c0e016c70fdf4730f010a14c5764cc745095eca26c8",
       "gate": [],
       "origin": [
         "237716a431f264a10102d3c70e82cd783ef11ce2f82526bcb0e1e9d521a0972f"
       ],
-      "fingerprint": "c87e8cbd55d5b9874c0076e73f3078dcd4182a2556622521e7f6cc8c9faa4f35",
+      "fingerprint": "f806f3ffc41646a706bebaad75f76fa2243002d3a90907b6c696b2d0ebef91ba",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5872",
       "trigger": "Initialize or refresh one open conversation’s existing message-record port.",
       "bound": "The addressed noticeSession membership only; no new numeric cap on held notices or records is asserted.",
-      "reason": "The existing snapshot and row-version subscription moved from a manual computed to a lazy service field. Collection ownership and work are preserved; transcript refresh and subscription redesign belongs to POD-5800. Predecessor: 51c998ca196a9a6c243e1bbe5d981eabc11baa7e3cef40d3f3e29834b5c00df1. POD-2304 retains the displayed turn boundary through an addressed callback; unrelated collection ownership and classifications are unchanged. Predecessor: f7ccab7429b608e010b0a2ef8b453da51946e2cd458267fbbefbe008d438ad14. Predecessor: 64f36fb1c70946bf326a85986d85559cc948d79ae6412f624999b59fc8a6e077 (POD-6397: the conversation's Stop writes a turn-scoped effect record through the store; collection demand is unchanged). Predecessor: 30b5b60f9286a3af0abde779479547903c4c5e87995141d67a630334172b3de8. POD-6682 moved the command or transport home; its collection strategy is unchanged. Removal updates source evidence only; predecessor 9e5f8824fd618c513a0e487780f492a4913c6e5b79ec4af56630478c32bd09fa. Predecessor: 0eb04fdefbab83c81bd84a49c4472f2b54580ef6f48b8c289702d7dc7a4bf88b. POD-8253 removes the internal headless session path; this retained scan keeps its collection demand and classification.",
+      "reason": "The existing snapshot and row-version subscription moved from a manual computed to a lazy service field. Collection ownership and work are preserved; transcript refresh and subscription redesign belongs to POD-5800. Predecessor: 51c998ca196a9a6c243e1bbe5d981eabc11baa7e3cef40d3f3e29834b5c00df1. POD-2304 retains the displayed turn boundary through an addressed callback; unrelated collection ownership and classifications are unchanged. Predecessor: f7ccab7429b608e010b0a2ef8b453da51946e2cd458267fbbefbe008d438ad14. Predecessor: 64f36fb1c70946bf326a85986d85559cc948d79ae6412f624999b59fc8a6e077 (POD-6397: the conversation's Stop writes a turn-scoped effect record through the store; collection demand is unchanged). Predecessor: 30b5b60f9286a3af0abde779479547903c4c5e87995141d67a630334172b3de8. POD-6682 moved the command or transport home; its collection strategy is unchanged. Removal updates source evidence only; predecessor 9e5f8824fd618c513a0e487780f492a4913c6e5b79ec4af56630478c32bd09fa. Predecessor: 0eb04fdefbab83c81bd84a49c4472f2b54580ef6f48b8c289702d7dc7a4bf88b. POD-8253 removes the internal headless session path; this retained scan keeps its collection demand and classification. Predecessor: c87e8cbd55d5b9874c0076e73f3078dcd4182a2556622521e7f6cc8c9faa4f35 (POD-9602: a Stop goes through the shared stopTurn and answers once its record ended; collection demand is unchanged).",
       "guard": "ChatView.test.tsx and conversation-service.parity.test.ts preserve delivery and record answers; exact fingerprint and multiplicity remain enforced. This entry does not claim a repaired collection bound."
     },
     {
@@ -33965,19 +34004,55 @@
       "file": "apps/web/src/features/chat/use-conversation.ts",
       "holder": "useConversation/conversation/useOwnedConversation:callback",
       "rule": "reader-summary",
-      "tokens": "dce6899daa342873da34f6728acbf5d57c73f1793c94310ce2b2169ee8e98db8",
+      "tokens": "5528fb3520658be52f28cdb9d665a7eccf7544fbaf397f017d4aaaa3a7dde553",
       "gate": [],
       "origin": [
         "b279be7dc67d756b5fbf2245dde03c772c01716513259bdacfbb0774291eb296"
       ],
-      "fingerprint": "ae63ab2df231c25e361ab2675c74ba29c612d5e114958d31f5ee9a552dc13768",
+      "fingerprint": "ed8e74e8297a977a13fc2152e3113af51af9cfadba3a059a016e66ae412af40c",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Acquire a web conversation through the shared React lifecycle hook.",
       "bound": "One session identity is acquired; initialization may restore all held sends for that session and has no new collection cap.",
-      "reason": "The web Conversation migration moves ownership and preserves existing collection-taint debt; this record makes no claim that generic context construction or delivery is bounded. POD-5872: Record facts now come from shared models and the remaining machinery is a warm service read through a per-opening view model; existing collection demand is unchanged. Predecessor: cec908acc386d397ab1e0e27148d4eef65403317848ae5fba7c5a9f407312c52. Predecessor: a711a0ea1c6fc8be0a850e43345510cc896125b94d7642d558ebdc94c911b25b. POD-2257: Native first prompts adopt their existing server record; factory ownership and collection origins, gates and multiplicity are unchanged. Predecessor: 6bf0589d085f9a2ae626946d642e2188f1b14ffb9b705c712a8f7d5964f0bba9. POD-2304 retains the displayed turn boundary through an addressed callback; unrelated collection ownership and classifications are unchanged. Predecessor: 86b228537a5884c5559cd0d342fd4b8097a36d03dc20f05c90c5cf97fefb4884. Predecessor: c3a1782fed8024a994b04bd279e3949551e21658cd906a4c34d4f367322b4e2b (POD-6397: the conversation's Stop writes a turn-scoped effect record through the store; collection demand is unchanged). Predecessor: 611695d441a274f4bbcb5c1cc7df3cc1ed5247bc67281068ec04ddf42e802bf4. POD-6682 moved the command or transport home; its collection strategy is unchanged. Removal updates source evidence only; predecessor bb69ab38a51cdafc4b141503d4555cd9db7ea70571815c85ec82b8dc8148578f. Predecessor: 191bf79d0ecf365eb2cb4f37bac39024044d5d2a503963571d767139832147d8. POD-8253 removes the internal headless session path; this retained scan keeps its collection demand and classification. Predecessor: 9614f1e181f7eb71105d7f4c365edc1e29a6ef3cd2ae062ed4d1a3d766ed7dbc. POD-8253 consolidates equivalent session ownership relations; this retained operation preserves its classification, demand and safeguards.",
+      "reason": "The web Conversation migration moves ownership and preserves existing collection-taint debt; this record makes no claim that generic context construction or delivery is bounded. POD-5872: Record facts now come from shared models and the remaining machinery is a warm service read through a per-opening view model; existing collection demand is unchanged. Predecessor: cec908acc386d397ab1e0e27148d4eef65403317848ae5fba7c5a9f407312c52. Predecessor: a711a0ea1c6fc8be0a850e43345510cc896125b94d7642d558ebdc94c911b25b. POD-2257: Native first prompts adopt their existing server record; factory ownership and collection origins, gates and multiplicity are unchanged. Predecessor: 6bf0589d085f9a2ae626946d642e2188f1b14ffb9b705c712a8f7d5964f0bba9. POD-2304 retains the displayed turn boundary through an addressed callback; unrelated collection ownership and classifications are unchanged. Predecessor: 86b228537a5884c5559cd0d342fd4b8097a36d03dc20f05c90c5cf97fefb4884. Predecessor: c3a1782fed8024a994b04bd279e3949551e21658cd906a4c34d4f367322b4e2b (POD-6397: the conversation's Stop writes a turn-scoped effect record through the store; collection demand is unchanged). Predecessor: 611695d441a274f4bbcb5c1cc7df3cc1ed5247bc67281068ec04ddf42e802bf4. POD-6682 moved the command or transport home; its collection strategy is unchanged. Removal updates source evidence only; predecessor bb69ab38a51cdafc4b141503d4555cd9db7ea70571815c85ec82b8dc8148578f. Predecessor: 191bf79d0ecf365eb2cb4f37bac39024044d5d2a503963571d767139832147d8. POD-8253 removes the internal headless session path; this retained scan keeps its collection demand and classification. Predecessor: 9614f1e181f7eb71105d7f4c365edc1e29a6ef3cd2ae062ed4d1a3d766ed7dbc. POD-8253 consolidates equivalent session ownership relations; this retained operation preserves its classification, demand and safeguards. Predecessor: ae63ab2df231c25e361ab2675c74ba29c612d5e114958d31f5ee9a552dc13768 (POD-9602: a Stop goes through the shared stopTurn and answers once its record ended; collection demand is unchanged).",
       "guard": "Exact fingerprint and multiplicity remain enforced. conversation-renders.test.tsx and conversation-sends.optimistic.test.ts cover migrated observation and delivery behavior, not a new collection bound."
+    },
+    {
+      "file": "apps/web/src/features/chat/use-conversation.ts",
+      "holder": "createWebConversation/sends/interrupt/callback",
+      "rule": "helper-consumer",
+      "tokens": "716a5917947f4546e60bef631ae794199ac3382b4a5ca0ed1c676b97a88eb85c",
+      "gate": [],
+      "origin": [
+        "08af3cf92c18b1c02f1ea5f40f9938e2e985821524bf83fa8ea136ee698231ca"
+      ],
+      "fingerprint": "243442ae1ae8fe336a170fbe6dfaebeccb591045c7314a2d51cf5c7454ae6ced",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-9602",
+      "trigger": "A person presses Stop in one open conversation.",
+      "bound": "One effect record, read by the id the press minted; the wait observes that record alone and ends with it or after 60 s.",
+      "reason": "The origin is the name of the command module (`sessions`), whose interrupt function is handed over and called once. No session, message or effect collection is read.",
+      "guard": "await-effect.pool.test.ts covers the wait and stopTurn over the real pool; exact fingerprint and multiplicity remain enforced."
+    },
+    {
+      "file": "apps/web/src/features/chat/use-conversation.ts",
+      "holder": "createWebConversation/sends/interrupt/callback",
+      "rule": "reader-summary",
+      "tokens": "050c4497a897567ccc43e48ec3ccb6160e7fd77b41cae102ad575ab5e9721ea7",
+      "gate": [],
+      "origin": [
+        "08af3cf92c18b1c02f1ea5f40f9938e2e985821524bf83fa8ea136ee698231ca"
+      ],
+      "fingerprint": "58eb550adc168256618c46e9df4647533fdfd925f60d4bec1b7e7d0c6a339be3",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-9602",
+      "trigger": "A person presses Stop in one open conversation.",
+      "bound": "One effect record, read by the id the press minted; the wait observes that record alone and ends with it or after 60 s.",
+      "reason": "The origin is the name of the command module (`sessions`), whose interrupt function is handed over and called once. No session, message or effect collection is read.",
+      "guard": "await-effect.pool.test.ts covers the wait and stopTurn over the real pool; exact fingerprint and multiplicity remain enforced."
     },
     {
       "file": "apps/web/src/features/issues/IssuePage.tsx",
@@ -34286,28 +34361,28 @@
       "file": "apps/mobile/src/components/SessionConversation.tsx",
       "holder": "SessionConversation/view",
       "rule": "reader-summary",
-      "tokens": "17f6b4c40aa4cfab475fd194112be55fcc459018abc53b7faa96bf96f133dde3",
+      "tokens": "31f43d6efa5c75a16a18f6f28c8bfc6e96d1a4d55b5d41bff2b401229efb39c7",
       "gate": [],
       "origin": [
         "01bc046016bbf377e496d465d36912b2c2924960776bceb066e614ab61d89d66",
         "01d3cdab485a378a7d0087afd40b8874ca415e1dc0b7e0c8c641030742c2c48d",
         "1cd4053d398ed704bfe3e793727a1586b98031b2e384d885599c6d7dc53a8e81",
+        "371b98fd47f3e1c5b5b067280ccb9a6f8d62c96b6da0af92320389342726a197",
         "3b19f43357c3b801cf8917e2dbcfc994674c4172259ebf6bce1def2e64963c67",
         "69927ca566d7609cfeec60401e647f31eeaad7fd4b2baa651e04a7eeb5a26f72",
         "7ee8da8333af2f9f9835134fd9bc3522f70287fbec56448b572e968b05661ab0",
         "8b564b04757e7a8f997c97830df172afbeebcf5c5ac6e32742487b1a59c3dfed",
         "a56f2c908dde0c59325a9fa092c5593165e2181489b27e32183fb048ea7dcd7b",
         "d9134898641d7ca5cc9e5d615192efe8ee861529389167f3425db9fb440aa8c9",
-        "ed798476af292488bc9fd30f60f85ef0d4dcbbe684e34615c39abe7718e65e56",
         "f83b9e24b8214e18c8e730dcc5462fa189afecadbb46197db8f288a8389b301f"
       ],
-      "fingerprint": "1252a35303fac713185874a211453f9dc2827c60e8c342b213b78b413d306aff",
+      "fingerprint": "bf0e6ef8887271ef0e267f63baa74df6139410e1dfa82e5ccf235f391b1e3387",
       "count": 1,
       "classification": "bounded local work",
       "owner": "POD-2392",
       "trigger": "Opening the addressed session chat or its task offer summary.",
       "bound": "One owner-cached conversation and one local view per mounted reader, keyed by the explicit session ID; no catalogue enumeration in either wrapper.",
-      "reason": "Both callers borrow the extracted existing conversation factory. The send/interrupt and record-ingestion paths remain individually tracked; this wrapper does not repair their separate debt. POD-2450 P2 correction: current native question selection reuses addressed interaction membership and one question payload; classifications, multiplicities, owners and inherited collection debt are retained. POD-2450 lifecycle correction: native paired results retire pending slots again; the former live-selection callback and history-supersession helper are removed. Existing classifications, owners, multiplicities and collection-work debt are retained. Predecessor: 309eec84f89b7f4657d01c52b58eb9f195135a1324f68f5885a64bcb512f370c. POD-2591 changes the attachment hook or initial-prompt reconciliation; classification and bound are unchanged. POD-2616 replaces the screen-owned recognition wait with shared conversation activation; classification, bound and inherited collection debt are unchanged. Predecessor: 0be80579c7b611f689572c84e6949c7fdd628a73fe6402fac8c042263f78e8c4. Removal updates source evidence only; predecessor f0e83b0bbf9162ef6be225a7bb009c42688062f9ed7d92492f13202d02233595. Predecessor: 7acc40ab2be2cf9099134f1122ed9774e4b393577791332877b0a0cce68f2249. POD-8253 removes the internal headless session path; this retained scan keeps its collection demand and classification.",
+      "reason": "Both callers borrow the extracted existing conversation factory. The send/interrupt and record-ingestion paths remain individually tracked; this wrapper does not repair their separate debt. POD-2450 P2 correction: current native question selection reuses addressed interaction membership and one question payload; classifications, multiplicities, owners and inherited collection debt are retained. POD-2450 lifecycle correction: native paired results retire pending slots again; the former live-selection callback and history-supersession helper are removed. Existing classifications, owners, multiplicities and collection-work debt are retained. Predecessor: 309eec84f89b7f4657d01c52b58eb9f195135a1324f68f5885a64bcb512f370c. POD-2591 changes the attachment hook or initial-prompt reconciliation; classification and bound are unchanged. POD-2616 replaces the screen-owned recognition wait with shared conversation activation; classification, bound and inherited collection debt are unchanged. Predecessor: 0be80579c7b611f689572c84e6949c7fdd628a73fe6402fac8c042263f78e8c4. Removal updates source evidence only; predecessor f0e83b0bbf9162ef6be225a7bb009c42688062f9ed7d92492f13202d02233595. Predecessor: 7acc40ab2be2cf9099134f1122ed9774e4b393577791332877b0a0cce68f2249. POD-8253 removes the internal headless session path; this retained scan keeps its collection demand and classification. Predecessor: 1252a35303fac713185874a211453f9dc2827c60e8c342b213b78b413d306aff (POD-9602: a Stop goes through the shared stopTurn and answers once its record ended; collection demand is unchanged).",
       "guard": "SessionConversation draft-isolation and stop tests preserve addressed rendering at 1x/4x; TaskSummary.offer tests cover captured session/offer identity and the real shared Sends dismissal/failure flow."
     },
     {
@@ -34353,18 +34428,20 @@
       "file": "apps/mobile/src/components/SessionConversation.tsx",
       "holder": "useSessionConversation/model/useConversation:callback/sends/interrupt/callback",
       "rule": "helper-consumer",
-      "tokens": "8aed92a438a41d4857409d4a4999b3ad645de432a5024bec0a4cada46e419525",
-      "gate": [],
-      "origin": [
-        "ed798476af292488bc9fd30f60f85ef0d4dcbbe684e34615c39abe7718e65e56"
+      "tokens": "257e7f8bd622b5e42148079334d87dd2941e54c56c8535067c953341661c05df",
+      "gate": [
+        "exit:then:3897776c72fcd22131898b34dd9b1a71e1d9d57cd0183aaa0072afd75db56ff3"
       ],
-      "fingerprint": "3ae2710bef25e2a5f13f4bdd2702cd2c61e286186c91518464cd255a85bdad36",
+      "origin": [
+        "371b98fd47f3e1c5b5b067280ccb9a6f8d62c96b6da0af92320389342726a197"
+      ],
+      "fingerprint": "b66d4e4b405630684416ccd28e7e592a3aa212b3f2cb84f3a0fafa698210a22e",
       "count": 1,
       "classification": "REQUIRED REPAIR",
       "owner": "POD-5530",
       "trigger": "Invocation of useSessionConversation/model/useConversation:callback/sends/interrupt/callback",
       "bound": "No proven named-demand or cardinality cap for this collection path.",
-      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Predecessor: faf023c7278a54feed5ebca9887ea65f5484f0b7a16e526d086a238ea8046f10.",
+      "reason": "helper-consumer carries catalogue or unconstrained collection taint; a caller bound or an addressed replacement is still required. Predecessor: faf023c7278a54feed5ebca9887ea65f5484f0b7a16e526d086a238ea8046f10. Predecessor: 3ae2710bef25e2a5f13f4bdd2702cd2c61e286186c91518464cd255a85bdad36 (POD-9602: a Stop goes through the shared stopTurn and answers once its record ended; collection demand is unchanged).",
       "guard": "Exact fingerprint and multiplicity only. This ratchet entry is not a fix and does not establish bounded work."
     },
     {
@@ -34404,6 +34481,26 @@
       "bound": "Constant work: the per-user chat history store is created once and handed on by reference; no transcript collection is read or iterated at this site.",
       "reason": "The scan follows transcript-named ports (TranscriptStore, the replica's transcripts cache) through composition and erase wiring; nothing here enumerates messages. POD-6682 moved the command or transport home; its collection strategy is unchanged. Same tokens as 099b4e9c4f249ce9d65498bf6be4f4213b93072da9178c13a541943644e13e44.",
       "guard": "assembly.test.ts \"chat history database (POD-5801)\" opens one database per user and erases it on sign-out; transcript-log.stored.test.ts drives the wired cache end to end."
+    },
+    {
+      "file": "apps/mobile/src/components/SessionConversation.tsx",
+      "holder": "useSessionConversation/model/useConversation:callback/sends/interrupt/callback",
+      "rule": "reader-summary",
+      "tokens": "57a96ad7a7d59d4cae4cfb1e8d3e6ae7577cdaacf6312f01b7c6251e36b57fcd",
+      "gate": [
+        "exit:then:3897776c72fcd22131898b34dd9b1a71e1d9d57cd0183aaa0072afd75db56ff3"
+      ],
+      "origin": [
+        "371b98fd47f3e1c5b5b067280ccb9a6f8d62c96b6da0af92320389342726a197"
+      ],
+      "fingerprint": "3b3753d665bc083f1a3f22eff4f1beaa9cbd3a05fad29d5dc9f08444b7c42641",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-9602",
+      "trigger": "A person presses Stop in one open conversation.",
+      "bound": "One effect record, read by the id the press minted; the wait observes that record alone and ends with it or after 60 s.",
+      "reason": "The origin is the name of the command module (`sessions`), whose interrupt function is handed over and called once. No session, message or effect collection is read.",
+      "guard": "await-effect.pool.test.ts covers the wait and stopTurn over the real pool; exact fingerprint and multiplicity remain enforced."
     },
     {
       "file": "apps/mobile/src/lib/answer-session.ts",
@@ -35338,6 +35435,118 @@
       "bound": "No cardinality bound is newly claimed for this transitive collection path.",
       "reason": "POD-6682 exposes this existing command/helper path through explicit command modules and root readers. The command bodies and collection operations are unchanged; this entry preserves the existing scan debt rather than claiming a bounded replacement.",
       "guard": "Exact fingerprint and multiplicity only. This move is not a scan repair; the whole-data scan sweep remains responsible for proving or replacing this path."
+    },
+    {
+      "file": "packages/client-graph/src/write/await-effect.ts",
+      "holder": "awaitEffect/when:callback/effect",
+      "rule": "reader-summary",
+      "tokens": "227af138796867a7de6462d3fb71844a9caef8ab36efb2b2faef26b4218aa02f",
+      "gate": [],
+      "origin": [
+        "371b98fd47f3e1c5b5b067280ccb9a6f8d62c96b6da0af92320389342726a197"
+      ],
+      "fingerprint": "bd9f42e545f7ec83eb497164f7aa3b61a748ba6d6679703dd536018a62090669",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-9602",
+      "trigger": "A person presses Stop in one open conversation.",
+      "bound": "One effect record, read by the id the press minted; the wait observes that record alone and ends with it or after 60 s.",
+      "reason": "The origin is the name of the command module (`sessions`), whose interrupt function is handed over and called once. No session, message or effect collection is read.",
+      "guard": "await-effect.pool.test.ts covers the wait and stopTurn over the real pool; exact fingerprint and multiplicity remain enforced."
+    },
+    {
+      "file": "packages/client-graph/src/write/await-effect.ts",
+      "holder": "awaitEffect/when:callback/effect",
+      "rule": "reader-summary",
+      "tokens": "227af138796867a7de6462d3fb71844a9caef8ab36efb2b2faef26b4218aa02f",
+      "gate": [],
+      "origin": [
+        "08af3cf92c18b1c02f1ea5f40f9938e2e985821524bf83fa8ea136ee698231ca"
+      ],
+      "fingerprint": "cb6320011def568ffe97ce2265c71a9af2a7cc2c16c20a5225b8e81ca8881439",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-9602",
+      "trigger": "A person presses Stop in one open conversation.",
+      "bound": "One effect record, read by the id the press minted; the wait observes that record alone and ends with it or after 60 s.",
+      "reason": "The origin is the name of the command module (`sessions`), whose interrupt function is handed over and called once. No session, message or effect collection is read.",
+      "guard": "await-effect.pool.test.ts covers the wait and stopTurn over the real pool; exact fingerprint and multiplicity remain enforced."
+    },
+    {
+      "file": "packages/client-graph/src/write/await-effect.ts",
+      "holder": "heldEffect",
+      "rule": "reader-summary",
+      "tokens": "a03780564567b97a2131ffa5b0cc5f89746d144f33889f7a9d43d10ba849af89",
+      "gate": [
+        "exit:then:72d1db97ab0f740ecb47a2ad3ceafb2ef7b121a66953a2d7278496217549fc03"
+      ],
+      "origin": [
+        "08af3cf92c18b1c02f1ea5f40f9938e2e985821524bf83fa8ea136ee698231ca"
+      ],
+      "fingerprint": "e75a5ed6cc792e624c385add3af23524e6b6d048c07fda0f4f27cb44b83570e2",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-9602",
+      "trigger": "A person presses Stop in one open conversation.",
+      "bound": "One effect record, read by the id the press minted; the wait observes that record alone and ends with it or after 60 s.",
+      "reason": "The origin is the name of the command module (`sessions`), whose interrupt function is handed over and called once. No session, message or effect collection is read.",
+      "guard": "await-effect.pool.test.ts covers the wait and stopTurn over the real pool; exact fingerprint and multiplicity remain enforced."
+    },
+    {
+      "file": "packages/client-graph/src/write/await-effect.ts",
+      "holder": "heldEffect",
+      "rule": "reader-summary",
+      "tokens": "a03780564567b97a2131ffa5b0cc5f89746d144f33889f7a9d43d10ba849af89",
+      "gate": [
+        "exit:then:72d1db97ab0f740ecb47a2ad3ceafb2ef7b121a66953a2d7278496217549fc03"
+      ],
+      "origin": [
+        "371b98fd47f3e1c5b5b067280ccb9a6f8d62c96b6da0af92320389342726a197"
+      ],
+      "fingerprint": "f8bad602ee50d79cfc46c940ad8e56d67aa08c4098a48a5b0940c54135b7601c",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-9602",
+      "trigger": "A person presses Stop in one open conversation.",
+      "bound": "One effect record, read by the id the press minted; the wait observes that record alone and ends with it or after 60 s.",
+      "reason": "The origin is the name of the command module (`sessions`), whose interrupt function is handed over and called once. No session, message or effect collection is read.",
+      "guard": "await-effect.pool.test.ts covers the wait and stopTurn over the real pool; exact fingerprint and multiplicity remain enforced."
+    },
+    {
+      "file": "packages/client-graph/src/write/stop-turn.ts",
+      "holder": "stopTurn",
+      "rule": "reader-summary",
+      "tokens": "eb2e447d7d241dc3936569c97a972437020259adc118357e1cc1ecdae6c48648",
+      "gate": [],
+      "origin": [
+        "08af3cf92c18b1c02f1ea5f40f9938e2e985821524bf83fa8ea136ee698231ca"
+      ],
+      "fingerprint": "448e98eb820e98e5cdd71e25806a54620c9e4e32eb604dc8482c3d83e846aeca",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-9602",
+      "trigger": "A person presses Stop in one open conversation.",
+      "bound": "One effect record, read by the id the press minted; the wait observes that record alone and ends with it or after 60 s.",
+      "reason": "The origin is the name of the command module (`sessions`), whose interrupt function is handed over and called once. No session, message or effect collection is read.",
+      "guard": "await-effect.pool.test.ts covers the wait and stopTurn over the real pool; exact fingerprint and multiplicity remain enforced."
+    },
+    {
+      "file": "packages/client-graph/src/write/stop-turn.ts",
+      "holder": "stopTurn",
+      "rule": "reader-summary",
+      "tokens": "eb2e447d7d241dc3936569c97a972437020259adc118357e1cc1ecdae6c48648",
+      "gate": [],
+      "origin": [
+        "371b98fd47f3e1c5b5b067280ccb9a6f8d62c96b6da0af92320389342726a197"
+      ],
+      "fingerprint": "96ae45b7786ca36770b6ad33a9a3ae105f751932428786579de820454fd4be63",
+      "count": 1,
+      "classification": "bounded local work",
+      "owner": "POD-9602",
+      "trigger": "A person presses Stop in one open conversation.",
+      "bound": "One effect record, read by the id the press minted; the wait observes that record alone and ends with it or after 60 s.",
+      "reason": "The origin is the name of the command module (`sessions`), whose interrupt function is handed over and called once. No session, message or effect collection is read.",
+      "guard": "await-effect.pool.test.ts covers the wait and stopTurn over the real pool; exact fingerprint and multiplicity remain enforced."
     },
     {
       "file": "packages/client-core/src/ui/ui-store.ts",
@@ -37723,28 +37932,28 @@
       "file": "apps/mobile/src/components/task-detail/TaskOfferSummary.tsx",
       "holder": "SessionSummary/SessionSummary/conversation",
       "rule": "reader-summary",
-      "tokens": "75106925176c97dc1617837af8974239c532f1d42fa6f6ed58e6e05565722cd7",
+      "tokens": "c810644afac4837b4f80527e6fab305eb772c744e475b1f776b3aa6b9ab6c292",
       "gate": [],
       "origin": [
         "01bc046016bbf377e496d465d36912b2c2924960776bceb066e614ab61d89d66",
         "01d3cdab485a378a7d0087afd40b8874ca415e1dc0b7e0c8c641030742c2c48d",
         "1cd4053d398ed704bfe3e793727a1586b98031b2e384d885599c6d7dc53a8e81",
+        "371b98fd47f3e1c5b5b067280ccb9a6f8d62c96b6da0af92320389342726a197",
         "3b19f43357c3b801cf8917e2dbcfc994674c4172259ebf6bce1def2e64963c67",
         "69927ca566d7609cfeec60401e647f31eeaad7fd4b2baa651e04a7eeb5a26f72",
         "7ee8da8333af2f9f9835134fd9bc3522f70287fbec56448b572e968b05661ab0",
         "8b564b04757e7a8f997c97830df172afbeebcf5c5ac6e32742487b1a59c3dfed",
         "a56f2c908dde0c59325a9fa092c5593165e2181489b27e32183fb048ea7dcd7b",
         "d9134898641d7ca5cc9e5d615192efe8ee861529389167f3425db9fb440aa8c9",
-        "ed798476af292488bc9fd30f60f85ef0d4dcbbe684e34615c39abe7718e65e56",
         "f83b9e24b8214e18c8e730dcc5462fa189afecadbb46197db8f288a8389b301f"
       ],
-      "fingerprint": "025e66a66f58645a89ef90f96888a0ea7e346e2de5a679ec849c16133f1d2bf6",
+      "fingerprint": "88e99a397f5f40824d0ba8823a04fc7c80586101a95bbfb1ef11889bf48a1b66",
       "count": 1,
       "classification": "bounded local work",
       "owner": "POD-2392",
       "trigger": "Opening the addressed session chat or its task offer summary.",
       "bound": "One owner-cached conversation and one local view per mounted reader, keyed by the explicit session ID; no catalogue enumeration in either wrapper.",
-      "reason": "Both callers borrow the extracted existing conversation factory. The send/interrupt and record-ingestion paths remain individually tracked; this wrapper does not repair their separate debt. POD-2450 P2 correction: current native question selection reuses addressed interaction membership and one question payload; classifications, multiplicities, owners and inherited collection debt are retained. POD-2450 lifecycle correction: native paired results retire pending slots again; the former live-selection callback and history-supersession helper are removed. Existing classifications, owners, multiplicities and collection-work debt are retained. Predecessor: fa2cdf4fa2156d5b322f2bc90fca15c8490517506d9bf42d0171b003900f1a3c. POD-2591 changes the attachment hook or initial-prompt reconciliation; classification and bound are unchanged. POD-2616 replaces the screen-owned recognition wait with shared conversation activation; classification, bound and inherited collection debt are unchanged. Predecessor: 1f9c2e36ce55171dee472f8359b27d7a7306f4eb742a74dae084933f65ae9d81. Removal updates source evidence only; predecessor 16d1e8fe7d3ca5510d1ec5fddec65586822990b40c879f4839a066e0c446451b. Predecessor: 676f51a626a274db7c3674f4c4196c43ad736bcf1662f216fb512628f9a83607. POD-8253 removes the internal headless session path; this retained scan keeps its collection demand and classification.",
+      "reason": "Both callers borrow the extracted existing conversation factory. The send/interrupt and record-ingestion paths remain individually tracked; this wrapper does not repair their separate debt. POD-2450 P2 correction: current native question selection reuses addressed interaction membership and one question payload; classifications, multiplicities, owners and inherited collection debt are retained. POD-2450 lifecycle correction: native paired results retire pending slots again; the former live-selection callback and history-supersession helper are removed. Existing classifications, owners, multiplicities and collection-work debt are retained. Predecessor: fa2cdf4fa2156d5b322f2bc90fca15c8490517506d9bf42d0171b003900f1a3c. POD-2591 changes the attachment hook or initial-prompt reconciliation; classification and bound are unchanged. POD-2616 replaces the screen-owned recognition wait with shared conversation activation; classification, bound and inherited collection debt are unchanged. Predecessor: 1f9c2e36ce55171dee472f8359b27d7a7306f4eb742a74dae084933f65ae9d81. Removal updates source evidence only; predecessor 16d1e8fe7d3ca5510d1ec5fddec65586822990b40c879f4839a066e0c446451b. Predecessor: 676f51a626a274db7c3674f4c4196c43ad736bcf1662f216fb512628f9a83607. POD-8253 removes the internal headless session path; this retained scan keeps its collection demand and classification. Predecessor: 025e66a66f58645a89ef90f96888a0ea7e346e2de5a679ec849c16133f1d2bf6 (POD-9602: a Stop goes through the shared stopTurn and answers once its record ended; collection demand is unchanged).",
       "guard": "SessionConversation draft-isolation and stop tests preserve addressed rendering at 1x/4x; TaskSummary.offer tests cover captured session/offer identity and the real shared Sends dismissal/failure flow."
     },
     {
@@ -39760,20 +39969,20 @@
       "file": "apps/web/src/features/settings/settings-frame.tsx",
       "holder": "SettingsFrame/pages",
       "rule": "consume:map",
-      "tokens": "72853b6f59fb758738f0d55777911e088b7413c6c31f1ca2b0ac7321672e1225",
+      "tokens": "4d4ce4c57677bb9361663474d5caeceeca1746518f79916d5a32a8bca0486f48",
       "gate": [],
       "origin": [
         "a1a90d7f51b31b3f813e5e842de1e3b84aa95b0c0e1cbce530bae1f8b0c8fb6d",
         "d49f274c5b2705c6ab314db7db852ee2c21f193774334621c352ee9e5979f60d"
       ],
-      "fingerprint": "77cb89e2dfa4d868bdcca7c5c4c1a9d8a4081c09d1da9ff23843813fd87e1c50",
+      "fingerprint": "fcc6de45c3b7097736bde0b016465adfe397308bc557a7b83ff1514905de5211",
       "count": 1,
       "classification": "bounded local work",
-      "owner": "POD-8824",
-      "trigger": "Opening settings or changing the server capability projection.",
-      "bound": "The compile-time SETTINGS_PAGES declarations offered by the two SETTINGS_GROUPS; no issue, agent session or replica records.",
-      "reason": "Projecting each static page definition for this server keeps search and headings aligned. Introduced by 42efb2a43b2fc99c5c703c8969568a18d0feac57.",
-      "guard": "Settings frame tests cover offered pages and hosted/self-hosted copy; exact source fingerprint and multiplicity remain enforced."
+      "owner": "POD-9523",
+      "trigger": "Settings opens or the selected page, viewer permissions, server capabilities or Labs change.",
+      "bound": "The two static SETTINGS_GROUPS and their source-defined pages and search rows. Search returns at most 14 results.",
+      "reason": "Filters the fixed catalogue by viewer section and capability flags. Cloud, Memory and Concertmaster availability are boolean inputs.",
+      "guard": "SettingsView.admin-area.test.tsx covers deep links. settings-frame.test.tsx covers search with and without Cloud and Concertmaster."
     },
     {
       "file": "apps/web/src/features/worklist/pool-sidebar.tsx",
@@ -41207,7 +41416,7 @@
       "file": "apps/web/src/lib/kernelReplica.ts",
       "holder": "openKernelAssembly/assembly",
       "rule": "reader-summary",
-      "tokens": "226fcd0d79af6b6c4496f0ea8f99039938ef7d416396c807f47342a1ed977308",
+      "tokens": "f556a747fc61367e7aa64ce6a73412d096e0c597bb2e7fd5fd69f6061ca94011",
       "gate": [
         "exit:then:5e2a14e1fded6dcf5bd2bbeb0a38680fd681e01937e3beb0794cbfbe6fbfbbad"
       ],
@@ -41216,13 +41425,13 @@
         "0dd52a44cee415be7900ad1ce02ffaebcfe49ddb0ea189325d8cd3cdfdec052f",
         "6eaa0385ee25575a2b8641ff25b6cd72ef2fa78aca967cd7f17f5c096194a7f4"
       ],
-      "fingerprint": "002f68e55408096627344a1e7f31bd6b1ff5910fb47bcee0f821172ccccc800b",
+      "fingerprint": "11cab43f75375c777820d47caef252f39aaf1ec1c881843083b2a9652493f29c",
       "count": 1,
       "classification": "bounded local work",
       "owner": "POD-5801",
       "trigger": "Opening a signed-in user's replica assembly, building a replica, or mounting one chat.",
       "bound": "Constant work: the per-user chat history store is created once and handed on by reference; no transcript collection is read or iterated at this site.",
-      "reason": "The scan follows transcript-named ports (TranscriptStore, the replica's transcripts cache) through composition and erase wiring; nothing here enumerates messages. POD-6772: per-kind replacement and IndexedDB range wiring change this composition fingerprint; transcript access and its collection bound are unchanged. POD-6947: the feed sink's access-move listener (onAccessMoved) in the assembly's feed port changes this composition fingerprint; transcript access and its collection bound are unchanged. POD-7086: the facade gains the device's collection reads (markers and stubs) and the assembly hands it the kernel Replica's, which changes this composition fingerprint; transcript access and its collection bound are unchanged. POD-7087: the facade gains the one loader (`loader()`, and `stubRows` among the collection reads) and the assembly builds it beside the kernel Replica and pipes it the Replica's events, which changes this composition fingerprint; transcript access and its collection bound are unchanged. POD-7165: the Replica's `batchEvents` composes the loader's burst around the facade's (each kind of change told once per burst), which changes this composition fingerprint; transcript access and its collection bound are unchanged. POD-7161: the assembly hands the Replica the browser's memory signals (idle moments and the page going hidden), which changes this composition fingerprint; transcript access and its collection bound are unchanged. POD-7193: storage open/upgrade diagnostics add constant logging to replica composition; the forwarded transcript port and collection bound are unchanged. POD-7480: namespace retention now requires an empty outbox and no unsent drafts, and reclaims only cache data. This changes the composition fingerprint; transcript ports and their collection bounds are unchanged. POD-7560: the assembly passes the loader the priority of a page the Replica asks for again, and the Replica gains a retry timer for a marker walk that did not finish, which changes this composition fingerprint; the collection bound and classification are unchanged. POD-7542: the assembly forwards the optional recovery diagnostic reason through its feed port. Transcript ports, collection work, origins, count and bound are unchanged. POD-7590: platform connectivity and failed-initialization cleanup change the composition tokens; transcript access, origins, count, bound and classification are unchanged. POD-7664: startup phase diagnostics and awaited transcript closure change composition tokens; transcript access, multiplicity and bounds remain unchanged. POD-8047: the client Replica gains the optional reading cache (the saved readings read once from the replica's database), which changes this composition fingerprint; transcript access, the collection bound and classification are unchanged.",
+      "reason": "The scan follows transcript-named ports (TranscriptStore, the replica's transcripts cache) through composition and erase wiring; nothing here enumerates messages. POD-6772: per-kind replacement and IndexedDB range wiring change this composition fingerprint; transcript access and its collection bound are unchanged. POD-6947: the feed sink's access-move listener (onAccessMoved) in the assembly's feed port changes this composition fingerprint; transcript access and its collection bound are unchanged. POD-7086: the facade gains the device's collection reads (markers and stubs) and the assembly hands it the kernel Replica's, which changes this composition fingerprint; transcript access and its collection bound are unchanged. POD-7087: the facade gains the one loader (`loader()`, and `stubRows` among the collection reads) and the assembly builds it beside the kernel Replica and pipes it the Replica's events, which changes this composition fingerprint; transcript access and its collection bound are unchanged. POD-7165: the Replica's `batchEvents` composes the loader's burst around the facade's (each kind of change told once per burst), which changes this composition fingerprint; transcript access and its collection bound are unchanged. POD-7161: the assembly hands the Replica the browser's memory signals (idle moments and the page going hidden), which changes this composition fingerprint; transcript access and its collection bound are unchanged. POD-7193: storage open/upgrade diagnostics add constant logging to replica composition; the forwarded transcript port and collection bound are unchanged. POD-7480: namespace retention now requires an empty outbox and no unsent drafts, and reclaims only cache data. This changes the composition fingerprint; transcript ports and their collection bounds are unchanged. POD-7560: the assembly passes the loader the priority of a page the Replica asks for again, and the Replica gains a retry timer for a marker walk that did not finish, which changes this composition fingerprint; the collection bound and classification are unchanged. POD-7542: the assembly forwards the optional recovery diagnostic reason through its feed port. Transcript ports, collection work, origins, count and bound are unchanged. POD-7590: platform connectivity and failed-initialization cleanup change the composition tokens; transcript access, origins, count, bound and classification are unchanged. POD-7664: startup phase diagnostics and awaited transcript closure change composition tokens; transcript access, multiplicity and bounds remain unchanged. POD-8047: the client Replica gains the optional reading cache (the saved readings read once from the replica's database), which changes this composition fingerprint; transcript access, the collection bound and classification are unchanged. POD-278: both sides of the upstream merge changed this composition; the scanned work is unchanged. Predecessor: 002f68e55408096627344a1e7f31bd6b1ff5910fb47bcee0f821172ccccc800b.",
       "guard": "assembly.test.ts \"chat history database (POD-5801)\" opens one database per user and erases it on sign-out; transcript-log.stored.test.ts drives the wired cache end to end."
     },
     {
@@ -42353,20 +42562,20 @@
       "file": "apps/web/src/lib/kernelReplica.ts",
       "holder": "openKernelAssembly/assembly",
       "rule": "helper-consumer",
-      "tokens": "580a31fff678119237973a9ca4ccf67b8f96f8096ab79bdc873e08835835f50c",
+      "tokens": "eca0909fb8227a4d4cfdc38b4c90fa9815e7cbc6e8c1ffd5c26721856a69fb28",
       "gate": [
         "exit:then:5e2a14e1fded6dcf5bd2bbeb0a38680fd681e01937e3beb0794cbfbe6fbfbbad"
       ],
       "origin": [
         "6eaa0385ee25575a2b8641ff25b6cd72ef2fa78aca967cd7f17f5c096194a7f4"
       ],
-      "fingerprint": "bbcc2de5be66beeab34e04450a00453fc55cebfcfd338c5f88123c424ca77229",
+      "fingerprint": "7cdcdcfaa9b3e873074f7cc57c05589ef4cf542f0a8565b54342f5962416146d",
       "count": 1,
       "classification": "bounded local work",
       "owner": "POD-5801",
       "trigger": "Opening a signed-in user's replica assembly, building a replica, or mounting one chat.",
       "bound": "Constant work: the per-user chat history store is created once and handed on by reference; no transcript collection is read or iterated at this site.",
-      "reason": "The scan follows transcript-named ports (TranscriptStore, the replica's transcripts cache) through composition and erase wiring; nothing here enumerates messages. POD-6778: normalized panel records change fixture/bootstrap payloads and remove the panel body request; the collection bound and classification are unchanged. POD-6772: per-kind replacement and IndexedDB range wiring change this composition fingerprint; transcript access and its collection bound are unchanged. POD-6947: the feed sink's access-move listener (onAccessMoved) in the assembly's feed port changes this composition fingerprint; transcript access and its collection bound are unchanged. POD-7086: the facade gains the device's collection reads (markers and stubs) and the assembly hands it the kernel Replica's, which changes this composition fingerprint; transcript access and its collection bound are unchanged. POD-7087: the facade gains the one loader (`loader()`, and `stubRows` among the collection reads) and the assembly builds it beside the kernel Replica and pipes it the Replica's events, which changes this composition fingerprint; transcript access and its collection bound are unchanged. POD-7122: the Replica gains a `load-installed` event (the first download is in memory) that the facade, the loader and the sync progress read, which changes this composition fingerprint; the collection bound and classification are unchanged. POD-7165: the Replica's `batchEvents` composes the loader's burst around the facade's (each kind of change told once per burst), which changes this composition fingerprint; transcript access and its collection bound are unchanged. POD-7159: the Replica gains its disk layer (disk reads, unload, the record-level disk load the loader batches, the unloaded event the facade reads), which changes this composition fingerprint; the collection bound and classification are unchanged. POD-7161: the assembly hands the Replica the browser's memory signals (idle moments and the page going hidden), which changes this composition fingerprint; transcript access and its collection bound are unchanged. POD-7193: storage open/upgrade diagnostics add constant logging to replica composition; the forwarded transcript port and collection bound are unchanged. The credential epic merge with the workspace store (POD-6857) moved its tokens; the classification is unchanged. POD-7211: the replica gains the concertmasterEntries collection (a Concertmaster's curated conversation), which changes this composition fingerprint; the collection bound and classification are unchanged. POD-7480: namespace retention now requires an empty outbox and no unsent drafts, and reclaims only cache data. This changes the composition fingerprint; transcript ports and their collection bounds are unchanged. POD-7560: the Replica gains a retry timer for a marker walk that did not finish and counts marker walks apart, which changes this composition fingerprint; transcript access and its collection bound are unchanged. POD-7542: the assembly forwards the optional recovery diagnostic reason through its feed port. Transcript ports, collection work, origins, count and bound are unchanged. POD-7590: platform connectivity and failed-initialization cleanup change the composition tokens; transcript access, origins, count, bound and classification are unchanged. Merging dev/mw into integrate (POD-7592) combined both sides’ composition changes (POD-7560, POD-7542 and POD-7590 here, the POD-7578 reconcile upstream); transcript access and its collection bound are unchanged. POD-7664: startup phase diagnostics and awaited transcript closure change composition tokens; transcript access, multiplicity and bounds remain unchanged. POD-7745: the replica gains the on-demand memoryFacts kind (person memory), which changes this composition fingerprint; the collection bound and classification are unchanged. Removal updates source evidence only; predecessor b47d68636b94285ff5c8c0bcf38b123a52a4aed6013cb53e2f62e4f79e90e43d. POD-7970: cold publication now distinguishes its own durable commit from another tab’s cache installation; composition still forwards the same ports without collection work. Count, origins, gates, bound and classification are unchanged. POD-8250 removes retired branches without changing this retained scan's classification. POD-8047: the client Replica gains the optional reading cache (the saved readings read once from the replica's database), which changes this composition fingerprint; transcript access, the collection bound and classification are unchanged. POD-8516: the replica gains the cloudMachine kind (a cloud machine's state), which changes this composition fingerprint; the collection bound and classification are unchanged. Predecessor: 2ad31e0cf418b3a3d57d56ca09842769603e47571214c5c88bd87bfacff4e622. POD-154 adds the overseer's two record kinds to the replica's fixed kind list; invocation, scan count and bound are unchanged.",
+      "reason": "The scan follows transcript-named ports (TranscriptStore, the replica's transcripts cache) through composition and erase wiring; nothing here enumerates messages. POD-6778: normalized panel records change fixture/bootstrap payloads and remove the panel body request; the collection bound and classification are unchanged. POD-6772: per-kind replacement and IndexedDB range wiring change this composition fingerprint; transcript access and its collection bound are unchanged. POD-6947: the feed sink's access-move listener (onAccessMoved) in the assembly's feed port changes this composition fingerprint; transcript access and its collection bound are unchanged. POD-7086: the facade gains the device's collection reads (markers and stubs) and the assembly hands it the kernel Replica's, which changes this composition fingerprint; transcript access and its collection bound are unchanged. POD-7087: the facade gains the one loader (`loader()`, and `stubRows` among the collection reads) and the assembly builds it beside the kernel Replica and pipes it the Replica's events, which changes this composition fingerprint; transcript access and its collection bound are unchanged. POD-7122: the Replica gains a `load-installed` event (the first download is in memory) that the facade, the loader and the sync progress read, which changes this composition fingerprint; the collection bound and classification are unchanged. POD-7165: the Replica's `batchEvents` composes the loader's burst around the facade's (each kind of change told once per burst), which changes this composition fingerprint; transcript access and its collection bound are unchanged. POD-7159: the Replica gains its disk layer (disk reads, unload, the record-level disk load the loader batches, the unloaded event the facade reads), which changes this composition fingerprint; the collection bound and classification are unchanged. POD-7161: the assembly hands the Replica the browser's memory signals (idle moments and the page going hidden), which changes this composition fingerprint; transcript access and its collection bound are unchanged. POD-7193: storage open/upgrade diagnostics add constant logging to replica composition; the forwarded transcript port and collection bound are unchanged. The credential epic merge with the workspace store (POD-6857) moved its tokens; the classification is unchanged. POD-7211: the replica gains the concertmasterEntries collection (a Concertmaster's curated conversation), which changes this composition fingerprint; the collection bound and classification are unchanged. POD-7480: namespace retention now requires an empty outbox and no unsent drafts, and reclaims only cache data. This changes the composition fingerprint; transcript ports and their collection bounds are unchanged. POD-7560: the Replica gains a retry timer for a marker walk that did not finish and counts marker walks apart, which changes this composition fingerprint; transcript access and its collection bound are unchanged. POD-7542: the assembly forwards the optional recovery diagnostic reason through its feed port. Transcript ports, collection work, origins, count and bound are unchanged. POD-7590: platform connectivity and failed-initialization cleanup change the composition tokens; transcript access, origins, count, bound and classification are unchanged. Merging dev/mw into integrate (POD-7592) combined both sides’ composition changes (POD-7560, POD-7542 and POD-7590 here, the POD-7578 reconcile upstream); transcript access and its collection bound are unchanged. POD-7664: startup phase diagnostics and awaited transcript closure change composition tokens; transcript access, multiplicity and bounds remain unchanged. POD-7745: the replica gains the on-demand memoryFacts kind (person memory), which changes this composition fingerprint; the collection bound and classification are unchanged. Removal updates source evidence only; predecessor b47d68636b94285ff5c8c0bcf38b123a52a4aed6013cb53e2f62e4f79e90e43d. POD-7970: cold publication now distinguishes its own durable commit from another tab’s cache installation; composition still forwards the same ports without collection work. Count, origins, gates, bound and classification are unchanged. POD-8250 removes retired branches without changing this retained scan's classification. POD-8047: the client Replica gains the optional reading cache (the saved readings read once from the replica's database), which changes this composition fingerprint; transcript access, the collection bound and classification are unchanged. POD-8516: the replica gains the cloudMachine kind (a cloud machine's state), which changes this composition fingerprint; the collection bound and classification are unchanged. Predecessor: 2ad31e0cf418b3a3d57d56ca09842769603e47571214c5c88bd87bfacff4e622. POD-154 adds the overseer's two record kinds to the replica's fixed kind list; invocation, scan count and bound are unchanged. POD-278: both sides of the upstream merge changed this composition; the scanned work is unchanged. Predecessor: bbcc2de5be66beeab34e04450a00453fc55cebfcfd338c5f88123c424ca77229.",
       "guard": "assembly.test.ts \"chat history database (POD-5801)\" opens one database per user and erases it on sign-out; transcript-log.stored.test.ts drives the wired cache end to end."
     },
     {

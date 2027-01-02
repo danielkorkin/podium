@@ -536,7 +536,7 @@ describe('ISSUE_COMMANDS registry', () => {
                 agentKind: 'claude-code',
                 model: 'sonnet',
                 status: 'exited',
-                phase: 'working',
+                state: 'working',
               },
             ],
           },

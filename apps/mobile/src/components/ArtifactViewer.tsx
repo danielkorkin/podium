@@ -39,10 +39,14 @@ import {
 // Read the profile without importing the gate's boot graph.
 import { useServerProfile } from '../client/server-profile-context'
 import {
+  ARTIFACT_SANDBOX,
+  artifactFrameHtml,
+  artifactViewUrl,
   endAtTagBoundary,
   HTML_ZOOM_REPORTER,
   htmlDataUri,
   type IssueArtifactPreview,
+  isStoredArtifactUrl,
   issueArtifactLabel,
   issueArtifactPreview,
   HTML_PULL_CLOSE as PULL_CLOSE,
@@ -456,8 +460,10 @@ function ArtifactBody({
  * view, on the WebView runtime the app already bundles for DOM components.
  *
  * The document cannot be pointed at the URL directly: /files/* wants the
- * bearer header on native and a WebView's own navigation cannot carry one. So
- * the bytes come down the same authenticated fetch path every other preview
+ * bearer header on native and a WebView's own navigation cannot carry one. The
+ * server gives a stored artifact an address that carries its credential itself,
+ * and the page runs there in a frame (see {@link artifactFrameHtml}). For an
+ * older artifact that is only a file on a machine, the bytes come down the same authenticated fetch path every other preview
  * uses, get a sandbox and CSP (see {@link sandboxedArtifactHtml}), and render
  * from a data: URI. Relative subresources resolve against the server through
  * that base and load wherever the deployment serves /files/* without login;
@@ -485,6 +491,10 @@ const HtmlWebView = observer(function HtmlWebView({
     setTerminated(false)
     if (!WebView && Platform.OS !== 'web') return
     void request.load(async () => {
+      if (isStoredArtifactUrl(url)) {
+        const view = await artifactViewUrl(url, (link) => fetchAuthenticatedAsset(link, bearer))
+        return { uri: WebView ? htmlDataUri(artifactFrameHtml(view)) : view, clipped: false }
+      }
       const res = await fetchAuthenticatedAsset(url, bearer)
       if (!res.ok) throw new Error(`Could not load (${res.status})`)
       const buf = await res.arrayBuffer()
@@ -544,7 +554,16 @@ const HtmlWebView = observer(function HtmlWebView({
           }}
         />
       ) : (
-        <GuardedFrame load={doc.uri} src={doc.uri} title="HTML artifact" sandbox="allow-scripts" />
+        <GuardedFrame
+          load={doc.uri}
+          // This page is cross-origin isolated (SQLite needs it), and Chrome shows no other page
+          // in it without this. The frame gets no cookies: its address carries its own credential,
+          // and pages it embeds keep working, as they would not under a COEP header (POD-9604).
+          credentialless=""
+          src={doc.uri}
+          title="HTML artifact"
+          sandbox={isStoredArtifactUrl(url) ? ARTIFACT_SANDBOX : 'allow-scripts'}
+        />
       )}
     </View>
   )

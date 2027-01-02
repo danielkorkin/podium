@@ -1,6 +1,6 @@
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test'
 import { TRPC_REQUEST_HEADERS } from '@podium/protocol'
-import { openBoardColumn, RELAY, saveTaskForLater } from './_harness'
+import { deferUpdateOffers, openBoardColumn, RELAY, saveTaskForLater } from './_harness'
 
 const HTTP = RELAY.replace(/^ws/, 'http')
 const ARTIFACT = 'artifacts/pod406-issues-runtime.png'
@@ -24,6 +24,7 @@ async function rpc<T>(
 }
 
 async function openShell(page: Page): Promise<void> {
+  await deferUpdateOffers(page)
   await page.goto(`/?server=${RELAY}&e2e=1`)
   await page.waitForFunction(() => !document.querySelector('.app-loading'), undefined, {
     timeout: 60_000,
@@ -117,7 +118,7 @@ test('POD-406: real kanban drag, create-more property menu, context menu, and pa
     )
     .toBe('review')
 
-  // Open the same issue, then real palette click on the same Set stage branch.
+  // Open the same issue, then real palette click on the same Set status branch.
   await column('Review').locator(`[data-issue-id="${dragged.id}"]`).click()
   await expect(page.locator('[data-testid="issue-page"]')).toBeVisible({ timeout: 15_000 })
   await page.keyboard.press('Control+k')

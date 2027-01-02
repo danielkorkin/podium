@@ -564,8 +564,7 @@ describe('the corrupt-blob oracle', () => {
   })
 
   it("keeps mode: 'json' only where the throw is intended", () => {
-    // The decision itself, pinned: a nineteenth `mode: 'json'` column — or one of
-    // the five quietly demoted — fails here with its own name.
+    // Adding or demoting a JSON column fails here with its own name.
     expect(declaredJsonColumns()).toEqual(RETAINED_JSON_COLUMNS)
   })
 

@@ -347,6 +347,9 @@ jobs:
         image: postgres:17-bookworm
         env:
           POSTGRES_PASSWORD: podium-test
+          # The lane needs PG_TEST_MAX_CONNECTIONS (pg-test-host.ts), not the default 100.
+          # A service takes no server arguments; initdb writes the setting instead.
+          POSTGRES_INITDB_ARGS: -c max_connections=500
         ports:
           - 5432:5432
         options: >-
@@ -522,9 +525,13 @@ jobs:
         lane: [integration, e2e, multi-instance]
     name: oracle (${{ matrix.lane }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # integration and e2e were cut off at 30 minutes on a hosted runner.
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # multi-instance builds old releases (v0.1.0) from the repository's own history.
+          fetch-depth: 0
       - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2
         with:
           install_args: bun
@@ -566,7 +573,8 @@ jobs:
       matrix:
         project: [chromium-desktop, chromium-pixel, webkit-iphone]
     name: browser suites — ${{ matrix.project }} (non-blocking)
-    runs-on: ubuntu-latest
+    # Playwright 1.60 cannot install Chromium or WebKit on Ubuntu 26.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

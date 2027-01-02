@@ -107,7 +107,11 @@ function lintFile(path: string): Violation[] {
     /(import|export)\s+(type\s+)?(?:\{([^{}]*?)\}\s*from\s*|([\w*$][\w*\s,]*?)\s+from\s*)(['"])(@podium\/process(?:\/[a-z]+)?)\5/g
   for (const match of text.matchAll(statement)) {
     const [, kind, typeKeyword, named, , , from] = match
-    if (from !== '@podium/process/durable' && from !== '@podium/process/pty' && from !== '@podium/process')
+    if (
+      from !== '@podium/process/durable' &&
+      from !== '@podium/process/pty' &&
+      from !== '@podium/process'
+    )
       continue
     if (from === '@podium/process/pty' || from === '@podium/process') {
       violations.push({ file: rel, symbol: '(door import)', from })
@@ -118,7 +122,11 @@ function lintFile(path: string): Violation[] {
     // Default/namespace imports (`import x from`, `import * as x from`) bind a
     // value — the durable door exports values, so those walk around the list.
     if (!named) {
-      violations.push({ file: rel, symbol: kind === 'export' ? '(export *)' : '(default import)', from })
+      violations.push({
+        file: rel,
+        symbol: kind === 'export' ? '(export *)' : '(default import)',
+        from,
+      })
       continue
     }
     for (const spec of specifiers(named)) {
@@ -138,8 +146,6 @@ describe('durable door', () => {
       if (isTestFile(path)) continue
       violations.push(...lintFile(path))
     }
-    expect(
-      violations.map((v) => `${v.file} imports ${v.symbol} from ${v.from}`),
-    ).toEqual([])
+    expect(violations.map((v) => `${v.file} imports ${v.symbol} from ${v.from}`)).toEqual([])
   })
 })

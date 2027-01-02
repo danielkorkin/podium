@@ -7,11 +7,12 @@
  * the personal preferences, in the machine process that holds the sessions and the daemon
  * links. A record arrives only after its commit, so a rolled-back change reaches no reaction.
  *
- * Three reactions, each with the last value this process saw, so one change reacts once:
+ * Four reactions, each with the last value this process saw, so one change reacts once:
  *
  * - the hibernation policy (POD-7681): every machine holds the same `hibernation` value, and a
  *   change is pushed to each machine as a changed machine setting;
  * - the keep-awake policy (POD-29): the same, for the `keep-awake` value;
+ * - the copies of transcripts (POD-9520): the machines stop or start copying theirs up;
  * - a member's resolved notification routing (POD-6291): a newly configured external target
  *   is sent the member's current blocked states. An instance change resolves every member's
  *   routing again, and each member whose routing moved is replayed to.
@@ -33,6 +34,8 @@ export interface SettingsFollowerDeps {
   hibernationChanged(): Promise<void>
   /** The workspace's keep-awake policy changed: tell every machine. */
   keepAwakeChanged(): Promise<void>
+  /** Copies of transcripts were turned on or off: tell every machine. */
+  transcriptCopiesChanged(): Promise<void>
   /** `member`'s resolved notification routing changed from `previous` to `next`. */
   notificationsChanged(
     previous: NotificationSettings,
@@ -44,6 +47,7 @@ export interface SettingsFollowerDeps {
 export class SettingsFollower {
   private hibernation: string | undefined
   private keepAwake: string | undefined
+  private mirror: { readonly value: boolean | undefined } | undefined
   private readonly lastNotifications = new Map<UserId, NotificationSettings>()
   private readonly off: () => void
 
@@ -59,6 +63,7 @@ export class SettingsFollower {
     const settings = await this.deps.store.settings.getSettings()
     this.hibernation = JSON.stringify(settings.hibernation)
     this.keepAwake = JSON.stringify(settings.keepAwake)
+    this.mirror = { value: settings.transcripts.mirror }
     for (const member of await this.members()) await this.seen(member)
   }
 
@@ -91,6 +96,8 @@ export class SettingsFollower {
       const keepAwake = JSON.stringify(settings.keepAwake)
       const awakeBefore = this.keepAwake
       this.keepAwake = keepAwake
+      const mirrorBefore = this.mirror
+      this.mirror = { value: settings.transcripts.mirror }
       const before = this.hibernation
       this.hibernation = hibernation
       if (before !== undefined && before !== hibernation) {
@@ -101,6 +108,11 @@ export class SettingsFollower {
       if (awakeBefore !== undefined && awakeBefore !== keepAwake) {
         await this.deps.keepAwakeChanged().catch((err: unknown) => {
           log.warn('could not send the changed keep-awake policy', { err })
+        })
+      }
+      if (mirrorBefore && mirrorBefore.value !== this.mirror.value) {
+        await this.deps.transcriptCopiesChanged().catch((err: unknown) => {
+          log.warn('could not send the changed choice about copies of transcripts', { err })
         })
       }
     }

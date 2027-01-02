@@ -205,7 +205,7 @@ export function OnboardingWizard({
           icon={<Server aria-hidden="true" />}
           title="Work on my VPS"
           badge="Always on"
-          description="Podium runs on your own server. Agents keep going after you shut the laptop, and you can reach them from any device."
+          description="Podium runs on your own server. Agents keep going after you shut the laptop, and you can reach them from your phone or any browser."
           action="Continue"
           onSelect={() => onRouteChange('vps-choice')}
         />

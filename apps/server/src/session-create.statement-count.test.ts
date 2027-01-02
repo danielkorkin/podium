@@ -319,6 +319,7 @@ describe('session create: pinned statement counts at 5 and 200', { timeout: 90_0
     // in the login propagation, which all run apart: 65 -> 69.
     // POD-155: the monitors.session-started reaction saves one job with the session, at any size: +1.
     // POD-275: upstream 36f598f3ae's own reads on this path, which it had not pinned: +2.
+    // POD-278: measured again with upstream's later reads in; unchanged.
     const counts = await expectConstantStatements(draft, 72)
     for (const tally of [counts.small, counts.large]) {
       expect([...tally.byQuery.keys()].some((key) => /from "accounts"/.test(key))).toBe(false)

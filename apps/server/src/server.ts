@@ -103,7 +103,11 @@ import { createCloudRuntimeProviderFromEnv } from './cloud-runtime'
 import { userCommandPrincipal } from './command-principal'
 import { LifecyclePort } from './composition/lifecycle-port'
 import { limitRequestBody } from './edge-limits'
-import { edgeWorkspaceBinding, registerArtifactRoute } from './file-artifact-route'
+import {
+  edgeWorkspaceBinding,
+  isArtifactViewPath,
+  registerArtifactRoute,
+} from './file-artifact-route'
 import { registerAssetRoute } from './file-asset-route'
 import { createServerFileStorage } from './file-storage'
 import {
@@ -174,6 +178,7 @@ import { bindAssistantAlerts } from './modules/assistant-connections/notify-part
 import { pluginAssistantConnections } from './modules/assistant-connections/platform-port'
 import { registerChatBodyReadRoute } from './modules/chat-bodies/read-route'
 import { registerChatBodyUploadRoute } from './modules/chat-bodies/upload-route'
+import { bindTranscriptCopies, fixedTranscriptCopies } from './modules/chat-history/copies'
 import { registerMachineUploadRoute } from './modules/chat-history/upload-route'
 import { registerCloudEnrollRoute } from './modules/cloud/enroll-route'
 import {
@@ -215,6 +220,7 @@ import { PreviewRelay } from './modules/preview/relay'
 import { hasOnePerson, INVITE_ENDS_PREVIEWS } from './modules/preview/script-cookies-rule'
 import { SecondPort } from './modules/preview/second-port'
 import { personOf } from './modules/project-commands/sync-write'
+import { hostedMoveCredentials } from './modules/server-transfer/hosted-grant'
 import { assertWritableServerBoot, serverTransferBootMode } from './modules/server-transfer/journal'
 import {
   RECOVERY_ANSWER_WAIT_MS,
@@ -519,7 +525,7 @@ export function shouldAdvertiseLocalSetupDefault(
   return opts.localSetupDefault === true && isLoopbackHost(resolveBindHost(opts, env))
 }
 
-/** Register the public build probe and return diagnostics for authenticated operator routes. */
+/** Register the public build probe and return diagnostics for the operator and local control socket. */
 export function registerVersionRoute(
   app: Hono,
   deps: {
@@ -532,7 +538,7 @@ export function registerVersionRoute(
     /**
      * THIS PROCESS'S TOTALS (POD-8102, design point 19): its holder id, its data and live hosts'
      * counts (live null without the `machine` role) and how many registries it has built since
-     * it started. Hosted processes expose these only through the operator routes.
+     * it started. These are operator diagnostics only.
      */
     processTotals?: () => {
       readonly holderId: string
@@ -704,33 +710,24 @@ export function registerVersionRoute(
     })
   }
 
-  const diagnostics = async (
-    daemonConnected = deps.daemonConnected?.(),
-  ): Promise<ProcessDiagnostics> => {
+  // The supervisor and updater read child readiness before sign-in. Only operator
+  // diagnostics need the number of sockets relayed to each child.
+  const components = (daemonConnected: boolean | undefined, diagnostics: boolean) => {
     const backgroundWorker = deps.backgroundWorker?.()
     const sync = deps.sync?.()
     const machine = deps.machine?.()
-    const health = await deps.runtimeHealth?.()
+    const childStatus = (child: SyncChildComponent) => {
+      if (diagnostics) return child
+      const { name, state, pid, restarts, ready } = child
+      return { name, state, pid, restarts, ready }
+    }
     return {
-      ...(deps.processTotals
-        ? { process: { ...deps.processTotals(), ...(health ? { load: health.load } : {}) } }
-        : {}),
-      ...(health ? { runtime: health.runtime } : {}),
-      components: {
-        // Named as the operator reads it: "background worker", with its state and restarts.
-        ...(backgroundWorker ? { backgroundWorker } : {}),
-        // The Sync child: its state, restarts and the `/feed` sockets relayed to it.
-        ...(sync ? { sync } : {}),
-        // The machine child: its state, restarts and the live sockets relayed to it.
-        ...(machine ? { machine } : {}),
-        ...(daemonConnected === undefined
-          ? {}
-          : {
-              daemon: {
-                state: daemonConnected ? ('connected' as const) : ('disconnected' as const),
-              },
-            }),
-      },
+      ...(backgroundWorker ? { backgroundWorker } : {}),
+      ...(sync ? { sync: childStatus(sync) } : {}),
+      ...(machine ? { machine: childStatus(machine) } : {}),
+      ...(daemonConnected === undefined
+        ? {}
+        : { daemon: { state: daemonConnected ? 'connected' : 'disconnected' } }),
     }
   }
 
@@ -798,11 +795,20 @@ export function registerVersionRoute(
       ...(stableLink ? { stableLink } : {}),
       ...(feedScoping ? { feedScoping } : {}),
       ...(daemonConnected === undefined ? {} : { daemonConnected }),
-      ...(await diagnostics(daemonConnected)),
+      components: components(daemonConnected, false),
       ...(target ? { target } : {}),
     })
   })
-  return () => diagnostics()
+  return async () => {
+    const health = await deps.runtimeHealth?.()
+    return {
+      ...(deps.processTotals
+        ? { process: { ...deps.processTotals(), ...(health ? { load: health.load } : {}) } }
+        : {}),
+      ...(health ? { runtime: health.runtime } : {}),
+      components: components(deps.daemonConnected?.(), true),
+    }
+  }
 }
 
 /**
@@ -1147,6 +1153,11 @@ async function bootServer(
           config,
           process.env,
         )) === 'on',
+  )
+  // Whether the machines copy their chats up (POD-9520), above the person's own switch.
+  bindTranscriptCopies(
+    database,
+    fixedTranscriptCopies({ hosted, option: opts.transcriptLake, config, env: process.env }),
   )
   let boundPort = opts.port ?? 0
   // Whether a server move holds this process's data plane back: set at update adoption
@@ -2089,7 +2100,7 @@ async function bootServer(
   const versionDiagnostics = registerVersionRoute(app, {
     hosted,
     runtimeHealth: async () => {
-      const snapshot = hosted ? await runtimeHealth.diagnostics() : await runtimeHealth.snapshot()
+      const snapshot = await runtimeHealth.diagnostics()
       await runtimeHealth.summary(snapshot)
       return snapshot
     },
@@ -2616,6 +2627,9 @@ async function bootServer(
   registerAdminRoutes(app, (request) => {
     const data = workspaceOf<DataComposition>(request)
     return {
+      mode: capabilities.mode,
+      hasImportGrant: () => hostedMoveCredentials(data.store).hasGrant(),
+      hasMemoryFacts: (owner) => data.store.personMemory.hasFacts(owner),
       users: data.store.users,
       settings: data.store.settings,
       sessions: data.store.sessions,
@@ -2679,9 +2693,12 @@ async function bootServer(
   // both build asset URLs from the resolved httpOrigin expecting them to be
   // fetchable. `clientAuthGuard` already passes OPTIONS through, so the
   // preflight reaches this middleware rather than the login gate.
-  app.use('/files/*', cors())
+  // An artifact page's files are opened by the token in their path, never by a sign-in, and by any
+  // page: their route answers with its own CORS header (`Origin: null` is no refusal to report).
+  const filesCors = cors()
+  app.use('/files/*', (c, next) => (isArtifactViewPath(c.req.raw) ? next() : filesCors(c, next)))
   app.use('/files/*', boundary)
-  app.use('/files/*', guard)
+  app.use('/files/*', (c, next) => (isArtifactViewPath(c.req.raw) ? next() : guard(c, next)))
   // The bytes of an asset are `file.asset` machine queries (POD-8194), passed to the link holder
   // (POD-8030) as the tRPC context's `machineQueries` passes them: to this process's own answer
   // when it holds the machine (POD-8190). One service per data composition.
@@ -2770,6 +2787,7 @@ async function bootServer(
         : undefined
     },
     edgeWorkspaceBinding(capabilities.mode),
+    (request) => workspaceOf<DataComposition>(request).store.secrets.machineUploadTokenKey(),
     allowedOrigins,
   )
 
@@ -3907,7 +3925,11 @@ async function bootServer(
       installation?.startServing()
       // The local programs' control socket (POD-4640), on behalf of the HTTP app.
       if (memberInvites) {
-        await installation?.openControlSocket({ port: server.port as number, memberInvites })
+        await installation?.openControlSocket({
+          port: server.port as number,
+          memberInvites,
+          versionDiagnostics,
+        })
       }
       // A SELF-HOSTED SERVER IS UP ONCE ITS MACHINE CHILD IS (POD-8168): it said `ready` with its
       // workspace live and its listener bound. Until then `/ready` says `machine-child`.

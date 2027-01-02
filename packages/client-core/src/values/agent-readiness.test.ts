@@ -1,5 +1,5 @@
-import { asMachineId } from '@podium/model'
 import type { GitRepositoryWire, HarnessAgent, MachineWire } from '@podium/model'
+import { asMachineId } from '@podium/model'
 import { describe, expect, it } from 'vitest'
 import {
   activationAgentIsInstalled,
@@ -75,6 +75,14 @@ describe('activation agent readiness', () => {
     expect(activationAgentReadiness(repo, [machine(null, { use: 'denied' })], 'codex').state).toBe(
       'unauthorized',
     )
+  })
+
+  it('refuses an offline machine even if its last report shows a signed-in agent', () => {
+    const host = machine({ installed: true, login: 'in' }, { online: false })
+    const readiness = activationAgentReadiness(repo, [host], 'codex')
+    expect(readiness.state).toBe('offline')
+    expect(agentCanLaunch(readiness, { headed: true })).toBe(false)
+    expect(agentCanLaunch(readiness, { headed: false })).toBe(false)
   })
 })
 

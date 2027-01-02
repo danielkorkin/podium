@@ -17,7 +17,7 @@ Podium keeps all of its state in one directory: **`~/.podium`** by default, or
 | `logs/` | stdout/stderr of components launched in detached mode. |
 | `daemon.json` | The daemon's stable machine identity (a UUID minted once) plus its pairing token, for daemons joined to a remote server. |
 | `daemon.secret` | Owner-only (0600) shared secret that lets the same-host `podium-daemon` process authenticate to `podium-server` without pairing. Don't delete it while a daemon is running. |
-| `bin/` | The `abduco` attach client, compiled or unpacked on first need. It is kept only to adopt sessions an older release started on abduco; new sessions run on podium-host, which ships beside the `podium` CLI in the installed bundle. A `bin/podium-host` here is the retired C host an older version unpacked; nothing current uses it. |
+| `bin/` | `cloudflared`, when Podium downloaded it for a Cloudflare tunnel. An `abduco` or `podium-host` here was unpacked by an older version; nothing current uses it. Sessions run on podium-host, which ships beside the `podium` CLI in the installed bundle, and sessions an older release started on abduco are adopted by a client built into Podium. |
 | `hooks/` | Per-session hook plumbing the daemon injects into agent CLIs. |
 | `runtime/daemon.db` | The daemon's own SQLite database, on every machine that runs a daemon. Holds the reports waiting for the server's confirmation. See [The daemon's database](#the-daemons-database). |
 | `uploads/` | Files you attach/upload into sessions, grouped per session id. |
@@ -188,10 +188,10 @@ finishes the move and makes this computer one of the new server's machines. If n
 nothing and tells you how to keep the server here (`podium move-recover --stay-here`). Do that
 only when Podium will not run as the server on the other computer again.
 
-**Moving the server to Podium Cloud.** Settings → Machines → **Move server** offers
-Podium Cloud beside the workspace's own machines (the button is shown on a self-hosted
-server only, to an administrator). Copy an import grant from your Podium Cloud account
-page and paste it there with Podium Cloud's address. The grant is a secret: this
+**Moving the server to Podium Cloud.** As an administrator, open the move link from
+Podium on your own server (`/settings/machines?move=cloud`). If the server already holds
+an import grant, Settings → Machines → **Move server** also offers Podium Cloud.
+Paste the grant and API address from your Podium Cloud account page into the form. The grant is a secret: this
 server keeps it sealed under its own key in the state directory, records only its
 SHA-256 in the move's journal and operation, and deletes it when the move ends. The
 move then:
@@ -300,11 +300,16 @@ A client app and the server speak a numbered wire. `/version` reports the server
 (`wireVersion`, `minSupportedVersion`); a client app outside it is refused, not served data it
 cannot read. Each socket upgrade (`/client`, `/feed`) names the app's wire, and the server
 answers one outside its window with HTTP 426, whose body names the window it speaks
-(`Upgrade Required: this server speaks wire 8 to 8`). A saved-data download over HTTP
+(`Upgrade Required: this server speaks wire 9 to 9`). A saved-data download over HTTP
 (`/sync/bootstrap`, `/sync/delta`) names a wire in its first record, and an app on another
 wire refuses it. Since wire 7 an app states its wire on each such request
 (`Podium-Wire-Version`) and the answer is written in it; a request that states none comes
 from a wire-6 app, and it and any other request outside the window are refused with 426.
+
+Wire 9 (POD-9385) raised the floor to 9: a running session's agent state and last activity
+come from the activity feed, no longer from the session record, so a wire-8 app cannot show
+them. Daemon wire 7 reports that state in its new form. A 0.4.0 client app speaks wire 5 and a
+0.4.0 daemon wire 3: the app is refused, the daemon is admitted so it can be updated.
 
 Wire 8 (the transcript set, POD-7320) raised the floor to 8. A transcript item may be a
 thought (role `thinking`), and later items of the set follow. A wire-7 app's parser
@@ -425,7 +430,8 @@ no longer needed.
 
 This makes a one-release rollback a plain binary swap: the older binary ignores
 columns it does not know, so rolling back the release needs no down migration and
-no database work. A destructive change is never hidden behind a pretend inverse;
+no database work. **0.5.0 is an exception:** its migrations also drop tables and columns 0.4.0
+uses, so going back needs the database backup ([Going back to 0.4.0](#going-back-to-040)). A destructive change is never hidden behind a pretend inverse;
 the next release performs the contract step only after the compatibility window
 has closed.
 
@@ -468,6 +474,12 @@ releases is gone).
   takes those files in, in one transaction, and then deletes them; a file that cannot be read is
   counted in the log and deleted too. If the transaction fails (a full disk), the files stay for
   the next start.
+- **`item_positions`: the last chat message of each session the daemon handed over.** After a
+  restart it reads the agent's own conversation file on from there, so what an agent wrote while
+  no daemon ran still reaches its chat. Once per session it did not start, it also asks the
+  server for the newest message it has and sends what comes after that one (`server_checked`): a
+  daemon before 0.5.0 left no position, and what the server had refused counts as handed over
+  too. Newer messages of that chat wait for the answer, at most 10 seconds.
 - **`daemon_meta`**: the file's identity, and the marker `legacy_reports_imported` described
   next.
 
@@ -598,6 +610,12 @@ The seed is never restored or listed as a snapshot. A missing seed (or one that 
 plain file of its own) means a full copy; a damaged or stale one means more is rewritten.
 A seed that no boot uses (a canceled update, a release with no migration) is removed.
 
+On a retry after an interrupted migration, the server can reuse the previous snapshot
+for the same migration count. It checkpoints the database and compares every byte with
+the snapshot. If both files stand alone and match exactly, the upgrade needs only the
+remaining 1.5 times the database size for rewriting tables. Otherwise it still requires
+room for a fresh backup.
+
 Snapshots use names such as `podium.db.backup-vdrizzle-<applied-count>-<timestamp>`; older
 installations may also hold `podium.db.backup-vupdate-<from>-to-<target>-<timestamp>` files
 from before this change. Podium writes the database and any present SQLite sidecars to
@@ -606,6 +624,12 @@ last. If copying stops partway (including because the disk fills), no truncated 
 published under a restorable name and the migration does not run. A background check
 verifies each snapshot after boot; a later schema-downgrade refusal names the newest
 verified one.
+
+When the migrations have succeeded, the new server removes one thing from the snapshot: the
+update it was taken in, which was still running then, with what each machine reported in it. Without that, an older server that opens the
+restored snapshot would take the update up again and list every machine as already on the new
+version, and a later update would leave those machines out. Until the migrations have succeeded
+the snapshot stays an exact copy. A server that is killed in between does it at its next start.
 
 Podium keeps the newest **3 verified snapshots**. Cleanup runs after every successful
 snapshot; it removes older snapshots only after they pass SQLite's integrity check.
@@ -616,6 +640,24 @@ turn a successfully snapshotted update into a failed update.
 To restore the path named by the update failure: stop Podium (`podium stop`), replace
 `podium.db` with that snapshot, remove any stale `podium.db-wal` /
 `podium.db-shm`, and start the matching older binary version again.
+
+## Upgrading to 0.5.0
+
+What to know before you update from 0.4.0 or 0.3.1. The way back is under
+[Going back to 0.4.0](#going-back-to-040).
+
+- **Coming from 0.3.1?** Signing in from another computer needs HTTPS now. Plain-HTTP addresses other than `localhost` stop working, so run `podium setup` on the server to choose Tailscale, Cloudflare Tunnel or your own proxy. Machines connected over plain `ws://` get no credentials, and are refused after February 2027. If your admin account has no email address, leave that field empty when signing in. If you go back, add your API keys again.
+- **The first start takes longer** (about a minute for a 2 GB database on a small server with an SSD) and needs free disk of about 2.5× `podium.db`; with less, the update stops and 0.4.0 keeps running.
+- **Back up `~/.config/podium/vault-default.key` with the database.** From now on the server does not start without it.
+- **Update every app.** The website updates with the server. If the phone web app then says "Sync unreadable", reload the page once. Desktop and phone apps from 0.4.0 stop with "Update Podium" until they are updated. Machines on 0.3.1 or 0.4.0 stay connected and can be updated from the update panel.
+- **Windows desktop app with its own server:** after "Restart Podium", quit the app once more and open it again. Only that start brings the server to 0.5.0. It usually takes a few seconds, on a slow computer minutes, and no window shows until it is done.
+- **Update the server and its machines together**, with "Update now". A machine updated alone cannot be used until the server is on 0.5.0 too. A machine that was off is updated under Settings → Updates once it is back.
+- **Let working agents finish first.** This update still interrupts headless Claude chats; later ones no longer do.
+- **Leave machines switched on afterwards** until their older chats are copied to the server; a chat says so while messages are missing. The server's data folder grows, because it now holds your chats.
+- **If you turned off "Keep a copy of every transcript on the server"**, older chats, long outputs and images stay on their machine and open only while it is online. The text of chats you run on 0.5.0 is always stored on the server, because Podium shows them from there.
+- **Removed features' data.** Superagent chats are written to `~/.podium/removed-features/superagent/`, one Markdown file each. A file holds what the server had saved, often only your own messages, and names the agent's own history file on the machine, which has the full conversation. The Telegram bot token, its connected chats, the Shipping history and the records of epic integrations are deleted. Revoke the bot at Telegram, because old database backups can still hold its token. Tasks in the Shipping or Verifying stage move to Review and ask for you.
+- **Idle headless chats now pause** like terminal sessions and wake with your next message. The limits are under Settings → Machines.
+- **The server now runs as four processes**, still one service on one port. If you set `--roles` or `PODIUM_SERVER_ROLES`, a list that names `sync` with another role no longer starts; most installs set neither.
 
 ## Going back to 0.3.1
 
@@ -672,12 +714,154 @@ Files outside the database survive a restore. When 0.4.0 gives an attachment
 stored under a name with spaces or accents its encoded blob key, it adds that
 key as a hard link and keeps the original name, so 0.3.1 still serves the file.
 
+When you move or restore a server by hand, take the whole state directory, not only `podium.db`.
+Chats that were quiet for a week are kept in files under `chat/`, which the database names. If one
+of those files is missing or damaged, Podium starts as usual, that chat says where messages are
+missing, and the server log names the file once (`a saved chat file cannot be read`). Put the file
+back and the messages are shown again. While a restored older database is in use, the daily file
+cleanup removes files that only the newer database names: copy the state directory first if you
+may go back to the newer one.
+
 Keep the transcript parts when rolling back. Removing `lake-parts-conversion.done`
 allows the next 0.4.0 boot to convert the legacy transcript files that 0.3.1 wrote
 in between. Repeating the conversion is safe: absent legacy files leave existing
 parts untouched; present files replace their own parts byte for byte, remove
 stale trailing parts, and are deleted only after read-back verification. A
 completed pass writes the marker again.
+
+## Going back to 0.4.0
+
+You go back by restoring the copy of the database that 0.5.0 made before it changed anything.
+**Everything done on 0.5.0 is lost**: tasks, messages, settings, sign-ins, and sessions started
+since the update. The agents' own conversation files stay on their machines.
+
+`podium update` and `podium channel` cannot do this. A 0.5.0 machine refuses 0.4.0 before it
+downloads anything, and 0.4.0 refuses to open a 0.5.0 database.
+
+These commands are for a Linux headless install using the default instance; for a named
+instance, use its command and state directory, and pass the same `--instance <id>` to the
+installer. Do not use them if you moved the server to another computer, or to Podium Cloud,
+after the update: the backup then describes a server that is no longer here.
+
+Do steps 1 to 7 on the server first. Then do steps 1 and 5 to 7 on every other machine that
+ran 0.5.0. Use one shell for all steps, so that the two folders set in step 1 stay set.
+
+1. Stop every open agent session (you can resume them afterwards), then stop Podium. `podium stop`
+   may print several `Failed to stop` lines and `Command failed`; that is normal. What counts is
+   `Podium is stopped` in `podium status`. Do not run the `podium doctor --fix` it suggests, that
+   starts Podium again.
+
+   ```sh
+   state="${PODIUM_STATE_DIR:-$HOME/.podium}"
+   aside="$state/from-0.5.0"
+   podium stop
+   podium status
+   mkdir -p "$aside"
+   ```
+
+   If systemd supervises the install and something still runs, stop it with
+   `systemctl --user stop podium`.
+2. **Server only.** Find the backup that 0.5.0 made at its first start:
+
+   ```sh
+   ls -lt "$state"/podium.db.backup-v*
+   ```
+
+   Its name is `podium.db.backup-vdrizzle-<number>-<time>`, and its time is the time of the
+   update. If you installed a test build or a later release as well, there is more than one:
+   take the one made when 0.4.0 was replaced. Do not use a `.partial-…` file or
+   `podium.db.backup-seed`. If `sqlite3` is installed, check the file:
+   `sqlite3 /path/to/backup 'PRAGMA integrity_check'` must print `ok`.
+3. **Server only.** Keep the 0.5.0 database aside, and put the backup in its place. This needs
+   free disk of the size of the backup:
+
+   ```sh
+   mv -- "$state/podium.db" "$aside/"
+   for file in "$state/podium.db-wal" "$state/podium.db-shm"; do
+     [ ! -e "$file" ] || mv -- "$file" "$aside/"
+   done
+   cp -- /path/to/backup "$state/podium.db"
+   ```
+
+4. **Server only.** Move the record of an earlier server move aside, if there is one. 0.5.0 rewrote
+   it in a format that keeps 0.4.0 from starting:
+
+   ```sh
+   [ ! -e "$state/.server-transfer/journal.json" ] ||
+     mv -- "$state/.server-transfer/journal.json" "$aside/"
+   ```
+
+5. Move the 0.5.0 daemon database aside. 0.4.0 has no such database and ignores it, but a later
+   update would find it and skip the reports 0.4.0 wrote in between. There is no backup of it to
+   restore, because 0.5.0 created the file.
+
+   ```sh
+   for file in daemon.db daemon.db-wal daemon.db-shm; do
+     [ ! -e "$state/runtime/$file" ] || mv -- "$state/runtime/$file" "$aside/"
+   done
+   ```
+
+   Then give the reports that were waiting at the update their old names back. The restored
+   server has not seen them, and 0.4.0 sends them again:
+
+   ```sh
+   for name in runtime-event-outbox.json runtime-event-outbox.log queue-drain-outbox.json; do
+     for file in "$state/runtime/$name".imported-*; do
+       [ ! -e "$file" ] || mv -- "$file" "$state/runtime/$name"
+     done
+   done
+   ```
+
+6. Install exactly 0.4.0. It must print `0.4.0` at the end:
+
+   ```sh
+   curl -fsSL https://podium.do/install.sh | setsid -w sh -s -- --version 0.4.0
+   podium --version
+   ```
+
+   How `--version` works, and what the installer checks, is described under
+   [Going back to 0.3.1](#going-back-to-031). The installer sets the update channel to stable; add
+   `--channel edge` if you use the edge channel. Podium will offer 0.5.0 again. Download the
+   installer again as shown, do not use an old copy: the current one also makes OpenCode
+   conversations from 0.5.0's folder (`~/.local/share/podium-opencode`) available where 0.4.0
+   looks for them.
+
+   **Keep the `setsid -w`.** Without it the installer opens Podium's setup on every machine that is
+   not the server ("What do you want this machine to do?"). If you see that question, press Ctrl+C:
+   the new files are installed and the settings stay. Enter would make the machine a server of its
+   own.
+7. Start Podium: `podium`. A machine keeps its connection to the server; you do not join it
+   again.
+
+**A machine that is offline while you do this** still runs 0.5.0 when it comes back. It links to
+the 0.4.0 server by itself and shows its version there, but the server refuses part of what it
+reports. Do steps 1 and 5 to 7 on it then. Or leave it, if you will
+update the server to 0.5.0 again soon.
+
+**Apps.** The website goes back with the server; reload open tabs. The 0.5.0 desktop and phone
+apps cannot use a 0.4.0 server and say that the server runs an older version. Install the
+desktop app from the [v0.4.0 release](https://github.com/madeinorbit/podium/releases/tag/v0.4.0).
+A phone app cannot go back; use Podium in the phone's browser until the server is updated again.
+
+**What you have after that:**
+
+- Your tasks, chats, credentials and members as they were at the update, with the Superagent
+  chats, the Telegram bot and the Shipping records that 0.5.0 had removed. Stored keys open with
+  the same vault key file: do not delete or replace `~/.config/podium/vault-default.key`.
+- If you came from 0.3.1, use the same steps; you land on 0.4.0. That backup no longer holds your
+  provider keys, Linear key and Telegram token: add them again.
+- An agent that stayed open while you went back may stand still with an empty terminal. Stop it and
+  resume it. It may then run with default permissions, and a message typed into it around the update
+  may be typed again. A session started on 0.5.0 is
+  unknown to 0.4.0 and is not shown; its process may still run, so end it on its machine.
+- Attachments you had not sent yet in a message box must be attached again.
+- If Podium in the phone's browser warns that offline changes may not survive, sign out and in there.
+- Do **not** clear the three `*.done` markers named under
+  [Going back to 0.3.1](#going-back-to-031): 0.4.0 uses the converted files.
+- Files that 0.5.0 stored for chats (full command output, images, packed conversations) stay in
+  the state directory, unused.
+
+You can update to 0.5.0 again later. When you no longer need it, delete the `from-0.5.0` folder.
 
 ## Rehearse a candidate against real state
 

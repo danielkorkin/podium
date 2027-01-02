@@ -39,8 +39,17 @@ const now = (): number => (typeof performance === 'undefined' ? Date.now() : per
  * QuotaExceededError while gigabytes of quota were free; the same transaction
  * with at most 256 in flight committed. A slice waits for a success event once
  * the bound is reached: the last request issued always carries one.
+ *
+ * POD-9596: `commitNow` asks for the commit with the last request instead of
+ * waiting for its answer. From then on the database finishes the transaction
+ * alone, even when the page is left (Safari stops the scripts of a page it
+ * keeps). For what the user wrote; a cache is not worth the difference.
  */
-export function enqueueWrites(tx: IdbTransactionLike, ops: readonly Write[]): Promise<void> {
+export function enqueueWrites(
+  tx: IdbTransactionLike,
+  ops: readonly Write[],
+  commitNow = false,
+): Promise<void> {
   const stores = new Map<string, IdbObjectStoreLike>()
   let at = 0
   /** Requests known to have succeeded (they complete in order: every one before a success did too). */
@@ -89,13 +98,7 @@ export function enqueueWrites(tx: IdbTransactionLike, ops: readonly Write[]): Pr
         if (at === ops.length) {
           // Completion belongs to the transaction; every request is issued.
           settled = true
-          // POD-36: from here the database can finish without this page. Left to
-          // auto-commit, a page frozen now would hold the lock and lose the write.
-          try {
-            tx.commit?.()
-          } catch {
-            // It ended already; the transaction's own outcome says how.
-          }
+          if (commitNow) tx.commit?.()
           resolve()
         }
       } catch (error) {

@@ -80,7 +80,8 @@ const INVENTORY: Record<string, Sink> = {
     'headless engine stdin (no pty)',
   // Session records, agent state and command files are durable rows or files.
   'session/journal.ts: records.write(namespace, entry.sessionId, JSON.stringify(entry))': 'journal',
-  'agent-state/owner.ts: deps.store.write(sessionId, value, replayed)': 'state store',
+  'agent-state/owner.ts: deps.store.write(sessionId, value, agent, selfReported)': 'state store',
+  'agent-state/owner.ts: deps.store.write(sessionId, seen, agent, true)': 'state store',
   'machine-commands/command-files.ts: const { bytesWritten } = await handle.write(': 'file handle',
   'machine-commands/runner.ts: return await this.deps.fileWriter.write(commandId, name, source, either(opts?.signal))':
     'file handle',

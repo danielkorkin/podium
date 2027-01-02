@@ -60,6 +60,7 @@ import {
   type MessageFailedCause,
   type QueueDrainAbandonedReason,
   type RuntimeAttachmentRef,
+  TRANSCRIPT_COPIES_SETTING_KEY,
 } from '@podium/protocol/daemon'
 import { durableSessionLabel } from '@podium/runtime/instance'
 import { stateDir } from '@podium/runtime/local-machine'
@@ -196,6 +197,7 @@ import { sandboxGitLinkHandlers } from '../modules/sandbox-git/link-handlers'
 import { SandboxGitService } from '../modules/sandbox-git/service'
 import '../modules/hibernation/settings'
 import '../modules/keep-awake/settings'
+import { transcriptCopiesSwitchable } from '../modules/chat-history/copies'
 import { idleSleepDue } from '../modules/cloud/power'
 import { deliverAnswerToSession } from '../modules/interactions/answer-delivery'
 import type { LiveAnswers } from '../modules/interactions/live-answers'
@@ -841,6 +843,7 @@ export class SessionRegistry {
     // rewrite with sync_kind generations. Only the session passes still rebuild
     // log records; their source-write replacement belongs to POD-6789.
     await this.live.machines.storeRecordChannel()
+    if (!this.recoveryOnly && !rehearseBoot) await this.live.machines.clearLeftAvailability()
     // The update checkpoint follows the process's targets (POD-8192): a workspace loading after
     // they moved on resets what it planned against the older ones, in one write, here.
     if (!this.recoveryOnly && !rehearseBoot) await this.live.updates.followProcessTargets()
@@ -2457,6 +2460,15 @@ export class SessionRegistry {
       keepAwakeChanged: async () => {
         for (const machineId of await this.store.machines.recordIds()) {
           await machineSettingsChanges.read().changed('machine', machineId, KEEP_AWAKE_SETTING_KEY)
+        }
+      },
+      transcriptCopiesChanged: async () => {
+        if (!transcriptCopiesSwitchable(this.store)) return
+        for (const machineId of await this.store.machines.recordIds()) {
+          await machineSettingsChanges
+            .read()
+            .changed('machine', machineId, TRANSCRIPT_COPIES_SETTING_KEY)
+          await transcriptLake.triggerSweep(machineId)
         }
       },
       notificationsChanged: async (previous, next, member) =>

@@ -1,4 +1,8 @@
-import { type ActivationAgentReadiness, signInInTerminalCopy } from '@podium/client-core/values'
+import {
+  type ActivationAgentReadiness,
+  offlineTaskNote,
+  signInInTerminalCopy,
+} from '@podium/client-core/values'
 
 /** What the notice's button does; the screen owns how. */
 export type ComposeWayForward = 'add-project' | 'open-settings' | 'set-up-agents'
@@ -28,6 +32,7 @@ export function composeNotice(args: {
   hasProject: boolean
   hasCheckout: boolean
   machineDenied: boolean
+  canSave: boolean
   shell: boolean
   machineOnline: boolean
   ready: boolean
@@ -64,8 +69,9 @@ export function composeNotice(args: {
     return {
       text: `${project} is not checked out on ${machine}. Pick another machine, or clone it there first.`,
     }
+  if (args.shell ? !args.machineOnline : args.readiness.state === 'offline')
+    return { text: offlineTaskNote(machine, args.canSave) }
   if (args.shell) {
-    if (!args.machineOnline) return { text: `${machine} is offline. Pick another machine.` }
     if (args.attachmentCount)
       return { text: 'A shell cannot take files. Remove them, or pick an agent.' }
     return undefined
@@ -73,10 +79,6 @@ export function composeNotice(args: {
   if (args.signInFirst) return { text: signInInTerminalCopy(args.readiness, agent) }
   if (!args.ready)
     switch (args.readiness.state) {
-      case 'offline':
-        return {
-          text: `${machine} is offline. Pick another machine, or save the task to the backlog.`,
-        }
       case 'reconnecting':
         return { text: `Reconnecting to ${machine}…` }
       case 'checking':

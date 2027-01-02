@@ -483,8 +483,8 @@ export const NOT_A_SPAN_OPENER: readonly OpenerExemption[] = [
   },
   {
     file: 'packages/sync/src/adapters/indexeddb/idb.ts',
-    line: 65,
-    why: "IndexedDB's own transaction helper: a browser adapter, no server span. (Was 62; POD-36 declares commit() and addEventListener() above it.)",
+    line: 64,
+    why: "IndexedDB's own transaction helper: a browser adapter, no server span.",
   },
   {
     file: 'packages/sync/src/adapters/indexeddb/schema.ts',
@@ -493,8 +493,8 @@ export const NOT_A_SPAN_OPENER: readonly OpenerExemption[] = [
   },
   {
     file: 'packages/sync/src/adapters/indexeddb/store.ts',
-    line: 866,
-    why: "Native IndexedDB transaction acquisition and connection recovery, taking store names and a mode without a body callback. Logical span bodies enter through the already-declared SyncUnitOfWork.transact port. POD-8047's reading-cache read and write above it move it from 807 to 816; the later query-handle import moves it to 817; POD-36's page-freeze guard and outbox adoption above it move it to 866.",
+    line: 888,
+    why: "Native IndexedDB transaction acquisition and connection recovery, taking store names and a mode without a body callback. Logical span bodies enter through the already-declared SyncUnitOfWork.transact port. POD-8047's reading-cache read and write above it move it from 807 to 816; the later query-handle import moves it to 817. POD-9596's page guard and lock limit above it move it to 892; POD-278 keeps POD-36's outbox adoption and moves the lock limit to lock-bound.ts: 888.",
   },
   {
     file: 'packages/identity/src/types.ts',

@@ -1,5 +1,6 @@
-import { expect, type Page, test } from '@playwright/test'
-import { openBoardColumn, RELAY, saveTaskForLater } from './_harness'
+import { type APIRequestContext, expect, type Page, test } from '@playwright/test'
+import { TRPC_REQUEST_HEADERS } from '@podium/protocol'
+import { deferUpdateOffers, openBoardColumn, RELAY, saveTaskForLater } from './_harness'
 
 /**
  * Runtime verification of the hierarchical issue tracker view (#85) against the
@@ -14,6 +15,7 @@ test.skip(({ isMobile }) => isMobile, 'desktop hierarchy board/list test')
 
 /** Open the Live UI app shell pointed at the harness relay with the e2e API. */
 async function openShell(page: Page): Promise<void> {
+  await deferUpdateOffers(page)
   await page.goto(`/?server=${RELAY}&e2e=1`)
   await page.waitForFunction(() => !document.querySelector('.app-loading'), undefined, {
     timeout: 60_000,

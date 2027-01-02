@@ -1,6 +1,6 @@
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test'
 import { TRPC_REQUEST_HEADERS } from '@podium/protocol'
-import { openBoardColumn, RELAY, saveTaskForLater } from './_harness'
+import { deferUpdateOffers, openBoardColumn, RELAY, saveTaskForLater } from './_harness'
 
 /**
  * Runtime verification of the Issues board against the REAL Live UI on the harness
@@ -26,6 +26,7 @@ test.skip(
 /** Open the Live UI app shell pointed at the harness relay, with the e2e test API
  *  enabled, and wait for the cold-start load to finish. */
 async function openShell(page: Page): Promise<void> {
+  await deferUpdateOffers(page)
   await page.goto(`/?server=${RELAY}&e2e=1`)
   await page.waitForFunction(() => !document.querySelector('.app-loading'), undefined, {
     timeout: 60_000,

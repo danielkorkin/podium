@@ -83,6 +83,7 @@ import * as sessionTitle from '../messages/session-title'
 import * as sync from '../messages/sync'
 import * as terminal from '../messages/terminal'
 import * as transcript from '../messages/transcript'
+import * as transcriptCopies from '../messages/transcript-copies'
 import * as uninstall from '../messages/uninstall'
 import * as update from '../messages/update'
 import * as workflows from '../messages/workflows'
@@ -124,6 +125,8 @@ const MODULES: ReadonlyArray<readonly [family: string, module: Record<string, un
   ['hibernation', hibernation],
   // Keeping a Mac awake while its agents work (POD-29): the setting value.
   ['keep-awake', keepAwake],
+  // Whether a machine copies chats up (POD-9520): the setting value.
+  ['transcript-copies', transcriptCopies],
   ['handoff', handoff],
   ['harness', harness],
   ['homes', homes],

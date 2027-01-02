@@ -1,7 +1,7 @@
 /** Page ownership is navigation; write authority still comes from the server.
  * Every settings leaf keeps a declared page or an explicit absence reason. */
 import type { SettingsPage } from '@podium/client-core/ui-state'
-import type { ClientServerCapabilities } from '@podium/model'
+import type { ClientServerCapabilities, SettingsTier } from '@podium/model'
 
 export const PERSONAL_SURFACE = 'personal' as const
 export const SETTINGS_SURFACES = [PERSONAL_SURFACE, 'workspace'] as const
@@ -17,7 +17,7 @@ export const TAB_PATHS = {
   // Away mode: its switch, what happens with prompts, and the standing instructions.
   overseer: ['away'],
   credentials: ['credentialDefaults'],
-  cloud: ['sandboxes'],
+  cloud: ['sandboxes', 'sandboxProviderOrder'],
   // Connected assistants (POD-9279) are rows of their own, one per member and assistant.
   connections: [],
   // The memory switch and the section's budget (POD-7748), beside the facts and the preview.
@@ -89,7 +89,11 @@ export const PAGE_SETTINGS_TIER = {
   agents: 'personal-preference',
   overseer: 'personal-preference',
   credentials: 'personal-preference',
-  cloud: 'personal-preference',
+  // Cloud groups personal sandbox choices with the provider order an admin sets for everyone.
+  cloud: {
+    sandboxes: 'personal-preference',
+    sandboxProviderOrder: 'instance-preference',
+  } satisfies Record<(typeof TAB_PATHS.cloud)[number], SettingsTier>,
   connections: 'personal-preference',
   memory: 'personal-preference',
   skills: 'personal-preference',
@@ -116,8 +120,6 @@ export const NOT_ON_THIS_SCREEN: Readonly<Record<string, string>> = {
     'Changed by the admin-only Require sign-in control on Access through the instance login command.',
   'deployment.connectEnabled':
     'No control ships for it. It is imported from config.json’s connect.enabled (settings-config-import.ts) or set by the deployment.',
-  sandboxProviderOrder:
-    'The order of sandbox providers on Cloud. It is saved for the whole workspace, so it is not one of that page’s personal settings; an admin drags it there.',
   timeZone:
     'Recorded by the web client from the browser’s own time zone (POD-7719), so a Concertmaster can name times in it; nobody types it.',
   'steward.enabled':
@@ -150,12 +152,21 @@ export function adminSectionOf(page: SettingsPage): AdminSection | undefined {
   }
 }
 
+export interface SettingsAvailability {
+  cloud: boolean
+  memory: boolean
+  concertmaster: boolean
+}
+
 /** Whether this server has the page at all. Connections needs a sign-in for assistants, which
  * only a server that names an address for them has. */
 export function pageServed(
   page: SettingsPage,
   server: Pick<ClientServerCapabilities, 'assistantAddress'>,
+  availability: SettingsAvailability,
 ): boolean {
+  if (page === 'cloud') return availability.cloud
+  if (page === 'memory') return availability.memory
   return page !== 'connections' || server.assistantAddress !== undefined
 }
 
@@ -165,13 +176,17 @@ export function visibleSettingsGroups<
   groups: readonly G[],
   sections: readonly string[],
   server: Pick<ClientServerCapabilities, 'assistantAddress'>,
+  availability: SettingsAvailability,
 ): G[] {
   return groups
     .map((group) => ({
       ...group,
       tabs: group.tabs.filter((page) => {
         const section = adminSectionOf(page.key)
-        return (section === undefined || sections.includes(section)) && pageServed(page.key, server)
+        return (
+          (section === undefined || sections.includes(section)) &&
+          pageServed(page.key, server, availability)
+        )
       }),
     }))
     .filter((group) => group.tabs.length > 0)

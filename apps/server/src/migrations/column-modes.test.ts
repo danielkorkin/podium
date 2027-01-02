@@ -15,7 +15,7 @@
  * the tree would fail, because `drizzle-kit generate` refuses to run at all while
  * the chain carries the pre-existing non-commutative conflict (POD-3314's
  * sibling, filed outside this epic). Hence a unit assertion on the mechanism: the
- * default must not be a JS boolean.
+ * default must keep the literal spelling of its migration.
  *
  * The column SET is written down rather than derived from the source, because
  * deriving it is the very judgement the issue made: `sessions.ref_draft` is an
@@ -108,14 +108,6 @@ const BOOLEAN_COLUMNS = [
   'subscriptions.wake',
 ].sort()
 
-/** Their migrations wrote `DEFAULT false` or `true`, so a SQL literal here would be the drift. */
-const JS_DEFAULTS = [
-  'agent_branches.ask_again',
-  'cloud_machines.delete_unsaved',
-  'cloud_machines.work_saved',
-  'sandbox_saves.present',
-]
-
 interface DeclaredColumn {
   readonly key: string
   readonly columnType: string
@@ -154,15 +146,18 @@ describe('the schema column modes', () => {
     expect(declared).toEqual(BOOLEAN_COLUMNS)
   })
 
-  it('defaults them with a SQL literal, never a JS boolean', () => {
-    // `.default(false)` would serialise as `DEFAULT false` and diff against the
-    // `DEFAULT 0` already in the chain. The value drizzle holds is the tell: a
-    // `sql` tag is an object, a JS default is a primitive.
-    const offenders = declaredColumns()
+  it('keeps the boolean defaults written by the migrations', () => {
+    // Only the agent-branches and sandbox-saves migrations wrote DEFAULT true/false.
+    // Converting these to 1/0 would cause the same rebuild as changing 0 to false.
+    const booleans = declaredColumns()
       .filter((column) => column.columnType === 'SQLiteBoolean' && column.hasDefault)
       .filter((column) => typeof column.defaultValue === 'boolean')
-      .map((column) => column.key)
-      .sort()
-    expect(offenders).toEqual(JS_DEFAULTS)
+      .map((column) => [column.key, column.defaultValue])
+    expect(Object.fromEntries(booleans)).toEqual({
+      'agent_branches.ask_again': false,
+      'cloud_machines.delete_unsaved': false,
+      'cloud_machines.work_saved': false,
+      'sandbox_saves.present': true,
+    })
   })
 })

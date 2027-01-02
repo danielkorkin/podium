@@ -312,6 +312,13 @@ export async function mailHarness(opts?: HarnessOptions): Promise<MailHarness> {
     now,
   }
   const issues = await IssueService.create(issueDeps)
+  // The tests' message writers commit without a ledger; the person's last-sent time is a
+  // synced record, which only a ledger commit may write (`last-sent.test.ts` reads it).
+  issues.attention.recordSent = async (_scope, issueId, user, at) => {
+    await issues.reports.store.serverWriter.commit({
+      write: async (scope) => await store.issues.noteIssueSent(scope, user, issueId, at),
+    })
+  }
 
   const record =
     (fn: Push['fn']) =>

@@ -42,6 +42,7 @@ export default defineConfig({
       testMatch: [
         '**/pwa-update-handoff.browser.e2e.ts',
         '**/draft-caret.browser.e2e.ts',
+        '**/crowded-first-load.browser.e2e.ts',
         '**/live-preview.browser.e2e.ts',
         '**/preview-keyboard.browser.e2e.ts',
         '**/second-port.browser.e2e.ts',

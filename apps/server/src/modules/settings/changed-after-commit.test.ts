@@ -42,6 +42,7 @@ async function world() {
     store,
     hibernationChanged: async () => {},
     keepAwakeChanged: async () => {},
+    transcriptCopiesChanged: async () => {},
     notificationsChanged: changed,
   })
   await follower.load()

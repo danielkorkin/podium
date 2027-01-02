@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
@@ -98,17 +98,38 @@ function mobileEntryRedirectPlugin(): Plugin {
   }
 }
 
+/** The page's own repair of a refused first load (POD-9570), ahead of every file it repairs. */
+function firstLoadRepairPlugin(): Plugin {
+  const source = fileURLToPath(
+    new URL('../../packages/client-core/src/first-load/repair.js', import.meta.url),
+  )
+  return {
+    name: 'podium-first-load-repair',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler: () => [
+        { tag: 'script', children: readFileSync(source, 'utf8'), injectTo: 'head-prepend' },
+      ],
+    },
+  }
+}
+
 /** Build evidence for import-boundary regressions; never loaded by the app. */
 function importGraphPlugin(): Plugin {
   return {
     name: 'podium-import-graph',
     generateBundle(_options, bundle) {
       const relative = (id: string) => (id.startsWith(repoRoot) ? id.slice(repoRoot.length) : id)
+      // Module discovery order varies between builds. Sort by the emitted key
+      // so checkout paths cannot affect the graph bytes or the client digest.
+      const ids = [...this.getModuleIds()].map((id) => ({ id, key: relative(id) }))
+      ids.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
       const modules = Object.fromEntries(
-        [...this.getModuleIds()].map((id) => {
+        ids.map(({ id, key }) => {
           const info = this.getModuleInfo(id)
           return [
-            relative(id),
+            key,
             {
               imports: info?.importedIds.map(relative) ?? [],
               dynamicImports: info?.dynamicallyImportedIds.map(relative) ?? [],
@@ -168,6 +189,7 @@ export default defineConfig(({ command, mode }) => {
     plugins: [
       standardDecorators(),
       mobileEntryRedirectPlugin(),
+      firstLoadRepairPlugin(),
       importGraphPlugin(),
       react(),
       tailwindcss(),
@@ -578,6 +600,29 @@ export default defineConfig(({ command, mode }) => {
       manifest: true,
       sourcemap: isDevBuild || process.env.PODIUM_SOURCEMAP === 'linked' ? true : 'hidden',
       ...(isDevBuild ? { minify: false as const } : {}),
+      rolldownOptions: {
+        output: {
+          /**
+           * WHAT THE FIRST SCREEN NEEDS IS A FEW FILES (POD-9570). Left alone, the
+           * bundler makes one chunk per set of screens that share a module, and the
+           * page asked for 250 of them at once. A Cloudflare quick tunnel refuses
+           * requests above 200, so the app did not start. All of this code runs at the
+           * start anyway. Two files and not one: packages never import the app, so
+           * the two cannot depend on each other in a circle.
+           */
+          codeSplitting: {
+            groups: [
+              {
+                name: 'packages',
+                tags: ['$initial'],
+                test: /[\\/]node_modules[\\/]/,
+                priority: 2,
+              },
+              { name: 'app', tags: ['$initial'], priority: 1 },
+            ],
+          },
+        },
+      },
     },
     /**
      * `--mode development` ALONE DOES NOT GIVE YOU DEVELOPMENT REACT. Vite pins

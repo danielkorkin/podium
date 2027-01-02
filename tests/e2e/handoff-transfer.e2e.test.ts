@@ -544,10 +544,15 @@ it('hands a live worktree session back and forth between independent daemons', a
         `${source.resumeValue}.jsonl`,
       )
       await waitFor(
-        () => {
+        async () => {
           const transcript = readFileSync(previousTranscript, 'utf8')
           const promptAt = transcript.lastIndexOf(marker)
-          return promptAt >= 0 && transcript.indexOf('"type":"assistant"', promptAt) > promptAt
+          // As with the first transfer, the transcript write precedes Stop.
+          return (
+            promptAt >= 0 &&
+            transcript.indexOf('"type":"assistant"', promptAt) > promptAt &&
+            (await sessionNowOf(store, movingSessionId))?.state.state === 'idle'
+          )
         },
         15_000,
         `completed turn before transfer ${index + 2}`,
@@ -596,20 +601,16 @@ it('hands a live worktree session back and forth between independent daemons', a
           { leg: 'commit-target' as const },
         ].map((leg) => store.machineCommands.get(moveLegId(returnedMoveId, leg))),
       )
-      const bindingPath = join(
-        destination.home,
-        'hooks',
-        'session-bindings',
-        'bindings',
-        `${Buffer.from(movingSessionId).toString('base64url')}.json`,
+      // Include only command metadata. The binding and the process output
+      // can contain private installation data.
+      const failed = legs.find((command) => command?.state === 'failed')
+      const because = failed?.resultJson?.match(/"because":"([a-z-]+)"/)?.[1]
+      const why = failed?.resultJson?.match(
+        /claim-not-admitted|package-mismatch|transfer-mismatch|dirty|occupied|already exists|not empty|permission denied|worktree|conflict|branch|binding|stale|not found|ENOENT|EACCES/gi,
       )
       expect(
         legs.map((command) => [command?.kind, command?.machineId, command?.state]),
-        JSON.stringify({
-          legs,
-          binding: existsSync(bindingPath) ? readFileSync(bindingPath, 'utf8') : null,
-          daemons: processes.map((child) => child.output(4000)),
-        }),
+        `Transfer ${index + 2} ${failed?.kind} ${failed?.reason} ${why?.join(' ')} ${because ?? ''}`,
       ).toEqual([
         ['handoff.prepare', destination.machineId, 'succeeded'],
         ['handoff.export', previousMachineId, 'succeeded'],
@@ -651,6 +652,11 @@ it('hands a live worktree session back and forth between independent daemons', a
         repoPath: destination.repo,
         worktreePath: destinationWorktree,
       })
+      // However unproven a message was when the session left, no machine types it a second time.
+      const typed = [sourceHome, targetHome].flatMap((home) =>
+        records(home).flatMap((entry) => (entry.t === 'submit' ? [entry.prompt] : [])),
+      )
+      expect(typed.filter((prompt, at) => typed.indexOf(prompt) !== at)).toEqual([])
       previousHome = destination.home
       previousWorktree = destinationWorktree
       previousMachineId = destination.machineId

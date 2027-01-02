@@ -1,5 +1,5 @@
 import { SETTINGS_PAGE_IDS } from '@podium/client-core/ui-state'
-import { SETTINGS_CLASSIFICATION } from '@podium/model'
+import { SETTINGS_CLASSIFICATION, type SettingsTier } from '@podium/model'
 import { describe, expect, it } from 'vitest'
 import { SETTINGS_PAGES } from './page-definitions'
 import {
@@ -27,6 +27,7 @@ describe('settings page classification', () => {
 
   for (const page of pages) {
     const prefixes = TAB_PATHS[page]
+    const tiers: SettingsTier | Readonly<Record<string, SettingsTier>> = PAGE_SETTINGS_TIER[page]
     if (prefixes.length === 0) continue
     it(`${page} retains each leaf’s write tier when re-homing controls`, () => {
       for (const prefix of prefixes) {
@@ -36,7 +37,7 @@ describe('settings page classification', () => {
           // Secret rows may be re-homed alongside preferences. Each still
           // writes through the secret contract, never the page's record tier.
           if (entry.tier === 'server-secret') continue
-          expect(entry.tier, entry.path).toBe(PAGE_SETTINGS_TIER[page])
+          expect(entry.tier, entry.path).toBe(typeof tiers === 'string' ? tiers : tiers[prefix])
         }
       }
     })
@@ -91,10 +92,11 @@ describe('page visibility comes from the admin viewer', () => {
   }))
   const rail = (sections: readonly string[], server: { assistantAddress?: string } = {}) =>
     Object.fromEntries(
-      visibleSettingsGroups(groups, sections, server).map((group) => [
-        group.surface,
-        group.tabs.map((page) => page.key),
-      ]),
+      visibleSettingsGroups(groups, sections, server, {
+        cloud: true,
+        memory: true,
+        concertmaster: false,
+      }).map((group) => [group.surface, group.tabs.map((page) => page.key)]),
     )
   it('offers all pages to an admin', () => {
     expect(rail(['people', 'access', 'machines', 'instance', 'audit'])).toEqual({

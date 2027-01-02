@@ -155,4 +155,5 @@ export {
   stableSessionTitle,
   stripSpinnerFrame,
 } from './session-title'
+export { compareAcrossDaemons, leavesFileNotYetWritten } from './daemon-succession.js'
 export { matchesRelocatedConversation } from './store/file-chain.js'

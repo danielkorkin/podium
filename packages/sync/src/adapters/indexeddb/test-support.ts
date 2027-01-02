@@ -238,10 +238,6 @@ function wrapTransaction(
     abort: () => {
       tx.abort()
     },
-    commit: () => {
-      tx.commit?.()
-    },
-    addEventListener: (type, listener) => tx.addEventListener?.(type, listener),
     get error() {
       // The injected error, once it has fired: a browser reports the request's
       // failure as the transaction's error, and the adapter's quota branch keys on

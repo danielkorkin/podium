@@ -3,6 +3,7 @@ import '@/test-support/mock-request-pool.test.fixture'
 import { normalizeSettings } from '@podium/runtime'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CloudContext } from '@/features/machines/cloud-place'
 
 /**
  * THE ADMIN AREA IN THE SETTINGS RAIL (POD-6299; design §2.6).
@@ -13,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const storeState = {
   trpc: {} as import('@/app/trpc').Trpc,
   settingsTab: 'agents',
+  listed: false,
   setSettingsTab: vi.fn(),
   hostMetrics: undefined,
 }
@@ -35,6 +37,9 @@ vi.mock('./readers', async (importOriginal) => ({
 }))
 vi.mock('@/lib/use-feature', () => ({
   useFeature: () => false,
+  useFeaturesState: () => ({
+    flags: [{ id: 'concertmaster', listed: storeState.listed, enabled: false }],
+  }),
   invalidateFeatures: vi.fn(),
 }))
 vi.mock('@/lib/use-model-catalog', () => ({
@@ -48,6 +53,7 @@ vi.mock('@/lib/use-harness-descriptors', () => ({
 import { SettingsView } from './SettingsView'
 
 beforeEach(() => {
+  storeState.listed = false
   storeState.settingsTab = 'agents'
   const settings = normalizeSettings({})
   storeState.trpc = {
@@ -66,10 +72,14 @@ afterEach(() => {
 })
 
 /** The server's `/auth/admin/viewer` answer for this viewer. */
-function viewer(sections: readonly string[] | 'refused') {
+function viewer(sections: readonly string[] | 'refused', hasMemoryFacts = false) {
   const fetchMock = vi.fn(async (url: string) =>
     url.endsWith('/auth/admin/viewer') && sections !== 'refused'
-      ? { ok: true, status: 200, json: async () => ({ sections }) }
+      ? {
+          ok: true,
+          status: 200,
+          json: async () => ({ sections, capabilities: { hasMemoryFacts } }),
+        }
       : { ok: false, status: 403, json: async () => ({ error: 'refused' }) },
   )
   vi.stubGlobal('fetch', fetchMock)
@@ -107,6 +117,27 @@ function delayedViewer() {
 }
 
 describe('Settings rail — the admin area', () => {
+  it('hides a cloud deep link until the server offers sandbox starts', async () => {
+    viewer([])
+    storeState.settingsTab = 'cloud'
+    const view = (enabled: boolean) => (
+      <CloudContext.Provider
+        value={{
+          last: {},
+          remember: vi.fn(),
+          capabilities: { enabled, sizes: enabled ? ['medium'] : [] },
+        }}
+      >
+        <SettingsView onClose={vi.fn()} />
+      </CloudContext.Provider>
+    )
+    const { rerender } = render(view(false))
+    await screen.findByRole('button', { name: 'Agents' })
+    expect(railTabs()).not.toContain('Cloud')
+    rerender(view(true))
+    expect(screen.getByRole('button', { name: 'Cloud' }).getAttribute('aria-current')).toBe('page')
+  })
+
   it('keeps an admin deep link pending until the viewer answers, then opens that tab', async () => {
     const { read, fetchMock } = delayedViewer()
     storeState.settingsTab = 'audit'
@@ -144,7 +175,41 @@ describe('Settings rail — the admin area', () => {
     expect(screen.queryByRole('heading', { level: 3, name: /^Audit log/ })).toBeNull()
   })
 
-  it('Alice, an admin, sees all sixteen Personal and Workspace pages', async () => {
+  it('omits empty Memory on a channel without Concertmaster, including a direct link and search', async () => {
+    viewer([])
+    storeState.settingsTab = 'memory'
+    render(<SettingsView onClose={vi.fn()} />)
+    const agents = await screen.findByRole('button', { name: 'Agents' })
+    expect(railTabs()).not.toContain('Memory')
+    expect(agents.getAttribute('aria-current')).toBe('page')
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Recently learned' } })
+    expect(screen.queryByText('Recently learned')).toBeNull()
+  })
+
+  it('offers Memory on a channel listing the lab even with the preview off', async () => {
+    viewer([])
+    storeState.listed = true
+    render(<SettingsView onClose={vi.fn()} />)
+    await screen.findByRole('button', { name: 'Memory' })
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'What a Concertmaster gets' },
+    })
+    expect(screen.queryByText('What a Concertmaster gets')).toBeNull()
+  })
+
+  it('keeps saved Memory for a member without the lab and omits its preview', async () => {
+    viewer([], true)
+    render(<SettingsView onClose={vi.fn()} />)
+    await screen.findByRole('button', { name: 'Memory' })
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Recently learned' } })
+    expect(screen.getByText('Recently learned')).toBeTruthy()
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'What a Concertmaster gets' },
+    })
+    expect(screen.queryByText('What a Concertmaster gets')).toBeNull()
+  })
+
+  it('Alice, an admin, sees her Personal and Workspace pages', async () => {
     const fetchMock = viewer(['people', 'access', 'machines', 'instance', 'audit'])
     render(<SettingsView onClose={vi.fn()} />)
     await screen.findByRole('button', { name: 'Audit log' })
@@ -152,7 +217,6 @@ describe('Settings rail — the admin area', () => {
     for (const tab of [
       'Agents',
       'Credentials',
-      'Memory',
       'Skills & profiles',
       'Notifications',
       'Appearance',

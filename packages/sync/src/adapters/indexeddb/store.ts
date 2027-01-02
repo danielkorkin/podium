@@ -138,6 +138,11 @@ import type {
 } from '../../replica/types'
 import { SyncCommitConflict } from '../../span'
 import {
+  type PageTransactions,
+  runTransaction,
+  type TransactionAttempt,
+} from '../browser/page-transactions'
+import {
   EMPTY_SCRUB_REPORT,
   mergeScrubReports,
   planSecretScrub,
@@ -151,7 +156,7 @@ import {
   isQuotaError,
   requestAsPromise,
 } from './idb'
-import { PageFreezeGuard, type PageFreezeSource, probeWriteLock } from './page-freeze'
+import { IDB_LOCK_TIMEOUT_MS, withinLockBound } from './lock-bound'
 import { readStoredEntities } from './read-rows'
 import {
   ALL_STORES,
@@ -236,13 +241,16 @@ export interface IndexedDbStoreOptions {
    * Tests inject a short value so a hung factory cannot stall the suite.
    */
   readonly openTimeoutMs?: number
-  /** The page's trips into and out of the back/forward cache (POD-36, `./page-freeze.ts`). */
-  readonly pageFreeze?: PageFreezeSource
   /**
-   * How long another page may keep the stores locked at open before this store
-   * reports `unavailable` with an `IndexedDbLockedError`. Absent, it waits.
+   * How long a transaction of `open` may wait for its locks before `open` gives up:
+   * another page of this site can hold them for as long as it is kept (POD-9596), and an
+   * endless loading screen offers no way on. The rows stay on disk, unsent changes
+   * included. Default {@link IDB_LOCK_TIMEOUT_MS}. When given, `open` also asks for the
+   * write lock first, so a page that holds only a read lock is found out too.
    */
   readonly lockTimeoutMs?: number
+  /** POD-9596: ends this store's transactions when a browser keeps the page that is left. */
+  readonly pageTransactions?: PageTransactions
   /** Diagnostic only, after a version-change transaction has committed. */
   readonly onSchemaUpgrade?: (event: {
     readonly from: number
@@ -581,7 +589,6 @@ export class IndexedDbSyncStore {
   /** Spans whose mirror publishes before durability — see `autocommitEager`. */
   private readonly eagerSpans = new WeakSet<IdbSpan>()
 
-  private readonly guard: PageFreezeGuard
   private reopening: Promise<void> | undefined
   private closeRequested = false
   /** beginSpan's void commit reports failures through its documented settled() boundary. */
@@ -594,9 +601,7 @@ export class IndexedDbSyncStore {
   private constructor(
     private db: IdbDatabaseLike,
     private readonly options: IndexedDbStoreOptions,
-  ) {
-    this.guard = new PageFreezeGuard(options.pageFreeze)
-  }
+  ) {}
 
   /**
    * Open, migrate and hydrate.
@@ -623,35 +628,34 @@ export class IndexedDbSyncStore {
       options.onDegraded({ mode: 'degraded-memory', cause: 'corrupt', error })
     }
     const store = new IndexedDbSyncStore(db, options)
+    store.opening = true
     try {
-      const { lockTimeoutMs } = options
-      if (lockTimeoutMs !== undefined)
-        await store.guard.run(async () => {
-          await store.guard.restored
-          await probeWriteLock(store.db, ALL_STORES, lockTimeoutMs, store.guard)
-        })
-      await store.guard.run(() => store.hydrate())
+      // POD-36: a page that holds only a read lock lets this one read, and would then keep its
+      // first write waiting without end. One tiny request for the write lock finds that out here.
+      if (options.lockTimeoutMs !== undefined)
+        await store.inTransaction([...ALL_STORES], 'readwrite', (tx) =>
+          requestAsPromise(tx.objectStore(ALL_STORES[0]!).get(['', '', ''])),
+        )
+      await store.hydrate()
       // POD-419: material written by an EARLIER build is removed before this
       // store answers its first read. After hydrate, so the pass sees the same
       // rows every later read is served from; inside `open`, so no caller can
       // observe an unscrubbed store. It is not gated on the schema version —
       // see `../secret-scrub.ts` for why a one-shot arm is the wrong shape for a
       // property that can be violated again.
-      await store.guard.run(() => store.scrubSecrets())
+      await store.scrubSecrets()
     } catch (error) {
       // First open can also rebuild the disk index in normal transactions.
       // Leave durable rows in place when any of that work fails.
       store.close()
       return IndexedDbSyncStore.unavailable(options, error)
     }
+    store.opening = false
     return store
   }
 
   private static unavailable(options: IndexedDbStoreOptions, error: unknown): IndexedDbSyncStore {
-    const store = new IndexedDbSyncStore(unavailableDatabase(), {
-      ...options,
-      pageFreeze: undefined,
-    })
+    const store = new IndexedDbSyncStore(unavailableDatabase(), options)
     store.degrade('unavailable', 'unavailable', error)
     return store
   }
@@ -760,7 +764,7 @@ export class IndexedDbSyncStore {
     if (this.durability() !== 'durable') return
     await this.settled()
     if (this.durability() !== 'durable') return
-    await this.guard.run(() => this.hydrate())
+    await this.hydrate()
   }
 
   async refreshAfterCacheConflict(): Promise<boolean> {
@@ -769,7 +773,7 @@ export class IndexedDbSyncStore {
     if (!this.cacheConflict || this.durability() !== 'durable') return false
     this.cacheConflict = false
     try {
-      await this.guard.run(() => this.hydrate(false))
+      await this.hydrate(false)
       return true
     } catch (error) {
       this.cacheConflict = true
@@ -804,11 +808,10 @@ export class IndexedDbSyncStore {
     if (this.durability() !== 'durable') return
     await this.laneTails.outbox
     if (this.durability() !== 'durable') return
-    const outbox = await this.guard.run(async () => {
-      const tx = await this.transaction([OUTBOX_STORE], 'readonly')
-      return (await requestAsPromise(tx.objectStore(OUTBOX_STORE).getAll())) as StoredOutboxRecord[]
-    })
-    this.adoptOutboxRows(outbox)
+    const outbox = await this.inTransaction([OUTBOX_STORE], 'readonly', (tx) =>
+      requestAsPromise(tx.objectStore(OUTBOX_STORE).getAll()),
+    )
+    this.adoptOutboxRows(outbox as StoredOutboxRecord[])
   }
 
   /**
@@ -847,8 +850,27 @@ export class IndexedDbSyncStore {
   close(): void {
     this.closeRequested = true
     if (this.foldTimer !== undefined) clearTimeout(this.foldTimer)
-    this.guard.dispose()
     this.db.close()
+  }
+
+  /**
+   * THE ONE WAY this store runs a native transaction (POD-9596). When the browser keeps
+   * the page before `body` is over, the transaction is aborted and `body` runs again, on
+   * a new one, once the page is shown. So `body` touches nothing but its transaction
+   * until that is complete, and callers publish its result afterwards.
+   */
+  private inTransaction<T>(
+    names: string[],
+    mode: 'readonly' | 'readwrite',
+    body: (tx: IdbTransactionLike) => Promise<T>,
+  ): Promise<T> {
+    return runTransaction(this.options.pageTransactions, async (attempt) => {
+      const tx = await this.transaction(names, mode, attempt)
+      // While the store opens, no transaction waits for its locks without end.
+      if (!this.opening) return body(tx)
+      const timeoutMs = this.options.lockTimeoutMs ?? IDB_LOCK_TIMEOUT_MS
+      return withinLockBound(tx, names[0]!, timeoutMs, body)
+    })
   }
 
   /**
@@ -866,20 +888,11 @@ export class IndexedDbSyncStore {
   private async transaction(
     names: string[],
     mode: 'readonly' | 'readwrite',
-  ): Promise<IdbTransactionLike> {
-    while (this.guard.restored !== undefined) await this.guard.restored
-    const tx = await this.openTransaction(names, mode)
-    this.guard.track(tx)
-    return tx
-  }
-
-  private async openTransaction(
-    names: string[],
-    mode: 'readonly' | 'readwrite',
+    attempt: TransactionAttempt,
   ): Promise<IdbTransactionLike> {
     if (!this.closeRequested) {
       try {
-        return this.db.transaction(names, mode)
+        return attempt.begin(() => this.db.transaction(names, mode))
       } catch (error) {
         if ((error as { name?: unknown } | null)?.name !== 'InvalidStateError') throw error
       }
@@ -895,11 +908,11 @@ export class IndexedDbSyncStore {
           })
       }
       await this.reopening
-      if (!this.closeRequested) return this.recoveredTransaction(this.db, names, mode)
+      if (!this.closeRequested) return this.recoveredTransaction(this.db, names, mode, attempt)
     }
     const db = await this.reopenDatabase()
     try {
-      return this.recoveredTransaction(db, names, mode)
+      return this.recoveredTransaction(db, names, mode, attempt)
     } finally {
       db.close()
     }
@@ -909,9 +922,10 @@ export class IndexedDbSyncStore {
     db: IdbDatabaseLike,
     names: string[],
     mode: 'readonly' | 'readwrite',
+    attempt: TransactionAttempt,
   ): IdbTransactionLike {
     try {
-      return db.transaction(names, mode)
+      return attempt.begin(() => db.transaction(names, mode))
     } catch (error) {
       // Bound the retry. A second close is unavailable storage, never corruption:
       // open() must not route this refusal into its destructive clearAll policy.
@@ -1095,7 +1109,7 @@ export class IndexedDbSyncStore {
         return
       }
       try {
-        await this.guard.run(() => this.commitDraft(draft))
+        await this.commitDraft(draft)
       } catch (error) {
         if (error instanceof CacheGenerationConflict) {
           if (eager) return // The other tab owns the durable generation.
@@ -1189,7 +1203,7 @@ export class IndexedDbSyncStore {
       const merged = mergeDrafts(group.drafts)
       if (merged.ops.length === 0 || this.durability() !== 'durable') return
       try {
-        await this.guard.run(() => this.commitDraft(merged))
+        await this.commitDraft(merged)
       } catch (error) {
         if (error instanceof CacheGenerationConflict) return
         if (isQuotaError(error)) this.degrade('degraded-memory', 'quota', error)
@@ -1225,57 +1239,58 @@ export class IndexedDbSyncStore {
    * with its own mirror.
    */
   private async commitDraft(draft: SpanDraft): Promise<void> {
-    const tx = await this.transaction(scopeOf(draft), 'readwrite')
-    const completion = transactionCompletion(tx)
-    try {
-      for (const [principal, expected] of draft.cacheGenerations) {
-        const row = (await requestAsPromise(
-          tx.objectStore(META_STORE).get([principal, CURSOR_META_KEY]),
-        )) as StoredMeta | undefined
-        const generation = (row?.value as ScopedCacheCursor | undefined)?.cacheGeneration
-        if (generation !== expected) {
-          this.cacheConflict = true
-          throw new CacheGenerationConflict('another tab replaced the device cache generation')
-        }
-      }
-      if (draft.expectations.length > 0) {
-        const outbox = tx.objectStore(OUTBOX_STORE)
-        const conflicts: string[] = []
-        for (const { principal, expectation } of draft.expectations) {
-          // Awaiting a request that belongs to THIS transaction keeps it alive —
-          // the request queue is non-empty until the success event fires. It is an
-          // unrelated await that would close it, and there is none here.
-          const row = await requestAsPromise(
-            outbox.get([principal, expectation.mutationId]) as {
-              result: StoredOutboxRecord | undefined
-              error: { name: string; message: string } | null
-              onsuccess: ((this: unknown, ev: unknown) => void) | null
-              onerror: ((this: unknown, ev: unknown) => void) | null
-            },
-          )
-          const durableState =
-            row === undefined ? 'absent' : (row.record as OutboxRecord | undefined)?.state
-          if (durableState !== expectation.expect) conflicts.push(expectation.mutationId)
-        }
-        if (conflicts.length > 0) {
-          tx.abort()
-          await completion.catch(() => undefined)
-          throw new SyncCommitConflict(conflicts)
-        }
-      }
-      // Attach both rejection handlers before the first request event: a
-      // failure earlier in a batch can abort before its last request fires.
-      await Promise.all([enqueueWrites(tx, draft.ops), completion])
-    } catch (error) {
-      if (error instanceof SyncCommitConflict) throw error
+    await this.inTransaction(scopeOf(draft), 'readwrite', async (tx) => {
+      const completion = transactionCompletion(tx)
       try {
-        tx.abort()
-      } catch {
-        // Already aborted by the failing request; nothing to undo.
+        for (const [principal, expected] of draft.cacheGenerations) {
+          const row = (await requestAsPromise(
+            tx.objectStore(META_STORE).get([principal, CURSOR_META_KEY]),
+          )) as StoredMeta | undefined
+          const generation = (row?.value as ScopedCacheCursor | undefined)?.cacheGeneration
+          if (generation !== expected) {
+            this.cacheConflict = true
+            throw new CacheGenerationConflict('another tab replaced the device cache generation')
+          }
+        }
+        if (draft.expectations.length > 0) {
+          const outbox = tx.objectStore(OUTBOX_STORE)
+          const conflicts: string[] = []
+          for (const { principal, expectation } of draft.expectations) {
+            // Awaiting a request that belongs to THIS transaction keeps it alive —
+            // the request queue is non-empty until the success event fires. It is an
+            // unrelated await that would close it, and there is none here.
+            const row = await requestAsPromise(
+              outbox.get([principal, expectation.mutationId]) as {
+                result: StoredOutboxRecord | undefined
+                error: { name: string; message: string } | null
+                onsuccess: ((this: unknown, ev: unknown) => void) | null
+                onerror: ((this: unknown, ev: unknown) => void) | null
+              },
+            )
+            const durableState =
+              row === undefined ? 'absent' : (row.record as OutboxRecord | undefined)?.state
+            if (durableState !== expectation.expect) conflicts.push(expectation.mutationId)
+          }
+          if (conflicts.length > 0) {
+            tx.abort()
+            await completion.catch(() => undefined)
+            throw new SyncCommitConflict(conflicts)
+          }
+        }
+        // Attach both rejection handlers before the first request event: a
+        // failure earlier in a batch can abort before its last request fires.
+        await Promise.all([enqueueWrites(tx, draft.ops, draft.touchedOutbox), completion])
+      } catch (error) {
+        if (error instanceof SyncCommitConflict) throw error
+        try {
+          tx.abort()
+        } catch {
+          // Already aborted by the failing request; nothing to undo.
+        }
+        await completion.catch(() => undefined)
+        throw error
       }
-      await completion.catch(() => undefined)
-      throw error
-    }
+    })
   }
 
   /** Publish a committed draft into the mirror. Runs only after IndexedDB said complete. */
@@ -1478,10 +1493,9 @@ export class IndexedDbSyncStore {
     this.guardReadable()
     await this.laneTails.cache
     if (this.durability() !== 'durable') return []
-    const rows = await this.guard.run(async () => {
-      const tx = await this.transaction([READING_STORE], 'readonly')
-      return (await requestAsPromise(tx.objectStore(READING_STORE).getAll())) as StoredReadingRow[]
-    })
+    const rows = (await this.inTransaction([READING_STORE], 'readonly', (tx) =>
+      requestAsPromise(tx.objectStore(READING_STORE).getAll()),
+    )) as StoredReadingRow[]
     return rows.flatMap((row) =>
       row.principal !== principal
         ? []
@@ -1512,7 +1526,7 @@ export class IndexedDbSyncStore {
     this.cacheGroup = null
     const run = this.laneTails.cache.then(async () => {
       if (this.durability() !== 'durable') return
-      await this.guard.run(() => this.commitReadings(principal, batch, removed))
+      await this.commitReadings(principal, batch, removed)
     })
     this.laneTails.cache = run.then(
       () => undefined,
@@ -1547,49 +1561,50 @@ export class IndexedDbSyncStore {
     }
     for (const gone of removed) groupOf(gone.entity, gone.entityId).gone.push(gone.topic)
     for (const reading of batch) groupOf(reading.entity, reading.entityId).puts.push(reading)
-    const tx = await this.transaction([ENTITY_STORE, READING_STORE], 'readwrite')
-    const completion = transactionCompletion(tx)
-    try {
-      const readings = tx.objectStore(READING_STORE)
-      const entities = tx.objectStore(ENTITY_STORE)
-      for (const group of byRecord.values()) {
-        const id = [principal, group.entity, group.entityId]
-        // Requests of THIS transaction keep it alive across these awaits.
-        const stored = (await requestAsPromise(readings.get(id))) as StoredReadingRow | undefined
-        const next: Record<string, StoredReadingRow['readings'][string]> = {
-          ...stored?.readings,
-        }
-        for (const topic of group.gone) delete next[topic]
-        if (group.puts.length > 0 && (await requestAsPromise(entities.get(id))) !== undefined) {
-          for (const reading of group.puts) {
-            const held = next[reading.topic]
-            if (held !== undefined && held.observedAt >= reading.observedAt) continue
-            next[reading.topic] = {
-              value: reading.value,
-              observedAt: reading.observedAt,
-              writtenAt: reading.writtenAt,
+    await this.inTransaction([ENTITY_STORE, READING_STORE], 'readwrite', async (tx) => {
+      const completion = transactionCompletion(tx)
+      try {
+        const readings = tx.objectStore(READING_STORE)
+        const entities = tx.objectStore(ENTITY_STORE)
+        for (const group of byRecord.values()) {
+          const id = [principal, group.entity, group.entityId]
+          // Requests of THIS transaction keep it alive across these awaits.
+          const stored = (await requestAsPromise(readings.get(id))) as StoredReadingRow | undefined
+          const next: Record<string, StoredReadingRow['readings'][string]> = {
+            ...stored?.readings,
+          }
+          for (const topic of group.gone) delete next[topic]
+          if (group.puts.length > 0 && (await requestAsPromise(entities.get(id))) !== undefined) {
+            for (const reading of group.puts) {
+              const held = next[reading.topic]
+              if (held !== undefined && held.observedAt >= reading.observedAt) continue
+              next[reading.topic] = {
+                value: reading.value,
+                observedAt: reading.observedAt,
+                writtenAt: reading.writtenAt,
+              }
             }
           }
+          if (Object.keys(next).length > 0)
+            readings.put({
+              principal,
+              entity: group.entity,
+              entityId: group.entityId,
+              readings: next,
+            } satisfies StoredReadingRow)
+          else if (stored !== undefined) readings.delete(id)
         }
-        if (Object.keys(next).length > 0)
-          readings.put({
-            principal,
-            entity: group.entity,
-            entityId: group.entityId,
-            readings: next,
-          } satisfies StoredReadingRow)
-        else if (stored !== undefined) readings.delete(id)
+        await completion
+      } catch (error) {
+        try {
+          tx.abort()
+        } catch {
+          // Already aborted by the failing request.
+        }
+        await completion.catch(() => undefined)
+        throw error
       }
-      await completion
-    } catch (error) {
-      try {
-        tx.abort()
-      } catch {
-        // Already aborted by the failing request.
-      }
-      await completion.catch(() => undefined)
-      throw error
-    }
+    })
   }
 
   /** The index draft of a principal inside a span's draft. */
@@ -1643,14 +1658,13 @@ export class IndexedDbSyncStore {
     const stores = includeOutbox
       ? [META_STORE, OUTBOX_STORE, INDEX_STORE]
       : [META_STORE, INDEX_STORE]
-    const tx = await this.transaction(stores, 'readonly')
-    const meta = (await requestAsPromise(tx.objectStore(META_STORE).getAll())) as StoredMeta[]
-    const outbox = includeOutbox
-      ? ((await requestAsPromise(tx.objectStore(OUTBOX_STORE).getAll())) as StoredOutboxRecord[])
-      : undefined
-    const stored = (await requestAsPromise(
-      tx.objectStore(INDEX_STORE).getAll(),
-    )) as StoredIndexRow[]
+    const { meta, outbox, stored } = await this.inTransaction(stores, 'readonly', async (tx) => ({
+      meta: (await requestAsPromise(tx.objectStore(META_STORE).getAll())) as StoredMeta[],
+      outbox: includeOutbox
+        ? ((await requestAsPromise(tx.objectStore(OUTBOX_STORE).getAll())) as StoredOutboxRecord[])
+        : undefined,
+      stored: (await requestAsPromise(tx.objectStore(INDEX_STORE).getAll())) as StoredIndexRow[],
+    }))
     const built = stored.some(
       (row) =>
         row.principal === STORE_PRINCIPAL &&
@@ -1732,19 +1746,23 @@ export class IndexedDbSyncStore {
     // Old caches remain readable: retire excluded rows before the first read.
     // Their index entries go with the next write of their bucket.
     if (excluded.length > 0) {
-      const retire = await this.transaction([ENTITY_STORE, READING_STORE], 'readwrite')
-      const completion = transactionCompletion(retire)
-      for (const row of excluded) {
-        const { entity, entityId } = splitRowKey(row.key)
-        retire.objectStore(ENTITY_STORE).delete([row.principal, entity, entityId])
-        retire.objectStore(READING_STORE).delete([row.principal, entity, entityId])
-      }
-      await completion
+      await this.inTransaction([ENTITY_STORE, READING_STORE], 'readwrite', async (retire) => {
+        const completion = transactionCompletion(retire)
+        for (const row of excluded) {
+          const { entity, entityId } = splitRowKey(row.key)
+          retire.objectStore(ENTITY_STORE).delete([row.principal, entity, entityId])
+          retire.objectStore(READING_STORE).delete([row.principal, entity, entityId])
+        }
+        await completion
+      })
     }
     for (const principal of new Set([...this.metas.keys(), ...this.indexes.keys()]))
       await this.loadResident(principal, (keys) => this.readStoredRows(principal, keys))
     if (outbox !== undefined) this.adoptOutboxRows(outbox)
   }
+
+  /** Until `open()` returns: nobody can use the store yet, and the page shows its loading screen. */
+  private opening = false
 
   /** POD-7170: the store keeps stub-level records in their index entries only (its rows hold none). */
   private stubsInIndex = false
@@ -1771,15 +1789,16 @@ export class IndexedDbSyncStore {
    */
   private async clearCacheRegion(outbox: readonly StoredOutboxRecord[]): Promise<void> {
     const stores = [ENTITY_STORE, META_STORE, INDEX_STORE, READING_STORE]
-    const tx = await this.transaction(stores, 'readwrite')
-    const completion = transactionCompletion(tx)
-    for (const name of stores) tx.objectStore(name).clear()
-    tx.objectStore(INDEX_STORE).put({
-      principal: STORE_PRINCIPAL,
-      key: INDEX_BUILT_META_KEY,
-      v: INDEX_FORMAT,
-    } satisfies StoredIndexRow)
-    await completion
+    await this.inTransaction(stores, 'readwrite', async (tx) => {
+      const completion = transactionCompletion(tx)
+      for (const name of stores) tx.objectStore(name).clear()
+      tx.objectStore(INDEX_STORE).put({
+        principal: STORE_PRINCIPAL,
+        key: INDEX_BUILT_META_KEY,
+        v: INDEX_FORMAT,
+      } satisfies StoredIndexRow)
+      await completion
+    })
     this.entities.clear()
     this.metas.clear()
     this.indexes.clear()
@@ -1866,14 +1885,17 @@ export class IndexedDbSyncStore {
    * builds it again. Nothing is dropped.
    */
   private async rebuildIndex(): Promise<void> {
-    const tx = await this.transaction([ENTITY_STORE, META_STORE, OUTBOX_STORE], 'readonly')
-    const entities = (await requestAsPromise(
-      tx.objectStore(ENTITY_STORE).getAll(),
-    )) as StoredEntity[]
-    const meta = (await requestAsPromise(tx.objectStore(META_STORE).getAll())) as StoredMeta[]
-    const outbox = (await requestAsPromise(
-      tx.objectStore(OUTBOX_STORE).getAll(),
-    )) as StoredOutboxRecord[]
+    const { entities, meta, outbox } = await this.inTransaction(
+      [ENTITY_STORE, META_STORE, OUTBOX_STORE],
+      'readonly',
+      async (tx) => ({
+        entities: (await requestAsPromise(tx.objectStore(ENTITY_STORE).getAll())) as StoredEntity[],
+        meta: (await requestAsPromise(tx.objectStore(META_STORE).getAll())) as StoredMeta[],
+        outbox: (await requestAsPromise(
+          tx.objectStore(OUTBOX_STORE).getAll(),
+        )) as StoredOutboxRecord[],
+      }),
+    )
     this.entities.clear()
     this.metas.clear()
     this.indexes.clear()
@@ -1961,44 +1983,46 @@ export class IndexedDbSyncStore {
       }
     }
     try {
-      const write = await this.transaction(
+      await this.inTransaction(
         [ENTITY_STORE, META_STORE, INDEX_STORE, READING_STORE],
         'readwrite',
+        async (write) => {
+          const completion = transactionCompletion(write)
+          try {
+            const indexStore = write.objectStore(INDEX_STORE)
+            // A rebuild interrupted earlier may have left part of an index: start clean.
+            indexStore.clear()
+            for (const row of excluded) {
+              write.objectStore(ENTITY_STORE).delete([row.principal, row.entity, row.entityId])
+              write.objectStore(READING_STORE).delete([row.principal, row.entity, row.entityId])
+            }
+            for (const rewrite of scrubbed.rewrites) {
+              const { principal, record } = rewrite.row
+              write
+                .objectStore(ENTITY_STORE)
+                .put(entityRow(principal, { ...record, value: rewrite.value }))
+            }
+            for (const row of indexRows) indexStore.put(row)
+            for (const row of markerRows) write.objectStore(META_STORE).put(row)
+            for (const { principal, key } of dropMarkers)
+              write.objectStore(META_STORE).delete([principal, instanceMetaKey(key)])
+            indexStore.put({
+              principal: STORE_PRINCIPAL,
+              key: INDEX_BUILT_META_KEY,
+              v: INDEX_FORMAT,
+            } satisfies StoredIndexRow)
+          } catch (error) {
+            try {
+              write.abort()
+            } catch {
+              // Already aborted by the failing request.
+            }
+            await completion.catch(() => undefined)
+            throw error
+          }
+          await completion
+        },
       )
-      const completion = transactionCompletion(write)
-      try {
-        const indexStore = write.objectStore(INDEX_STORE)
-        // A rebuild interrupted earlier may have left part of an index: start clean.
-        indexStore.clear()
-        for (const row of excluded) {
-          write.objectStore(ENTITY_STORE).delete([row.principal, row.entity, row.entityId])
-          write.objectStore(READING_STORE).delete([row.principal, row.entity, row.entityId])
-        }
-        for (const rewrite of scrubbed.rewrites) {
-          const { principal, record } = rewrite.row
-          write
-            .objectStore(ENTITY_STORE)
-            .put(entityRow(principal, { ...record, value: rewrite.value }))
-        }
-        for (const row of indexRows) indexStore.put(row)
-        for (const row of markerRows) write.objectStore(META_STORE).put(row)
-        for (const { principal, key } of dropMarkers)
-          write.objectStore(META_STORE).delete([principal, instanceMetaKey(key)])
-        indexStore.put({
-          principal: STORE_PRINCIPAL,
-          key: INDEX_BUILT_META_KEY,
-          v: INDEX_FORMAT,
-        } satisfies StoredIndexRow)
-      } catch (error) {
-        try {
-          write.abort()
-        } catch {
-          // Already aborted by the failing request.
-        }
-        await completion.catch(() => undefined)
-        throw error
-      }
-      await completion
     } catch {
       // The index could not be written (the transaction aborted whole, so the
       // store is as it was): this session keeps every row in memory, as a
@@ -2037,15 +2061,9 @@ export class IndexedDbSyncStore {
     this.guardReadable()
     await this.laneTails.cache
     if (this.durability() === 'unavailable') return []
-    const found = await this.guard.run(async () => {
-      const tx = await this.transaction([ENTITY_STORE], 'readonly')
-      return readStoredEntities(
-        tx.objectStore(ENTITY_STORE),
-        principal,
-        keys,
-        this.options.keyRange,
-      )
-    })
+    const found = await this.inTransaction([ENTITY_STORE], 'readonly', (tx) =>
+      readStoredEntities(tx.objectStore(ENTITY_STORE), principal, keys, this.options.keyRange),
+    )
     const rows: EntityRecord[] = []
     for (const row of found) if (row !== undefined) rows.push(entityRecordOf(row))
     const scrub = planSecretScrub(
@@ -2158,38 +2176,39 @@ export class IndexedDbSyncStore {
       return
     }
 
-    const tx = await this.transaction([...ALL_STORES], 'readwrite')
-    const completion = transactionCompletion(tx)
-    for (const rewrite of entities.rewrites) {
-      const { principal, record } = rewrite.row
-      tx.objectStore(ENTITY_STORE).put({
-        principal,
-        entity: record.entity,
-        entityId: record.entityId,
-        value: rewrite.value,
-        ...(record.revision === undefined ? {} : { revision: record.revision }),
-        ...(record.provenance === undefined ? {} : { provenance: record.provenance }),
-        ...(record.part === undefined ? {} : { part: record.part }),
-        ...(record.asOf === undefined ? {} : { asOf: record.asOf }),
-      } satisfies StoredEntity)
-    }
-    for (const rewrite of cursors.rewrites) {
-      tx.objectStore(META_STORE).put({
-        principal: rewrite.row.principal,
-        key: CURSOR_META_KEY,
-        value: rewrite.value,
-      } satisfies StoredMeta)
-    }
-    for (const rewrite of outbox.rewrites) {
-      const { stored } = rewrite.row
-      tx.objectStore(OUTBOX_STORE).put({
-        principal: stored.principal,
-        mutationId: stored.mutationId,
-        ordinal: stored.ordinal,
-        record: rewrite.value,
-      } satisfies StoredOutboxRecord)
-    }
-    await completion
+    await this.inTransaction([...ALL_STORES], 'readwrite', async (tx) => {
+      const completion = transactionCompletion(tx)
+      for (const rewrite of entities.rewrites) {
+        const { principal, record } = rewrite.row
+        tx.objectStore(ENTITY_STORE).put({
+          principal,
+          entity: record.entity,
+          entityId: record.entityId,
+          value: rewrite.value,
+          ...(record.revision === undefined ? {} : { revision: record.revision }),
+          ...(record.provenance === undefined ? {} : { provenance: record.provenance }),
+          ...(record.part === undefined ? {} : { part: record.part }),
+          ...(record.asOf === undefined ? {} : { asOf: record.asOf }),
+        } satisfies StoredEntity)
+      }
+      for (const rewrite of cursors.rewrites) {
+        tx.objectStore(META_STORE).put({
+          principal: rewrite.row.principal,
+          key: CURSOR_META_KEY,
+          value: rewrite.value,
+        } satisfies StoredMeta)
+      }
+      for (const rewrite of outbox.rewrites) {
+        const { stored } = rewrite.row
+        tx.objectStore(OUTBOX_STORE).put({
+          principal: stored.principal,
+          mutationId: stored.mutationId,
+          ordinal: stored.ordinal,
+          record: rewrite.value,
+        } satisfies StoredOutboxRecord)
+      }
+      await completion
+    })
 
     // …and only now the mirror.
     for (const rewrite of entities.rewrites) {

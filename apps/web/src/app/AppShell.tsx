@@ -948,25 +948,29 @@ function AppBodyView({ syncProgress }: { syncProgress: SyncProgressStore }): JSX
    * other lazy surface still has the same exposure. `throughRestarts` is what
    * addresses the class; this just makes the common case commoner.
    */
-  useEffect(() => {
-    const cancels = [
-      prefetchAfterFirstPaint(() => lazySurfaces.warm()),
-      prefetchAfterFirstPaint(loadAgentPanel),
-      // AgentPanel deliberately keeps chat-first sessions free of a hidden PTY.
-      // Warm only the renderer bytes here: preloadTerminalRuntime neither mounts
-      // xterm nor attaches a session, so the first CLI click avoids the cold
-      // chunk without changing view leases or message delivery while Chat runs.
+  useEffect(
+    () =>
       prefetchAfterFirstPaint(async () => {
-        const { preloadTerminalRuntime } = await import('@podium/terminal-client-react')
-        await preloadTerminalRuntime()
+        const likely: (() => Promise<unknown>)[] = [
+          loadAgentPanel,
+          // AgentPanel deliberately keeps chat-first sessions free of a hidden PTY.
+          // Warm only the renderer bytes here: preloadTerminalRuntime neither mounts
+          // xterm nor attaches a session, so the first CLI click avoids the cold
+          // chunk without changing view leases or message delivery while Chat runs.
+          async () => {
+            const { preloadTerminalRuntime } = await import('@podium/terminal-client-react')
+            await preloadTerminalRuntime()
+          },
+          () => import('@/components/RefMiniview'),
+          () => import('@/features/settings/SettingsView'),
+        ]
+        // One after the other: each brings up to 60 files, and a proxy may refuse
+        // requests when there are too many at once (POD-9570).
+        for (const load of likely) await load().catch(() => {})
+        await lazySurfaces.warm()
       }),
-      prefetchAfterFirstPaint(() => import('@/components/RefMiniview')),
-      prefetchAfterFirstPaint(() => import('@/features/settings/SettingsView')),
-    ]
-    return () => {
-      for (const cancel of cancels) cancel()
-    }
-  }, [])
+    [],
+  )
 
   // Deep surfaces (the pane header's git stamp [POD-98]) ask for a dock panel
   // via a window event — the panel state is AppShell-local. A request for a
@@ -1087,9 +1091,12 @@ function AppBodyView({ syncProgress }: { syncProgress: SyncProgressStore }): JSX
         {!startup && <DockShellLifecycle />}
         <div className="desktop-shell">
           <TopBar revealing={revealingChrome} />
+          {/* Inert under a sheet: a terminal or composer that becomes ready behind
+              Settings would otherwise take the keyboard from it (POD-9571). */}
           <div
             className="desktop-shell-row"
             data-sidebar-away={(workspaceActive && columns.sidebarAway) || undefined}
+            inert={overlay}
           >
             <ResizableAside>
               <SidebarUnified />

@@ -4,7 +4,7 @@ import {
   type TranscriptIdbFactory,
   type TranscriptIdbKeyRange,
 } from '@podium/client-core/transcript-store'
-import { pageFreezeSource } from '@podium/sync/adapters/indexeddb'
+import { browserPageTransactions } from '@podium/sync/adapters/browser'
 
 /** One IndexedDB database per user for chat history (POD-5801) — never the entity store. */
 export function transcriptDatabaseFile(principal: string): string {
@@ -19,7 +19,7 @@ export const mobileTranscriptDatabases: TranscriptDatabases = {
       factory: factory(),
       keyRange: (globalThis as unknown as { IDBKeyRange: TranscriptIdbKeyRange }).IDBKeyRange,
       databaseName: transcriptDatabaseFile(principal),
-      pageFreeze: pageFreezeSource(window),
+      pageTransactions: browserPageTransactions(),
       lockTimeoutMs: 4_000,
     }),
   erase: (principal) =>

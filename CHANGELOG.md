@@ -47,6 +47,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A previewed app cannot read what you type in Podium.** An app in a preview, or an HTML artifact with scripts, could take the keyboard at any moment, also from a hidden tab. Podium now closes it when it does that while you type, and shows none while you are in a password field. See [live previews](docs/live-previews.md#the-app-and-your-keyboard).
 - **A start that fails gives your text back.** When a task started from New task cannot start, for example because its agent is not on that machine, its text and attachments return to the box with the reason, on desktop and phone. The failed session offers “Edit and try again”. Newer text in the box is never overwritten.
 
+## [0.5.0] - 2026-12-31
+
+**0.5.0 is about reliability: the things that have to work every time.**
+
+- **Your chats stay with you.** They now live on your server, with images and full command output, and open even when the agent's machine is off.
+- **Agents do what the screen says.** Working, Waiting, Idle, Needs you and Error mean the same everywhere, and messages, Stop and Continue work as they should.
+- **Sessions come back.** They start again after their folder was deleted, and can always return from another machine.
+- **Many smaller fixes**, from steadier scrolling in long chats to the Mac, Windows and Linux apps.
+
+### Before you update
+- You need free disk of 2.5× `podium.db` and a backup of `~/.config/podium/vault-default.key`. The server can't start without that key.
+- Let agents finish, then update the server, machines and apps together.
+- Superagent, Telegram and Shipping are gone.
+- Coming from 0.3.1, signing in from another computer needs HTTPS.
+
+[All upgrade notes](docs/data-and-upgrades.md#upgrading-to-050) · [Going back to 0.4.0](docs/data-and-upgrades.md#going-back-to-040)
+
+## [0.5.0-edge.5] - 2026-12-31
+
+## [0.5.0-edge.4] - 2026-12-31
+
+## [0.5.0-edge.3] - 2026-12-31
+
+## [0.5.0-edge.2] - 2026-12-31
+
+## [0.5.0-edge.1] - 2026-12-31
+
 ## [0.4.0] - 2026-12-04
 
 **Podium for teams: several people on one server, each with their own sessions, credentials and machines. Also new: Podium installs harnesses for you, and much less resource usage and faster starts.**

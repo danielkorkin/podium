@@ -1572,7 +1572,9 @@ async function runInProcess(
         // the process safety net keeps an unbound server alive indefinitely.
         const reason = err instanceof Error ? err.message : String(err)
         console.error(`Podium server failed to start: ${reason}`)
-        return await failStart(reason, 78)
+        // A held database passes: the supervisor tries again. Anything else is final (POD-9632).
+        const { isSqliteBusy } = await import('@podium/runtime/sqlite')
+        return await failStart(reason, isSqliteBusy(err) ? 1 : 78)
       }
     }
     serverHandle = server
@@ -2094,6 +2096,8 @@ export async function main(
     case 'parent': {
       claimInstanceStateRoot({ instanceId: resolveInstanceId() })
       const parentLogging = configureProcessLogging({ role: 'parent' })
+      const { rescueOpencodeStoresAtStart } = await import('@podium/runtime/parent-process')
+      rescueOpencodeStoresAtStart()
       // LEGACY(remove-after: 2027-06): a server that moved here under Podium 0.4.0.
       const { finishOldPromotion } = await import('@podium/runtime/old-server-move')
       if (finishOldPromotion(stateDir())) config = loadConfig()
@@ -2814,6 +2818,11 @@ export async function main(
       return
     }
     case 'in-process':
+      // Under a parent, that parent has done it.
+      if (plan.roles.daemon && process.env.PODIUM_UNDER_PARENT !== '1') {
+        const { rescueOpencodeStoresAtStart } = await import('@podium/runtime/parent-process')
+        rescueOpencodeStoresAtStart()
+      }
       return runInProcess(plan, loadHost, deferLegacyConfig ? commitStartupConfig : undefined)
   }
 }

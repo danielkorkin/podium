@@ -62,6 +62,7 @@ import { readParentResult, writeParentRequest } from '@podium/runtime/parent-con
 import { saveCachedSessionToken } from '@podium/runtime/session-token'
 import { openDatabase } from '@podium/runtime/sqlite'
 import { longestDurableLabelFor, sunPathMax, unixSocketPathFits } from '@podium/runtime/unix-socket'
+import { serverControlSocketPath } from '@podium/runtime/user-socket'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
 import {
   buildBundlesDir,
@@ -392,6 +393,14 @@ async function version(spec: InstanceSpec): Promise<Record<string, unknown> | un
   } catch {
     return undefined
   }
+}
+/** The process counters, which only the server's local control socket answers. */
+async function localVersion(spec: InstanceSpec): Promise<Record<string, unknown>> {
+  const response = await fetch('http://localhost/v1/version', {
+    unix: serverControlSocketPath({ root: spec.stateDir, instanceId: spec.id }),
+  } as RequestInit)
+  if (!response.ok) throw new Error(`control socket /v1/version answered ${response.status}`)
+  return (await response.json()) as Record<string, unknown>
 }
 async function endpointIsListening(port: number): Promise<boolean> {
   try {
@@ -742,7 +751,10 @@ describe('long instance durable sockets', () => {
       (await import(legacySource)).buildVendoredAbduco(join(TEST_ROOT, 'legacy-abduco', 'abduco'))
     if (!bin) throw new Error('set PODIUM_TEST_ABDUCO_BIN for legacy adoption acceptance')
 
-    const instanceId = `update-e2e-${'x'.repeat(21)}`
+    // The pinned path still includes the local account and host. Leave them
+    // space on hosted runners while proving below that the old path overflows.
+    // The longest instance ID is covered independently by the host test above.
+    const instanceId = 'update-e2e'
     const sessionId = asSessionId(randomUUID())
     const oldLabel = `podium-${instanceId}-${sessionId}`
     const socketTestRoot = mkdtempSync('/tmp/podium-mi-socket-')
@@ -1657,8 +1669,11 @@ exec "$CANARY_REAL_CLI" "$@"
       console.log(
         JSON.stringify({ compiledSelfUpdate: 'booted', installKind: initial?.installKind }),
       )
-      expect(initial).toMatchObject({
+      expect(initial).not.toHaveProperty('process')
+      expect(await localVersion(spec)).toMatchObject({
         process: { liveHost: null, registriesConstructed: 0 },
+      })
+      expect(initial).toMatchObject({
         components: {
           machine: { ready: true, pid: expect.any(Number) },
           sync: { ready: true, pid: expect.any(Number) },
@@ -2010,21 +2025,9 @@ exec "$CANARY_REAL_CLI" "$@"
             `${label} fenced recovery surface`,
             120_000,
           )
-          // Restart the real target while its daemon still owes the sealed source recovery.
+          // Check the fence while the target is down. Its reconnect now
+          // reconciles the promotion proof automatically (POD-9224).
           await run(target, ['stop'])
-          await run(target, [])
-          await waitForTransfer(
-            async () => (await version(target)) !== undefined,
-            `${label} restarted target`,
-          )
-          await waitForTransfer(
-            // The source checks the target as soon as it connects, so the move may already be
-            // committed by the time this looks at the short-lived link.
-            () =>
-              daemonReady(target, sourceUrl) ||
-              read(source, '.server-transfer/journal.json').state === 'committed',
-            `${label} target recovery daemon reconnected to sealed source`,
-          )
           await expect(
             sourceApi.issues.create.mutate({
               repoPath: TEST_ROOT,
@@ -2032,6 +2035,11 @@ exec "$CANARY_REAL_CLI" "$@"
               startNow: false,
             }),
           ).rejects.toThrow()
+          await run(target, [])
+          await waitForTransfer(
+            async () => (await version(target)) !== undefined,
+            `${label} restarted target`,
+          )
           // Nobody answers the recovery ask: the target's connection makes the source check it and
           // finish the move by itself (POD-9224). The finalization below proves that it did.
         }

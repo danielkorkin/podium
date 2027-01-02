@@ -375,6 +375,7 @@ export const API_DRIVEN: ReadonlySet<string> = new Set<string>([
   'trpc:issues.ready',
   'trpc:issues.markRead',
   'trpc:machines.list',
+  'trpc:machines.listWithRepos',
   'trpc:machines.descriptors',
   'trpc:discovery.lastMachineScan',
   'trpc:credentials.list',
@@ -585,7 +586,7 @@ export const PROCEDURE_VERDICTS: ReadonlyMap<string, Spec> = new Map<string, Spe
   ...procedures('machineQueries', [[['ask'], spec('d', 'POD-8030')]]),
   ...procedures('machines', [
     // Rows, and `machine_links` for who is connected (POD-8162).
-    [['list', 'descriptors'], A],
+    [['list', 'listWithRepos', 'descriptors'], A],
     // The writes are rows (POD-8188, `modules/machines/writes.ts`); each answers with the
     // caller's machines from rows (POD-8162), and the synced ones run in the fleet sync path,
     // which reads no registry (POD-8196).
@@ -1099,6 +1100,8 @@ export const EDGE_ROWS: readonly EdgeSpec[] = [
   route('http:GET /files/chat-body/:sessionId/:sha256', '/files/', A),
   route('http:GET /files/chat-body/:sessionId/:sha256/preview', '/files/', A),
   route('http:GET /files/artifact/workspace/:workspace/:issueId/:artifactId/*', '/files/', A),
+  // An artifact page's files, by the token in the path (POD-9493): files of the bound workspace.
+  route('http:GET /files/view/workspace/:workspace/:token/*', '/files/view/', A),
   // A session's tool token, a row of the request's workspace (`workspaceOf`); no tool is mounted.
   route('http:POST /mcp', '/mcp', A),
   route('http:GET /mcp', '/mcp', A),

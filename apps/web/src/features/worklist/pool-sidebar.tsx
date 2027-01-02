@@ -67,6 +67,7 @@ import { MAX_ROW_SHORTCUTS, useRowShortcuts } from './row-shortcuts'
 import { StartupWorklist } from './StartupWorklist'
 import { useCollapsedKeys } from './sidebar-common'
 import { SidebarHead } from './sidebar-head'
+import { useTaskSort } from './task-sort'
 import { UnifiedIssueRow, WorklistIssueRow } from './UnifiedIssueRow'
 import {
   type ArchiveIssueTree,
@@ -109,11 +110,12 @@ export function usePoolLayoutState(): SidebarState {
   const pool = useWorklistPool()
   const projectOrder = (pool ? myPreferences(pool)?.repoOrder : undefined) ?? NO_PATHS
   const projectSort = pool ? myPreferences(pool)?.sidebar.repoSort : undefined
+  const [taskSort] = useTaskSort()
   const pinnedRepos = pool ? pinnedIds(pool, 'repo') : NO_PATHS
   const pinnedWorktrees = pool ? pinnedIds(pool, 'worktree') : NO_PATHS
   return useMemo(
-    () => ({ projectOrder, projectSort, pinnedRepos, pinnedWorktrees }),
-    [projectOrder, projectSort, pinnedRepos, pinnedWorktrees],
+    () => ({ projectOrder, projectSort, taskSort, pinnedRepos, pinnedWorktrees }),
+    [projectOrder, projectSort, taskSort, pinnedRepos, pinnedWorktrees],
   )
 }
 
@@ -1082,8 +1084,15 @@ const PoolMotionRow = observer(function PoolMotionRow({
   const active = visible && companion?.selected === true
   const arriving = animate && item.phase === 'entering'
   const exiting = item.phase === 'exiting'
+  // A sorted project has no order to drag into; pinned tasks keep theirs.
+  const [taskSort] = useTaskSort()
   const draggable =
-    !exiting && !filtering && fresh !== undefined && fresh !== LOADING && !fresh.issue.deferred
+    (taskSort === 'manual' || lane === 'pinned') &&
+    !exiting &&
+    !filtering &&
+    fresh !== undefined &&
+    fresh !== LOADING &&
+    !fresh.issue.deferred
   const select = useCallback(() => actions.selectIssue(id), [actions, id])
   const tuck = useCallback(() => {
     void actions.setIssueTucked(id, true)

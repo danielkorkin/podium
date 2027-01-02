@@ -108,6 +108,12 @@ export function agentCanLaunch(
   return activationAgentIsReady(readiness) || (launch.headed && readiness.state === 'logged-out')
 }
 
+export function offlineTaskNote(machine: string, canSave = false): string {
+  return canSave
+    ? `${machine} is offline. Choose another machine, or save the task to the backlog.`
+    : `${machine} is offline. Choose another machine.`
+}
+
 /** What a launch surface says when it lets a signed-out harness start headed. */
 export function signInInTerminalCopy(
   readiness: ActivationAgentReadiness,

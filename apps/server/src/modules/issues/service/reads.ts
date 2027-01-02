@@ -40,6 +40,7 @@ import {
   ISSUE_TREE_DEFAULT_MAX_NODES,
   LOCK_RULE,
   otherRefRule,
+  SANDBOX_RULE,
   selfRefRule,
 } from '@podium/protocol'
 import { connectionOfActor } from '../../../command-principal'
@@ -1712,6 +1713,8 @@ export class IssueReportsModule {
       'Stay in your worktree: never `cd` into another checkout (it re-homes this session); use `git -C <path>` instead. If you INTENTIONALLY move, run `podium worktree` from the new checkout.',
       LOCK_RULE,
       DELEGATION_RULE,
+      // Placement uses this same plan check. A missing plan must not prevent issue prime.
+      ...((await this.store.d.sandboxes?.available().catch(() => false)) ? [SANDBOX_RULE] : []),
       COORDINATION_RULE,
     ]
     if (opts.boundIssueId) {

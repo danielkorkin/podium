@@ -2,9 +2,9 @@
 import * as _podium_model from '@podium/model';
 import { MachineId, IssueId, UserRole, SandboxProvider, CloudMachineSize, SandboxChoiceOffer, UserId, IssueJoinVia, ArtifactId, SessionId, IssueProjection, AgentKind, CredentialId, UpdateChannel, MachinePresenceSource, EffectRecordWire, RepoId, TranscriptItem, UsageBucketWire, HarnessAgent, AwayPolicy, AwayPromptKind, AwayChoice, OverseerEntryWire, AssistantConnectionId } from '@podium/model';
 import { z } from 'zod';
-import * as TRPC from '@trpc/server';
 import * as Protocol from '@podium/protocol';
 import { ConvergenceState, MobileWebIdentity } from '@podium/protocol';
+import * as TRPC from '@trpc/server';
 
 /**
  * THE VAULT (credential management design §7, "Encryption").
@@ -1210,14 +1210,40 @@ interface AgentConcurrencyHistoryResult {
 }
 
 /**
+ * OLDER MESSAGES, READ FROM THEIR MACHINE (POD-9520).
+ *
+ * While the person keeps transcripts off the server (`copies.ts`), the messages a harness wrote
+ * before the item store existed are only in its own files on the session's machine. A read that
+ * reaches the end of what the store holds goes on here: the machine is asked for the page below
+ * (`transcript.older`), and what it answers goes to the reader and is stored nowhere.
+ *
+ * THE NUMBERS ARE THE BACKFILL'S. The machine numbers those messages down from the session's
+ * lowest stored item, exactly as it would to copy them up, so the read's anchors mean the same
+ * place whether a page came from the store or the machine, and a chat that is open when copies
+ * are turned on again goes on from where it stands.
+ *
+ * WHAT A READER IS TOLD. `onMachine` says how that went, so a chat can say why messages are
+ * missing: `more` and `end` for a page that worked, else that the machine is offline, cannot read
+ * them, cannot find where they belong, or gave no answer.
+ *
+ * Nothing is asked while the copy of the event log's items (POD-9054) runs after an update: the
+ * numbers would move under the reader.
+ */
+
+/** How reading the messages that are only on the machine went. */
+type OlderOnMachine = 'more' | 'end' | 'offline' | 'lost' | 'unreadable' | 'failed';
+
+/**
  * A SESSION'S CONVERSATION, READ FROM PODIUM'S STORE (POD-9056; design POD-9047).
  *
  * One read for the chat views (`sessions.transcriptRead`), the read toolkit (`sessions.read`,
  * `sessions.recap`), the answer delivery and synthesis, and the credential switch's tail. It reads
- * the conversation item store (`chat_items` and its packs, `store/chat-items.ts`) and nothing
- * else: never the session's machine, never the transcript lake. So it answers the same with the
- * machine off, revoked or gone. Text still being written is not stored, so it is not here; the
- * live follow carries it.
+ * the conversation item store (`chat_items` and its packs, `store/chat-items.ts`), never the
+ * transcript lake. So it answers the same with the machine off, revoked or gone. ONE EXCEPTION
+ * (POD-9520): while the person keeps transcripts off the server, the messages from before a
+ * session's stored ones are on its machine only, and a read that reaches them asks it
+ * (`chat-history/older-on-machine.ts`). Text still being written is not stored, so it is not
+ * here; the live follow carries it.
  *
  * THE PAGE keeps the shape client apps page with: `items`, `head`, `tail`, `hasMore`, `reset`.
  * Items are in seq order, the order they arrived in. `head` and `tail` are opaque anchors of the
@@ -1255,6 +1281,11 @@ interface TranscriptSlice {
      * {@link SessionTranscripts.read}, from the session's row.
      */
     historyState?: SessionHistoryState | null;
+    /**
+     * Transcripts are kept off the server and this session's older messages are on its machine
+     * (POD-9520): how reading them there went. Absent everywhere else.
+     */
+    onMachine?: OlderOnMachine;
 }
 
 /**
@@ -1604,6 +1635,18 @@ type UpdateStartability = {
     startable: false;
     reason: string;
 };
+
+/**
+ * A principal's machines, as the fleet view and the spawn surface read them: the listing from
+ * rows, with each machine's `use` decision attached. The session command context of the machine
+ * process (`live/session-command-ctx.ts`) builds on it.
+ */
+
+/** One registered checkout, as the fleet view reports it. */
+interface FleetRepoRow {
+    machineId: MachineId;
+    path: string;
+}
 
 /** One remembered choice: the id Settings chooses by, and what people call it. */
 interface AssistantDefault {
@@ -5972,6 +6015,219 @@ type Output_machines_applyUpdate = {
     }[];
     outcome: MachineApplyOutcome;
 };
+type Output_machines_listWithRepos = {
+    machines: {
+        adoptable?: boolean | undefined;
+        appVersion?: null | string | undefined;
+        availability?: undefined | {
+            daemon: boolean;
+            epoch: string;
+            server: boolean;
+            supervisor: boolean;
+        };
+        buildReportedAt?: null | string | undefined;
+        components?: ("daemon" | "server")[] | undefined;
+        daemonReadiness?: undefined | {
+            quarantinedBindings: number;
+            reason: string;
+            state: "attached" | "ready" | "recovering";
+        };
+        deliveryCaps?: string[] | undefined;
+        harnessVersions?: undefined | {
+            firstSeen: string;
+            harness: string;
+            lastSeen: string;
+            unverified?: boolean | undefined;
+            verifiedThrough?: string | undefined;
+            version: string;
+        }[];
+        hostname: string;
+        id: string & z.BRAND<"MachineId">;
+        installKind?: null | string | undefined;
+        inventory?: undefined | {
+            agents: {
+                continuesAfterReset?: false | undefined;
+                install?: undefined | {
+                    external?: undefined | {
+                        path: string;
+                        version?: string | undefined;
+                    };
+                    ledgerRebuilt?: undefined | {
+                        at: string;
+                        reason: "damaged" | "missing";
+                    };
+                    managed?: undefined | {
+                        active?: undefined | {
+                            path: string;
+                            release: number;
+                            version?: string | undefined;
+                        };
+                        currentFailed?: undefined | {
+                            release: number;
+                            version: string;
+                        };
+                        failingSince?: string | undefined;
+                        installing?: undefined | {
+                            progress?: undefined | {
+                                phase: "download" | "setup" | "verify";
+                                receivedBytes?: number | undefined;
+                                totalBytes?: number | undefined;
+                            };
+                            version?: string | undefined;
+                        };
+                        lastCheckAt?: string | undefined;
+                        lastError?: undefined | {
+                            at: string;
+                            message: string;
+                            version?: string | undefined;
+                        };
+                        latest?: string | undefined;
+                        paused: boolean;
+                        previousVersion?: string | undefined;
+                        removingAt?: string | undefined;
+                        vendorUpdated?: boolean | undefined;
+                    };
+                };
+                installed: boolean | null;
+                kind: "antigravity" | "claude-code" | "codex" | "cursor" | "grok" | "opencode" | "pi";
+                login: {
+                    account?: string | undefined;
+                    freshness?: number | undefined;
+                    identity?: undefined | {
+                        email?: string | undefined;
+                        fingerprint: string;
+                        providerAccountId?: string | undefined;
+                    };
+                    state: "in" | "out" | "unknown";
+                };
+                logins?: undefined | {
+                    freshness?: number | undefined;
+                    homeId: string;
+                    identity?: undefined | {
+                        email?: string | undefined;
+                        fingerprint: string;
+                        providerAccountId?: string | undefined;
+                    };
+                    state: "in" | "out" | "unknown";
+                }[];
+                management?: undefined | {
+                    homeVariable?: string | undefined;
+                    installable: boolean;
+                    manualInstall?: string | undefined;
+                    manualInstallKind?: "command" | "url" | undefined;
+                    reason?: string | undefined;
+                    reasonCode?: string | undefined;
+                    updateNotice?: string | undefined;
+                };
+                missingPrerequisites?: undefined | {
+                    executable: string;
+                    message: string;
+                    neededFor: "passed-in-credential";
+                    package: string;
+                }[];
+                path?: string | undefined;
+                probeError?: undefined | {
+                    reason: "timed-out";
+                    timeoutMs: number;
+                };
+                version?: string | undefined;
+            }[];
+            arch: "arm64" | "x64";
+            driverCapabilities?: Record<string, {
+                context: Partial<Record<string & z.BRAND<"HarnessId">, {
+                    availability: {
+                        reason: {
+                            code: string;
+                            message: string;
+                        };
+                        status: "unavailable";
+                    } | {
+                        reason: {
+                            code: string;
+                            message: string;
+                        };
+                        status: "unsupported";
+                    } | {
+                        status: "available";
+                    };
+                    capability?: undefined | {
+                        detail: "none" | "on-demand";
+                        summary: "explicit" | "passive" | "passive-and-explicit";
+                    };
+                    compact?: boolean | undefined;
+                    shell?: boolean | undefined;
+                }>>;
+            }> | undefined;
+            homePath?: string | undefined;
+            os: "darwin" | "linux" | "win32";
+            podiumVersion?: string | undefined;
+            runtimeDrivers?: undefined | {
+                family: "server" | "terminal";
+                harness: "antigravity" | "claude-code" | "codex" | "cursor" | "grok" | "opencode" | "pi";
+                id: string;
+            }[];
+            tools: {
+                installed: boolean | null;
+                name: string;
+                path?: string | undefined;
+                probeError?: undefined | {
+                    reason: "timed-out";
+                    timeoutMs: number;
+                };
+                version?: string | undefined;
+            }[];
+        };
+        lastSeenAt: string;
+        name: string;
+        online: boolean;
+        owned?: boolean | undefined;
+        podiumManaged?: boolean | undefined;
+        presenceSource?: "legacy-daemon" | "supervisor" | undefined;
+        revokedAt?: null | string | undefined;
+        sandbox?: true | undefined;
+        serverMoveEligibility?: undefined | {
+            eligible: boolean;
+            reason?: "current-server" | "offline" | "unsupported" | undefined;
+        };
+        serviceAssignment?: undefined | {
+            agentExecution: boolean;
+            server: boolean;
+        };
+        services?: undefined | {
+            agentExecution: {
+                observedAt: string;
+                policy: "disabled" | "enabled";
+                reason?: string | undefined;
+                state: "available" | "refused" | "starting" | "stopped";
+            };
+            agentExecutionLockout?: boolean | undefined;
+            crashOwner?: string | undefined;
+            server: {
+                observedAt: string;
+                policy: "disabled" | "enabled";
+                reason?: string | undefined;
+                state: "available" | "refused" | "starting" | "stopped";
+            };
+            topology?: undefined | {
+                legacyUnits: string[];
+                parentUnit: "absent" | "active" | "inactive";
+                persistence: "detached" | "systemd" | "unmanaged";
+            };
+        };
+        supersedable?: boolean | undefined;
+        supersededBy?: (string & z.BRAND<"MachineId">) | null | undefined;
+        targetUnavailableReason?: null | string | undefined;
+        targetVersion?: null | string | undefined;
+        transferable?: boolean | undefined;
+        unowned?: boolean | undefined;
+        updateChannel?: "dev" | "edge" | "stable" | undefined;
+        updateChannelOverride?: "dev" | "edge" | "stable" | null | undefined;
+        use?: "denied" | "granted" | undefined;
+        versionState?: "ahead" | "behind" | "current" | "unreported" | undefined;
+        wireSchemaDigest?: null | string | undefined;
+    }[];
+    repos: FleetRepoRow[];
+};
 type Output_machines_moveServer = ({
     alreadyRunning: string;
     operationId?: undefined;
@@ -8760,6 +9016,11 @@ type AppRouter = TRPC.TRPCBuiltRouter<{
         "list": TRPC.TRPCQueryProcedure<{
             input: void;
             output: Array<_podium_model.MachineWire>;
+            meta: unknown;
+        }>;
+        "listWithRepos": TRPC.TRPCQueryProcedure<{
+            input: void;
+            output: Output_machines_listWithRepos;
             meta: unknown;
         }>;
         "moveServer": TRPC.TRPCMutationProcedure<{

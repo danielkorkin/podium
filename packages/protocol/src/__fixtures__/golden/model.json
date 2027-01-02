@@ -11184,12 +11184,13 @@
         "joinedAt": "joinedAt",
         "joinedVia": "start",
         "assignedAt": "assignedAt",
-        "assignedBy": "assignedBy"
+        "assignedBy": "assignedBy",
+        "lastSentAt": "lastSentAt"
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"userId\":\"userId\",\"entityId\":\"entityId\",\"readAt\":\"readAt\",\"tuckedAt\":\"tuckedAt\",\"joinedAt\":\"joinedAt\",\"joinedVia\":\"start\",\"assignedAt\":\"assignedAt\",\"assignedBy\":\"assignedBy\"}"
+      "encoded": "{\"userId\":\"userId\",\"entityId\":\"entityId\",\"readAt\":\"readAt\",\"tuckedAt\":\"tuckedAt\",\"joinedAt\":\"joinedAt\",\"joinedVia\":\"start\",\"assignedAt\":\"assignedAt\",\"assignedBy\":\"assignedBy\",\"lastSentAt\":\"lastSentAt\"}"
     },
     {
       "schema": "IssueUserStateWire",
@@ -11216,12 +11217,13 @@
         "joinedAt": "joinedAt",
         "joinedVia": "start",
         "assignedAt": "assignedAt",
-        "assignedBy": "assignedBy"
+        "assignedBy": "assignedBy",
+        "lastSentAt": "lastSentAt"
       },
       "parseAdded": {},
       "parseChanged": {},
       "parseDropped": {},
-      "encoded": "{\"userId\":\"userId\",\"entityId\":\"entityId\",\"readAt\":\"readAt\",\"tuckedAt\":\"tuckedAt\",\"joinedAt\":\"joinedAt\",\"joinedVia\":\"start\",\"assignedAt\":\"assignedAt\",\"assignedBy\":\"assignedBy\"}"
+      "encoded": "{\"userId\":\"userId\",\"entityId\":\"entityId\",\"readAt\":\"readAt\",\"tuckedAt\":\"tuckedAt\",\"joinedAt\":\"joinedAt\",\"joinedVia\":\"start\",\"assignedAt\":\"assignedAt\",\"assignedBy\":\"assignedBy\",\"lastSentAt\":\"lastSentAt\"}"
     },
     {
       "schema": "IssueWorkspace",
