@@ -40,12 +40,13 @@ import type {
   RuntimeHistoryPage,
   RuntimeHistoryRange,
 } from '@podium/protocol/daemon'
-import type { AgentScreenObservation } from '../../../agent-state/types.js'
+import type { AgentScreenObservation, PlanScreen } from '../../../agent-state/types.js'
 import type { SessionBinding } from '../../binding.js'
 import type { ScopeResources } from '../../capabilities.js'
 import type { RuntimeEvent } from '../../events.js'
 import type { SessionSpec } from '../../session-spec.js'
 import type { AttachmentStager } from '../../turns.js'
+import type { PlanModePort } from '../plan-mode.js'
 import type {
   QueueDrainAbandonedReason,
   QueuedTurn,
@@ -59,13 +60,14 @@ import type { InstalledTerminalInstrumentation } from './instrumentation.js'
  *
  * Narrowed from the whole daemon wire (POD-4414 review 1): grepping
  * terminal-driver.ts shows `host.send` carries only `runtimeEvent`,
- * `runtimeFineEvent` (the outbound-frame tap). Nothing else may go out through this
- * port — spawn results, credentials and transfer frames are not this
+ * `runtimeFineEvent` (the outbound-frame tap), and `runtimeInteractionAsked` for a plan: it is
+ * asked about after its turn, where the server refuses an ask on the event stream. Nothing else
+ * may go out through this port — spawn results, credentials and transfer frames are not this
  * driver's to send.
  */
 export type TerminalDriverReport = Extract<
   DaemonMessage,
-  { type: 'runtimeEvent' | 'runtimeFineEvent' }
+  { type: 'runtimeEvent' | 'runtimeFineEvent' | 'runtimeInteractionAsked' }
 >
 
 /**
@@ -194,6 +196,10 @@ export interface TerminalHostPorts {
   personTypedAtMs?(sessionId: SessionId): number | undefined
   /** Whether a dialog on the current screen would take what is typed (POD-9245). */
   dialogOpen?(sessionId: SessionId): Promise<boolean>
+  /** What the current screen says about plan mode (POD-283). */
+  readPlan?(sessionId: SessionId): Promise<PlanScreen | undefined>
+  /** Where the session's plan mode is kept. */
+  planModes?: PlanModePort
   /** Whether this session's harness draws an input box `readInput` can find. */
   drawsInputBox?(sessionId: SessionId): boolean
   /**

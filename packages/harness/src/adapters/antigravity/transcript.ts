@@ -19,6 +19,24 @@ export function antigravityPromptTextMatches(submitted: string, recorded: string
   return typed.length > 0 && typed === recorded.trim()
 }
 
+/**
+ * The plan of a planning turn (measured, 1.6.7): plan mode writes it as an artifact that requests
+ * feedback, then asks for approval and often a question or two. The reader keeps the first part of
+ * a long tool input, so the text is taken up to where it was cut.
+ */
+export function antigravityPlanFromItem(item: TranscriptItem): string | undefined {
+  const input = item.role === 'tool' ? item.toolInput : undefined
+  if (!input || !/"RequestFeedback":\s*true/u.test(input)) return undefined
+  const content = /"Content":\s*"((?:[^"\\]|\\.)*)("?)/u.exec(input)
+  if (!content?.[1]) return undefined
+  try {
+    const plan = (JSON.parse(`"${content[1]}"`) as string).trim()
+    return plan && !content[2] ? `${plan}…\n\n(Cut here. \`/artifact\` shows the rest.)` : plan
+  } catch {
+    return undefined
+  }
+}
+
 export function antigravityRecordToItems(raw: unknown, previousRecord?: unknown): TranscriptItem[] {
   if (!isRecord(raw) || !Number.isSafeInteger(raw.step_index)) return []
   const id = `agy:${String(raw.step_index)}`

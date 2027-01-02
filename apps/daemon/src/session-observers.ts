@@ -2551,6 +2551,10 @@ export function createSessionObservers(deps: SessionObserversDeps) {
   const readInputCover = async (sessionId: SessionId) =>
     (await screenObservers.get(sessionId)?.read())?.inputCover
 
+  /** What the current screen says about plan mode (POD-283). */
+  const readPlan = async (sessionId: SessionId) =>
+    (await screenObservers.get(sessionId)?.read())?.plan
+
   /** Whether a dialog on the current screen would take what is typed (POD-9245). */
   const dialogOpen = async (sessionId: SessionId): Promise<boolean> =>
     (await screenObservers.get(sessionId)?.read())?.dialogOpen ?? false
@@ -2610,6 +2614,7 @@ export function createSessionObservers(deps: SessionObserversDeps) {
     trackedState,
     readInput,
     readInputCover,
+    readPlan,
     dialogOpen,
     drawsInputBox,
     onInterruptRequested,

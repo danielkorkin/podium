@@ -57,6 +57,7 @@ import {
   grokHarnessKind,
   type HeadlessRuntime,
   HOOK_INGEST_ENDPOINT,
+  isPlanToolHook,
   type OpencodeJournalEntry,
   opencode2Flavor,
   opencodeFlavor,
@@ -1229,7 +1230,10 @@ export async function createDaemonHostRuntime(args: {
   }
   const respondTo = composeResponders(
     async (sessionId, payload, signal) =>
-      askUserHookResponse(askUserGate, sessionId, payload, signal),
+      // A plan nobody waits for asks the person nothing (POD-120, POD-283).
+      facts.planMode(sessionId) === 'auto' && isPlanToolHook(payload)
+        ? null
+        : askUserHookResponse(askUserGate, sessionId, payload, signal),
     async (sessionId, payload, signal) =>
       terminalRuntime?.respondToHook(sessionId, payload, signal) ?? null,
   )
@@ -2034,6 +2038,7 @@ export async function createDaemonHostRuntime(args: {
     ...daemonRuntimeHost(ctx, send, stageAttachment),
     boundaryContext: mailContext.pendingContext,
     podiumDecidesPermissions,
+    planModes: { planMode: facts.planMode, setPlanMode: facts.setPlanMode },
     onInterruptRequested: (sessionId: SessionId) => observers.onInterruptRequested(sessionId),
   }
   terminalRuntime = createTerminalRuntime(

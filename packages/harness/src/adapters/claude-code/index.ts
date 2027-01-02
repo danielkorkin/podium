@@ -37,7 +37,7 @@ import {
   configureClaudeTranscriptClassifier,
 } from './instrumentation.js'
 import { claudeOwnCommandServers } from './own-servers.js'
-import { claudePermissionHook } from './permission-hook.js'
+import { claudePermissionHook, claudePlanFromHook } from './permission-hook.js'
 import { claudeCodePosture } from './posture.js'
 import { claudeProjectRules } from './project-rules.js'
 import { claudeStaysAfterReset } from './reset-setting.js'
@@ -359,6 +359,7 @@ export const claudeCodeManifest: AgentManifest = {
       driverId: 'generic-pty',
       interactionsFromHooks: true,
       permissionHook: claudePermissionHook,
+      plan: { ready: 'hook', fromHook: claudePlanFromHook },
       acceptCorrelation: {
         // Read for Claude's own prompt id only: never a receipt (POD-4905).
         hook: claudeHookAcceptCorrelation,

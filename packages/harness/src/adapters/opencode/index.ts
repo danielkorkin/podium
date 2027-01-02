@@ -424,6 +424,7 @@ export const opencodeManifest: AgentManifest = {
     // duplicate is tracked in POD-4139; keep the fact visible until that fix lands.
     terminal: {
       driverId: 'generic-pty',
+      plan: { ready: 'turn-end' },
       sendProof: ['transcript-echo'],
       acceptCorrelation: { 'transcript-echo': promptEchoCorrelation(opencodePromptTextMatches) },
       // Parts carry epoch-ms `time_created`/`time_updated` columns; the

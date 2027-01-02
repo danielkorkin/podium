@@ -120,7 +120,11 @@ describe('Codex terminal screen classifier (POD-4650)', () => {
     const afterMenu = [...USAGE_LIMIT_SCREEN.slice(0, menuStart), '› ', '  ? for shortcuts']
     const observation = classifyCodexScreen(afterMenu)
 
-    expect(observation).toEqual({ events: [], interactionVisible: false })
+    expect(observation).toEqual({
+      events: [],
+      interactionVisible: false,
+      plan: { planning: false },
+    })
   })
 
   it('does not match a transcript that merely quotes the prompts', () => {
@@ -135,6 +139,55 @@ describe('Codex terminal screen classifier (POD-4650)', () => {
     expect(classifyCodexScreen(['› Ask Codex to do anything', '  ? for shortcuts'])).toEqual({
       events: [],
       interactionVisible: false,
+      plan: { planning: false },
     })
+  })
+})
+
+/** Codex 0.156.1's plan mode, as the real TUI drew it (POD-283). */
+describe('plan mode on the screen', () => {
+  const PLANNED = [
+    '• Proposed Plan',
+    '',
+    '  # Add a.txt',
+    '  1. Create a.txt with the text hi.',
+    '',
+    '  Implement this plan?',
+    '',
+    '› 1. Yes, implement this plan          Switch to Default and start coding.',
+    '  2. Yes, clear context and implement  Fresh thread with this plan.',
+    '  3. No, stay in Plan mode             Continue planning with the model.',
+    '',
+    '  enter select · esc back',
+  ]
+  const composer = (right = '') => [
+    '› Ask Codex to do anything',
+    '',
+    `  gpt-5.5-codex medium · ~/work/repo${right}`,
+  ]
+
+  it('reads the question, and leaves out the row that drops the conversation', () => {
+    expect(classifyCodexScreen(PLANNED).plan).toEqual({
+      planning: true,
+      dialog: {
+        approve: [{ key: '1', mode: 'ask' }],
+        revise: { key: '3', takesText: false, selected: false, text: '' },
+      },
+    })
+  })
+
+  it('tells plan mode from the footer under the composer', () => {
+    expect(
+      classifyCodexScreen(composer('            Plan mode (shift+tab to cycle)')).plan,
+    ).toEqual({ planning: true })
+    expect(classifyCodexScreen(composer()).plan).toEqual({ planning: false })
+  })
+
+  it('takes the question above the composer for text', () => {
+    expect(classifyCodexScreen([...PLANNED, ...composer()]).plan).toEqual({ planning: false })
+  })
+
+  it('says nothing about a screen without a composer', () => {
+    expect(classifyCodexScreen(['• Working']).plan).toBeUndefined()
   })
 })

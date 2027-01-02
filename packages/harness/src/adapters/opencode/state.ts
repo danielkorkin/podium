@@ -12,6 +12,7 @@ import type { CausalEnvelope } from '@podium/protocol/daemon'
 import {
   type AgentStateEvent,
   type AgentStateProvider,
+  type PlanScreen,
   withStateChannel,
 } from '../../agent-state/types.js'
 import type { HarnessAccountScope, HarnessEnvironment } from '../../manifest.js'
@@ -88,10 +89,30 @@ function inputBlocked(lines: readonly string[]): boolean {
   return lines.some((line) => /^\s*Connect an integration(?:\s+esc)?\s*$/u.test(line))
 }
 
+/**
+ * Plan mode is OpenCode's agent `plan`, named in the row above the composer's bottom border
+ * (`┃  Plan · model`). Shift+Tab changes the agent in every version: to the next one on 2.x, where
+ * Tab does nothing, and to the previous one by 1.x's defaults (POD-283; only 2.7.0 was tried). The footer names the key only until
+ * the first answer, so it is not read from there. A person's own agents are in the same cycle.
+ */
+function planVisible(lines: readonly string[]): PlanScreen | undefined {
+  const bottom = lines.findLastIndex((line) => /^\s*╹▀+/u.test(line))
+  const agent = /^┃\s+(\S.*?)(?:\s·\s|\s{2,})/u.exec(lines[bottom - 1]?.trim() ?? '')?.[1]
+  if (!agent) return undefined
+  return {
+    planning: agent === 'Plan',
+    ...(agent === 'Plan' || agent === 'Build' ? {} : { mode: 'other' as const }),
+    nextModeKey: '\x1b[Z',
+  }
+}
+
 export const opencodeStateProvider: AgentStateProvider = {
-  // The screen gates typing only. Native SQLite rows remain the sole source
+  // The screen gates typing and shows plan mode. Native SQLite rows remain the sole source
   // of lifecycle events and delivery proof.
-  screen: (lines) => ({ events: [], dialogOpen: inputBlocked(lines) }),
+  screen: (lines) => {
+    const plan = planVisible(lines)
+    return { events: [], dialogOpen: inputBlocked(lines), ...(plan ? { plan } : {}) }
+  },
   instrumentation() {
     return { args: [] }
   },

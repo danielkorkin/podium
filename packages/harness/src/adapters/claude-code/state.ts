@@ -13,6 +13,8 @@ import { createHash } from 'node:crypto'
 import {
   type AgentScreenObservation,
   type AgentStateEvent,
+  type PlanScreen,
+  type PlanWorkMode,
   withStateChannel,
 } from '../../agent-state/types.js'
 
@@ -293,6 +295,77 @@ function inputDraftVisible(
 }
 
 /**
+ * Claude's question about a finished plan, measured on 2.1.358 (POD-283):
+ *
+ *   Would you like to proceed?
+ *   ❯ 1. Yes, and use auto mode
+ *     2. Yes, manually approve edits
+ *     3. Tell Claude what to change
+ *        shift+tab to approve with this feedback
+ *   ctrl+g to edit in … · esc to cancel
+ *
+ * A digit takes its row; the last one takes typed words in place of its label. Which "Yes" rows
+ * there are depends on the session's settings. A plan may quote all of this, so only the last
+ * such question counts, and the caller looks for it only where no input box is drawn.
+ */
+const PLAN_QUESTION = 'Would you like to proceed?'
+const PLAN_ROW = /^(❯ )?(\d)\. (.+)$/u
+const PLAN_REVISE_LABELS = ['Tell Claude what to change', 'No, keep planning']
+const PLAN_MODE_FOOTER = /\bplan mode on\b/
+
+function planRowMode(label: string): PlanWorkMode | undefined {
+  // A fresh conversation is no approval of this session's plan.
+  if (/clear context/i.test(label)) return undefined
+  if (/auto mode|bypass/i.test(label)) return 'auto'
+  if (/accept edits/i.test(label)) return 'edits'
+  return /manually approve/i.test(label) || label === 'Yes' ? 'ask' : undefined
+}
+
+function planDialog(visibleLines: readonly string[]): PlanScreen['dialog'] {
+  const question = visibleLines.lastIndexOf(PLAN_QUESTION)
+  if (question === -1) return undefined
+  const below = visibleLines.slice(question + 1)
+  const hint = below.findLastIndex((line) => /\besc to cancel\b/.test(line))
+  if (hint === -1) return undefined
+  const approve: { key: string; mode: PlanWorkMode }[] = []
+  let revise: NonNullable<PlanScreen['dialog']>['revise']
+  for (const [at, line] of below.slice(0, hint).entries()) {
+    const row = PLAN_ROW.exec(line)
+    const key = row?.[2]
+    const label = row?.[3]
+    if (!key || !label) continue
+    if (/^Yes\b/.test(label)) {
+      const mode = planRowMode(label)
+      if (mode) approve.push({ key, mode })
+      continue
+    }
+    // The first row that is no "Yes" is the last one; further numbers are typed words.
+    const typed = [label, ...below.slice(at + 1, hint)]
+      .filter((text) => !text.startsWith('shift+tab to approve'))
+      .join('\n')
+    revise = {
+      key,
+      takesText: true,
+      selected: row[1] !== undefined,
+      text: PLAN_REVISE_LABELS.includes(typed) ? '' : typed,
+    }
+    break
+  }
+  return approve.length > 0 ? { approve, ...(revise ? { revise } : {}) } : undefined
+}
+
+function planVisible(
+  visibleLines: readonly string[],
+  shown: { inputBox: boolean; turnRunning: boolean },
+): PlanScreen | undefined {
+  const dialog = shown.inputBox ? undefined : planDialog(visibleLines)
+  if (dialog) return { planning: true, dialog }
+  // Something else of Claude's own is drawn whole, so the question is not there.
+  if (!shown.inputBox && !shown.turnRunning && !dialogVisible(visibleLines)) return undefined
+  return { planning: visibleLines.some((line) => PLAN_MODE_FOOTER.test(line)) }
+}
+
+/**
  * Classify the small amount of Claude UI that has no hook or transcript
  * representation yet. This intentionally recognizes the title plus one of
  * its actions, rather than a generic "permission" word that would turn every
@@ -313,6 +386,7 @@ export function classifyClaudeScreen(
   const turnRunning = turnRunningVisible(visibleLines)
   // With an input box on screen, the resume rows are text somebody quoted.
   const resumeOpen = resumeQuestion && inputDraft === undefined
+  const plan = planVisible(visibleLines, { inputBox: inputDraft !== undefined, turnRunning })
   const interactionVisible = autoMode || folderTrust || apiKey || resumeOpen
   const events: AgentStateEvent[] = autoMode
     ? [{ kind: 'needs_user', need: 'question', summary: CLAUDE_AUTO_MODE_PROMPT }]
@@ -331,6 +405,7 @@ export function classifyClaudeScreen(
     interactionVisible,
     dialogOpen: interactionVisible || (inputDraft === undefined && dialogVisible(visibleLines)),
     turnRunning,
+    ...(plan ? { plan } : {}),
     ...(inputDraft !== undefined ? { inputDraft } : {}),
     ...(inputDraft === undefined
       ? {

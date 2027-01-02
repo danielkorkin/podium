@@ -61,6 +61,13 @@ export type InteractionAnswerability = z.infer<typeof InteractionAnswerability>
  */
 const PERMISSION_HOOK_ASK = 'permission-hook:'
 export const permissionHookAskId = (unique: string): string => `${PERMISSION_HOOK_ASK}${unique}`
+
+const TERMINAL_PLAN_ASK = 'terminal-plan:'
+
+/** A terminal session's plan that its driver answers on the program's screen (POD-283). */
+export const terminalPlanAskId = (unique: string): string => `${TERMINAL_PLAN_ASK}${unique}`
+
+export const isTerminalPlanAsk = (id: string): boolean => id.startsWith(TERMINAL_PLAN_ASK)
 export const isPermissionHookAsk = (id: string): boolean => id.startsWith(PERMISSION_HOOK_ASK)
 /** What the server sends in place of an answer when a hook need wait no longer: no decision. */
 export const PERMISSION_RELEASE = { kind: 'permission-release' } as const

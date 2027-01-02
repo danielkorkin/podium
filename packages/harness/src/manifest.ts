@@ -2110,6 +2110,21 @@ export interface TerminalPermissionHook {
   response(decision: { behavior: 'allow' } | { behavior: 'deny'; message: string }): string
 }
 
+/** How a terminal session's finished plan is found (POD-283). Its verdict is always given on the
+ *  screen, by `AgentScreenObservation.plan`. */
+export interface TerminalPlanSpec {
+  /**
+   * `hook`: a hook carries the plan, and a dialog asks about it. `dialog`: a dialog asks once the
+   * planning turn ended. `turn-end`: nothing asks, the turn's last words are the plan.
+   */
+  ready: 'hook' | 'dialog' | 'turn-end'
+  /** The plan a hook post carries, or undefined when it carries none. */
+  fromHook?(payload: unknown): string | undefined
+  /** The plan an entry of the planning turn hands over as one. Absent or undefined: the turn's last
+   *  words are the plan, if they read like one. */
+  fromItem?(item: TranscriptItem): string | undefined
+}
+
 /** Today's stack, named. There is no new mechanism here — `launch()` above is
  *  still the spawn — but the family needs an id and needs to say what it can
  *  prove about a send. */
@@ -2129,6 +2144,8 @@ export interface TerminalRuntimeSpec {
   /** The harness's permission hook can answer the prompt itself (POD-248). Absent: only the
    *  terminal can. */
   permissionHook?: TerminalPermissionHook
+  /** Podium can approve this harness's plans in the terminal. Absent: only its own screen can. */
+  plan?: TerminalPlanSpec
   /** Whether the transcript the echo proof reads says when each entry was
    *  written. REQUIRED: every harness answers from its real files, not its
    *  reader, because a reader that accepts a `timestamp` field proves nothing

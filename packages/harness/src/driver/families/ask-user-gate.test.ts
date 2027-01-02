@@ -6,6 +6,7 @@ import {
   askUserHookResponse,
   askUserRefusal,
   isAskUserTool,
+  isPlanToolHook,
 } from './ask-user-gate.js'
 
 const S = 'sess-below' as SessionId
@@ -87,4 +88,12 @@ describe('the ask-the-user gate (POD-6108)', () => {
     await vi.advanceTimersByTimeAsync(ASK_USER_GATE_DEADLINE_MS)
     await expect(hung).resolves.toBeNull()
   })
+})
+
+it('tells a hook about plan mode from any other ask (POD-283)', () => {
+  expect(isPlanToolHook(claudePre('ExitPlanMode'))).toBe(true)
+  expect(isPlanToolHook(claudePre('EnterPlanMode'))).toBe(true)
+  expect(isPlanToolHook(grokPre('exit_plan_mode'))).toBe(true)
+  expect(isPlanToolHook(claudePre('AskUserQuestion'))).toBe(false)
+  expect(isPlanToolHook(null)).toBe(false)
 })

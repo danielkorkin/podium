@@ -137,7 +137,8 @@ export interface DaemonContext {
    * during bootstrap while the driver host ports close their wiring cycle. */
   agentRuntime?: DaemonMachineRuntime
   /** A terminal session's program is up, launched in plan mode (POD-120): from here its own
-   *  screen says when it plans, so the session's kept plan mode ends. */
+   *  screen says when it plans, so the session's kept plan mode ends. Not called where the driver
+   *  approves the plan (POD-283). */
   planLaunched?(sessionId: SessionId): void
   /** Resolves hook cwds to worktree roots; cleared on session exit. */
   sessionCwdTracker: SessionCwdTracker

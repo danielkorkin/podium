@@ -47,6 +47,18 @@ export function isAskUserTool(name: string | undefined): boolean {
   return name !== undefined && ASK_USER_TOOLS.has(name)
 }
 
+const PLAN_TOOLS: ReadonlySet<string> = new Set([
+  'EnterPlanMode',
+  'ExitPlanMode',
+  'enter_plan_mode',
+  'exit_plan_mode',
+])
+
+/** A hook post about a tool that enters or leaves plan mode. */
+export function isPlanToolHook(payload: unknown): boolean {
+  return PLAN_TOOLS.has(hookString(payload, 'tool_name', 'toolName') ?? '')
+}
+
 /** The bound one gate read may take. Under the hook ingest's 3 s reply budget. */
 export const ASK_USER_GATE_DEADLINE_MS = 2_500
 

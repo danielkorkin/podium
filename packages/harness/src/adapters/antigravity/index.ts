@@ -32,7 +32,11 @@ import { antigravityPosture } from './posture.js'
 import { antigravityProjectRules } from './project-rules.js'
 import { antigravitySkills } from './skills.js'
 import { antigravityState, observeAntigravity } from './state.js'
-import { antigravityPromptTextMatches, antigravityTranscript } from './transcript.js'
+import {
+  antigravityPlanFromItem,
+  antigravityPromptTextMatches,
+  antigravityTranscript,
+} from './transcript.js'
 import { antigravityUsage } from './usage.js'
 
 export { antigravityHomeSharing, prepareAntigravityHomeLaunch } from './home.js'
@@ -242,6 +246,7 @@ export const antigravityManifest: AgentManifest = {
     ),
     terminal: {
       driverId: 'generic-pty',
+      plan: { ready: 'turn-end', fromItem: antigravityPlanFromItem },
       sendProof: ['transcript-echo'],
       acceptCorrelation: { 'transcript-echo': promptEchoCorrelation(antigravityPromptTextMatches) },
       transcriptTimestamps: { resolutionMs: 1000 },

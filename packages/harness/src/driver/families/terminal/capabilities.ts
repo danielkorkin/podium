@@ -52,6 +52,8 @@ export interface TerminalCapabilityInput {
   /** From the manifest's `runtime.terminal.queuesBusyInput` (POD-5855): Enter
    *  during a running turn hands the prompt to the program's own queue. */
   queuesBusyInput?: boolean
+  /** From the manifest's `runtime.terminal.plan` (POD-283). */
+  approvesPlans?: boolean
 }
 
 /**
@@ -94,13 +96,14 @@ export function terminalCapabilities(input: TerminalCapabilityInput): DriverCapa
     interactions: supported({
       kinds: input.interactionsFromHooks
         ? ['permission', 'question', 'plan-approval', 'login', 'recovery']
-        : ['question', 'recovery'],
+        : ['question', ...(input.approvesPlans ? (['plan-approval'] as const) : []), 'recovery'],
       source: input.interactionsFromHooks ? 'hook' : 'screen-classifier',
       // Answering is keystrokes into a native menu either way: even a
       // hook-SOURCED ask on Claude is answered by typing digits, and a keystroke
       // cannot prove which menu it acted on.
       // The exception says so on the ask itself: a permission whose hook waits for Podium's
-      // decision is `structured` (`TerminalPermissionHook`).
+      // decision is `structured` (`TerminalPermissionHook`), and so is a plan whose every step
+      // is read back from the screen (`TerminalPlans`).
       answerable: 'keystroke-emulated',
       /**
        * TRUE ON BOTH SOURCES, INCLUDING THE HOOK ONE — reverted from a per-source

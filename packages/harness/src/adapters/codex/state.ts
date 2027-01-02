@@ -11,6 +11,7 @@
 import {
   type AgentScreenObservation,
   type AgentStateEvent,
+  type PlanScreen,
   withStateChannel,
 } from '../../agent-state/types.js'
 
@@ -126,6 +127,40 @@ function usageLimitInterview(
 }
 
 /**
+ * Plan mode, measured on 0.156.1 (POD-283). The footer under the composer says "Plan mode", and a
+ * planning turn that wrote a plan ends on Codex's own question in the composer's place. "Yes, clear
+ * context" would leave this conversation, so it is not offered.
+ */
+const PLAN_ROW = /^(› )?(\d)\. (.+)$/u
+
+function planVisible(visibleLines: readonly string[]): PlanScreen | undefined {
+  const last = visibleLines.at(-1) ?? ''
+  const question = visibleLines.lastIndexOf('Implement this plan?')
+  if (question !== -1 && /\besc\b/.test(last)) {
+    const rows = visibleLines.slice(question + 1).flatMap((line) => {
+      const row = PLAN_ROW.exec(line)
+      return row?.[2] && row[3]
+        ? [{ key: row[2], label: row[3], selected: row[1] !== undefined }]
+        : []
+    })
+    const yes = rows.find((row) => row.label.startsWith('Yes, implement this plan'))
+    const no = rows.find((row) => row.label.startsWith('No, stay in Plan mode'))
+    if (!yes || !rows.some((row) => row.selected)) return undefined
+    return {
+      planning: true,
+      dialog: {
+        approve: [{ key: yes.key, mode: 'ask' }],
+        ...(no
+          ? { revise: { key: no.key, takesText: false, selected: no.selected, text: '' } }
+          : {}),
+      },
+    }
+  }
+  if (!visibleLines.some((line) => line === '›' || line.startsWith('› '))) return undefined
+  return { planning: /\bPlan mode\b/.test(last) }
+}
+
+/**
  * Classify the Codex prompts that have no hook or rollout representation. The
  * directory-trust prompt is reported WITHOUT options on purpose: trust is the
  * user's security decision, so it is never answered from Chat (like Claude's
@@ -143,8 +178,10 @@ export function classifyCodexScreen(lines: readonly string[]): AgentScreenObserv
     : usageModel !== undefined
       ? [usageLimitInterview(usageModel, USAGE_LIMIT_REACHED.exec(text)?.[1])]
       : []
+  const plan = trust || usageModel !== undefined ? undefined : planVisible(visibleLines)
   return {
     events: withStateChannel(events, 'classifier'),
+    ...(plan ? { plan } : {}),
     interactionVisible: trust || usageModel !== undefined,
   }
 }

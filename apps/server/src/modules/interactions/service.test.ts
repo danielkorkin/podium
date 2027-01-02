@@ -1761,6 +1761,79 @@ describe('InteractionService — a contract session answers through its driver (
     }
   })
 
+  /** A terminal's plan its driver raised and can answer on the screen (POD-283). */
+  describe('a plan the terminal driver raises itself', () => {
+    const since = '2026-09-15T00:00:00.000Z'
+    const need = { kind: 'plan' as const, summary: '1. Add a.txt' }
+    const waiting: AgentState = { state: 'blocked', since, need }
+    const raised = (id: string, askedAt = '2026-09-15T00:00:01.000Z') => ({
+      id: `terminal-plan:${id}`,
+      sessionId: S,
+      kind: 'plan-approval' as const,
+      payload: { v: 1 as const, plan: `The whole plan ${id}`, autoAcceptOffered: false },
+      askedAt,
+      source: 'protocol' as const,
+      answerable: 'structured' as const,
+    })
+    const ids = async (svc: InteractionService) => (await svc.listOpen(S)).map((row) => row.id)
+
+    it('is the one card, whichever comes first, and the driver takes the verdict', async () => {
+      for (const driverFirst of [true, false]) {
+        const { svc, answeredThroughContract } = harness({ structured: true, contractRouted: true })
+        if (driverFirst) await svc.ask({ interaction: raised('a') })
+        await svc.onStateChanged({ sessionId: S, next: waiting })
+        if (!driverFirst) await svc.ask({ interaction: raised('a') })
+        // Both of its channels, and the state again.
+        await svc.onInteractionResolved({
+          sessionId: S,
+          ev: { ev: 'asked', interaction: raised('a') },
+        })
+        await svc.onStateChanged({ sessionId: S, next: waiting })
+        expect(await ids(svc)).toEqual(['terminal-plan:a'])
+        const answer = { kind: 'plan-approval' as const, decision: 'approve' as const }
+        expect(
+          await svc.answer({
+            id: 'terminal-plan:a',
+            answer,
+            answeredBy: 'policy',
+            principal: PRINCIPAL,
+          }),
+        ).toMatchObject({ ok: true })
+        expect(answeredThroughContract).toEqual([{ interactionId: 'terminal-plan:a', answer }])
+        // The approval is on its way and the agent still shows the question: no second card.
+        await svc.onStateChanged({ sessionId: S, next: waiting })
+        expect(await ids(svc)).toEqual([])
+      }
+    })
+
+    it('gives way to the next plan, from the driver or from the state', async () => {
+      const { svc } = harness({ structured: true, contractRouted: true })
+      await svc.ask({ interaction: raised('a') })
+      await svc.ask({ interaction: raised('b', '2026-09-15T00:00:05.000Z') })
+      expect(await ids(svc)).toEqual(['terminal-plan:b'])
+      await svc.onStateChanged({
+        sessionId: S,
+        next: { ...waiting, since: '2026-09-15T00:01:00.000Z' },
+      })
+      expect(await svc.listOpen(S)).toMatchObject([
+        { kind: 'plan-approval', answerable: 'keystroke-emulated' },
+      ])
+    })
+
+    it('stays while its turn is over, and goes when the agent works again', async () => {
+      const { svc } = harness({ structured: true, contractRouted: true })
+      await svc.ask({ interaction: raised('a') })
+      const ended: AgentState = { state: 'idle', since, outcome: 'done' }
+      await svc.onStateChanged({ sessionId: S, next: ended })
+      expect(await ids(svc)).toEqual(['terminal-plan:a'])
+      await svc.onStateChanged({
+        sessionId: S,
+        next: { state: 'working', since: '2026-09-15T00:01:00.000Z' },
+      })
+      expect(await ids(svc)).toEqual([])
+    })
+  })
+
   it('a menu its restarted driver no longer knows closes with a newer state that asks nothing', async () => {
     const { svc } = harness({ structured: true, contractRouted: true })
     const askedAt = '2026-09-15T00:00:10.000Z'

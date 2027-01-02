@@ -32,19 +32,37 @@ The plan opens as a card above the message box.
 
 ## What each agent supports
 
-| Agent | In a chat | At the start of a terminal session |
-| --- | --- | --- |
-| Claude Code | yes | yes |
-| Codex | yes | no: Codex has no launch flag for it |
-| OpenCode | yes | yes |
-| Grok | yes | yes |
-| Cursor | no | yes |
-| Antigravity | no | yes |
-| Pi | no plan mode | no plan mode |
+| Agent | In a chat | At the start of a terminal session | Approve a terminal's plan from Podium |
+| --- | --- | --- | --- |
+| Claude Code | yes | yes | yes |
+| Codex | yes | no: Codex has no launch flag for it | yes, once you turn plan mode on in its screen |
+| OpenCode | yes | yes | yes |
+| Grok | yes | yes | no: approve in its screen |
+| Cursor | no | yes | no: approve in its screen |
+| Antigravity | no | yes | yes |
+| Pi | no plan mode | no plan mode | no plan mode |
 
-In a terminal session you approve the plan in the agent's own screen, and change the mode there
-too. **Plan, then build** in a terminal still starts in plan mode, but the agent asks in its own
-screen.
+## In a terminal session
 
-Claude Code says when its plan is ready. Codex marks its plan as one. For OpenCode and Grok, Podium
-takes the answer that ends a planning turn as the plan, unless it is short or ends in a question.
+The plan opens as the same card, and Podium gives your answer to the agent's own screen for you.
+You can still answer in the terminal: the card then closes. While the agent plans, its mode is
+changed in its own screen.
+
+- **Approve and build** never picks a mode that asks you less than the session was started with. If
+  the agent's screen offers no such mode, the card stays open and says so.
+- After Podium's service on that machine restarts, an approval starts the work in the mode that
+  asks before edits.
+- **Plan, then build** approves the plan by itself. If the agent does not take it, the card opens.
+
+## The Overseer
+
+The Overseer and other agents you allow can approve a plan or send it back, in a chat and in a
+terminal alike. In [away mode](away-mode.md) the setting for plans decides whether they are
+accepted, left to the Overseer or held for you. `podium interactions answer` does it from the
+command line.
+
+## How Podium knows there is a plan
+
+Claude Code says when its plan is ready. Codex marks its plan as one. For OpenCode and Grok, and for
+Antigravity in a terminal, Podium takes the answer that ends a planning turn as the plan, unless it
+is short or ends in a question. A plan Antigravity writes to its plan file always counts.

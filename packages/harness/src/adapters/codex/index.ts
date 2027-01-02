@@ -651,6 +651,7 @@ export const codexManifest: AgentManifest = {
     // primary or reconciliation, so lifecycleFromState remains unset for now.
     terminal: {
       driverId: 'generic-pty',
+      plan: { ready: 'dialog' },
       sendProof: ['transcript-echo'],
       acceptCorrelation: {
         hook: submitHookCorrelation('codex-turn', codexPromptTextMatches),

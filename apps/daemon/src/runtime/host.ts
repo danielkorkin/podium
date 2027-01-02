@@ -84,6 +84,7 @@ export function daemonRuntimeHost(
     readInputCover: (sessionId) => ctx.observers.readInputCover(sessionId),
     personTypedAtMs: (sessionId) => ctx.activity?.times(sessionId).lastPersonKeysAtMs,
     dialogOpen: (sessionId) => ctx.observers.dialogOpen(sessionId),
+    readPlan: (sessionId) => ctx.observers.readPlan(sessionId),
     drawsInputBox: (sessionId) => ctx.observers.drawsInputBox(sessionId),
     foreignWrites: {
       count: (sessionId) => ctx.sessions.foreignWrites(sessionId),

@@ -1,6 +1,6 @@
 /** What a held permission says of its call (POD-248): all of it, and what lets it do more. */
 import { describe, expect, it } from 'vitest'
-import { claudePermissionHook } from './permission-hook.js'
+import { claudePermissionHook, claudePlanFromHook } from './permission-hook.js'
 
 const ask = (tool_input: object, more: object = {}) =>
   claudePermissionHook.request({
@@ -58,4 +58,18 @@ describe('a permission request of Claude Code', () => {
     expect(ask({ command: 'ls' }, { permission_mode: 'default' })).not.toHaveProperty('cautions')
     expect(ask({ command: 'ls' }, { permission_mode: 'auto' })?.cautions).toHaveLength(1)
   })
+})
+
+it('takes the plan from the request for ExitPlanMode alone (POD-283)', () => {
+  const post = (over: object) => ({
+    hook_event_name: 'PermissionRequest',
+    tool_name: 'ExitPlanMode',
+    tool_input: { plan: '# The plan' },
+    ...over,
+  })
+  expect(claudePlanFromHook(post({}))).toBe('# The plan')
+  expect(claudePlanFromHook(post({ hook_event_name: 'PreToolUse' }))).toBeUndefined()
+  expect(claudePlanFromHook(post({ tool_name: 'Write' }))).toBeUndefined()
+  expect(claudePlanFromHook(post({ tool_input: null }))).toBeUndefined()
+  expect(claudePlanFromHook(null)).toBeUndefined()
 })

@@ -508,3 +508,95 @@ describe('Claude turn-running screen rule [POD-4633]', () => {
     ).toBeUndefined()
   })
 })
+
+/** Claude Code 2.1.358's question about a finished plan, as the real CLI drew it (POD-283). */
+describe('plan mode on the screen', () => {
+  const RULE = '─'.repeat(100)
+  const QUESTION = [
+    '   Ready to code?',
+    "   Here is Claude's plan:",
+    `  ${'╌'.repeat(90)}`,
+    '   Plan: Create a.txt in the repo root with hi, then verify with cat a.txt.',
+    `  ${'╌'.repeat(90)}`,
+    `  ${RULE}`,
+    '   Would you like to proceed?',
+    '',
+  ]
+  const FOOTER = ['', '   ctrl+g to edit in VS Code · ~/.claude/plans/a-plan.md · esc to cancel']
+  const rows = (...lines: string[]) => [...QUESTION, ...lines, ...FOOTER]
+  const ASKED = rows(
+    '   ❯ 1. Yes, and use auto mode',
+    '     2. Yes, manually approve edits',
+    '     3. Tell Claude what to change',
+    '        shift+tab to approve with this feedback',
+  )
+  const box = (draft: string, footer: string) => [RULE, `❯ ${draft}`, RULE, `  ${footer}`]
+
+  it('reads the rows of the question with their keys', () => {
+    expect(classifyClaudeScreen(ASKED).plan).toEqual({
+      planning: true,
+      dialog: {
+        approve: [
+          { key: '1', mode: 'auto' },
+          { key: '2', mode: 'ask' },
+        ],
+        revise: { key: '3', takesText: true, selected: false, text: '' },
+      },
+    })
+  })
+
+  it('reads the words typed into the last row, numbered lines too', () => {
+    const typed = rows(
+      '     1. Yes, and use auto mode',
+      '     2. Yes, manually approve edits',
+      '   ❯ 3. Call the file d.txt instead.',
+      '        4. And mention tests',
+      '        shift+tab to approve with this feedback',
+    )
+    expect(classifyClaudeScreen(typed).plan?.dialog?.revise).toEqual({
+      key: '3',
+      takesText: true,
+      selected: true,
+      text: 'Call the file d.txt instead.\n4. And mention tests',
+    })
+    expect(classifyClaudeScreen(typed).plan?.dialog?.approve).toHaveLength(2)
+  })
+
+  it('goes by what a row says, not by its place', () => {
+    const other = rows(
+      '   ❯ 1. Yes, clear context and auto-accept edits',
+      '     2. Yes, auto-accept edits',
+      '     3. Yes, and bypass permissions',
+      '     4. Yes, manually approve edits',
+      '     5. No, keep planning',
+    )
+    expect(classifyClaudeScreen(other).plan?.dialog).toMatchObject({
+      approve: [
+        { key: '2', mode: 'edits' },
+        { key: '3', mode: 'auto' },
+        { key: '4', mode: 'ask' },
+      ],
+      revise: { key: '5', text: '' },
+    })
+  })
+
+  it('tells plan mode from the footer once the question is gone', () => {
+    expect(
+      classifyClaudeScreen(box('', '⏸ plan mode on (shift+tab to cycle) · esc to interrupt')).plan,
+    ).toEqual({ planning: true })
+    expect(
+      classifyClaudeScreen(box('commit this', '⏵⏵ auto mode on (shift+tab to cycle)')).plan,
+    ).toEqual({ planning: false })
+  })
+
+  it('takes a quoted question above the input box for text', () => {
+    expect(
+      classifyClaudeScreen([...ASKED, ...box('', '⏸ plan mode on (shift+tab to cycle)')]).plan,
+    ).toEqual({ planning: true })
+  })
+
+  it('says nothing about a screen it cannot read, such as a question half drawn', () => {
+    expect(classifyClaudeScreen([]).plan).toBeUndefined()
+    expect(classifyClaudeScreen(QUESTION).plan).toBeUndefined()
+  })
+})

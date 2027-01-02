@@ -52,3 +52,32 @@ describe.each([...BUILTIN_HARNESS_KINDS])('%s in plan mode', (kind) => {
       expect(start(kind, mode).launch.args.join(' ')).not.toMatch(/\bplan\b/)
   })
 })
+
+it('starts OpenCode 2 in its plan agent by the config: its terminal exits on --agent', () => {
+  const on = (version: string, mode: LaunchMode = 'terminal') => {
+    const context = testHarnessContext({ kind: 'opencode' })
+    const { launch } = applyTerms(
+      { args: [], env: {}, files: [] },
+      launchTerms(AGENT_MANIFESTS.opencode, {
+        mode,
+        posture: { mode: 'supervised', plan: 'review' },
+        grants: {
+          podiumCli: { name: 'podium', path: '/opt/podium/bin/podium' },
+          uploadsDir: '/uploads',
+          mcpServers: [],
+        },
+        workdir: '/work/repo',
+        runtimeDir: '/run/s1',
+        context: { ...context, installation: { ...context.installation, version } },
+      }),
+    )
+    return {
+      args: launch.args,
+      agent: JSON.parse(launch.env.OPENCODE_CONFIG_CONTENT ?? '{}').default_agent,
+    }
+  }
+  expect(on('2.7.0').args).not.toContain('--agent')
+  expect(on('2.7.0').agent).toBe('plan')
+  expect(on('1.19.6').args).toContain('--agent')
+  expect(on('1.19.6').agent).toBeUndefined()
+})

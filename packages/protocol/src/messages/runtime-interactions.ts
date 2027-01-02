@@ -23,6 +23,7 @@ export {
   InteractionStatus,
   isPermissionHookAsk,
   isResumeTimeRecovery,
+  isTerminalPlanAsk,
   LoginAnswer,
   LoginAsk,
   PERMISSION_RELEASE,

@@ -57,6 +57,15 @@ function cautionsOf(payload: Record<string, unknown>, toolName: string): string[
   return [...kept, `There are ${said.length - kept.length} more such notes.`]
 }
 
+/** The whole plan, from the request that precedes Claude's dialog about it. Claude ignores an allow
+ *  in reply (measured, 2.1.358), so the verdict is given in the dialog. */
+export function claudePlanFromHook(payload: unknown): string | undefined {
+  if (hookEventName(payload) !== 'PermissionRequest') return undefined
+  const post = payload as { tool_name?: unknown; tool_input?: { plan?: unknown } | null }
+  const plan = post.tool_name === 'ExitPlanMode' ? post.tool_input?.plan : undefined
+  return typeof plan === 'string' && plan.trim() ? plan : undefined
+}
+
 export const claudePermissionHook: TerminalPermissionHook = {
   request(payload) {
     if (hookEventName(payload) !== 'PermissionRequest') return undefined

@@ -513,3 +513,37 @@ it('keeps omitted launch intent headed with no machine default to consult', asyn
     }),
   )
 })
+
+it.each([
+  ['claude-code', false],
+  ['opencode', false],
+  ['grok', true],
+  ['cursor', true],
+] as const)('%s started to plan: its choice ends at the launch is %s', async (kind, ends) => {
+  // POD-283: where the driver approves the plan, "Plan, then build" must still be known by then.
+  const message = spawnMessage(kind)
+  const handle = {
+    binding: {
+      sessionId: message.sessionId,
+      harness: kind,
+      family: 'terminal',
+      driver: terminalProfileFor(kind)?.driverId,
+    },
+  }
+  const ctx = contextForSpawn()
+  ctx.agentRuntime = {
+    create: vi.fn(async () => handle),
+    resume: vi.fn(),
+    handleFor: () => handle,
+    has: () => true,
+  } as unknown as DaemonContext['agentRuntime']
+  ctx.send = vi.fn()
+  ctx.planLaunched = vi.fn()
+  await launchSpawn(ctx, {
+    ...message,
+    posture: { mode: 'supervised', plan: 'auto' },
+  } as Parameters<typeof launchSpawn>[1])
+  expect(ctx.agentRuntime?.create).toHaveBeenCalledTimes(1)
+  expect(ctx.send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'spawnError' }))
+  expect(ctx.planLaunched).toHaveBeenCalledTimes(ends ? 1 : 0)
+})

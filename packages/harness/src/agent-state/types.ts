@@ -144,6 +144,37 @@ export interface AgentInstrumentation {
   file?: { path: string; contents: string }
 }
 
+/** How a session works once its plan is approved: it asks before each edit, it edits without
+ *  asking, or it asks for next to nothing. */
+export type PlanWorkMode = 'ask' | 'edits' | 'auto'
+
+/**
+ * Plan mode as the terminal shows it now. The keys are read off the screen with their rows, never
+ * assumed: the rows of a plan dialog differ with the program's version and settings.
+ */
+export interface PlanScreen {
+  /** The agent is in plan mode. */
+  planning: boolean
+  /** The mode outside plan mode. `other`: one Podium must not work in. Absent: it has one only. */
+  mode?: PlanWorkMode | 'other'
+  /** The program's own question whether to build the plan. */
+  dialog?: {
+    /** The rows that approve it, each with the mode the work then goes on in. */
+    approve: readonly { key: string; mode: PlanWorkMode }[]
+    /** The row that sends it back. */
+    revise?: {
+      key: string
+      /** The reason is typed into the row itself; otherwise it is the next message. */
+      takesText: boolean
+      selected: boolean
+      /** What is typed there already. */
+      text: string
+    }
+  }
+  /** The key that moves to the next mode, where the program has one and no dialog. */
+  nextModeKey?: string
+}
+
 /**
  * A provider's interpretation of the visible native terminal. The daemon owns
  * the VT buffer and calls this only after a PTY frame changes it; providers own
@@ -154,6 +185,8 @@ export interface AgentInstrumentation {
  */
 export interface AgentScreenObservation {
   events: ProviderAgentStateEvent[]
+  /** What the screen says about plan mode. Absent = it cannot be told from this screen. */
+  plan?: PlanScreen
   interactionVisible?: boolean
   auth?: 'logged-in'
   /**

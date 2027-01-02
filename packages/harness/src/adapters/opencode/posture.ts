@@ -7,6 +7,7 @@ import {
   switchedOffNames,
   type UnmetRequirement,
 } from '../../posture-types.js'
+import { isOpencode2 } from './generation.js'
 
 /**
  * OpenCode's own permission words a native pick may name: `ask` is its
@@ -81,10 +82,16 @@ export function opencodePosture(launch: PostureLaunch, request: PostureRequest):
   }
 
   // Planning first (POD-120): OpenCode's built-in `plan` agent, which asks before it changes
-  // anything. `--auto` stays out: it would approve those asks.
+  // anything. `--auto` stays out: it would approve those asks. OpenCode 2 has no `--agent` in its
+  // terminal and exits on it, but starts in the config's default agent (measured, 2.7.0).
   const plans = plansAtLaunch(request)
+  const plansByConfig =
+    plans && request.mode === 'terminal' && isOpencode2(request.context.installation.version)
+  if (plansByConfig) config.default_agent = 'plan'
   const auto = plans
-    ? ['--agent', 'plan']
+    ? plansByConfig
+      ? []
+      : ['--agent', 'plan']
     : level === 'auto' && request.mode !== 'engine'
       ? ['--auto']
       : []

@@ -83,6 +83,7 @@ import type {
 import { asSessionId, isProofOnlyItem, isUsageLimitError, transcriptItemRefOf } from '@podium/model'
 import {
   isPermissionHookAsk,
+  isTerminalPlanAsk,
   PERMISSION_RELEASE,
   PermissionAnswer,
   permissionHookAskId,
@@ -104,7 +105,7 @@ import type {
   TranscriptTimestampFidelity,
 } from '../../../index.js'
 import { podiumFrameId } from '../../../index.js'
-import type { TerminalPermissionHook } from '../../../manifest.js'
+import type { TerminalPermissionHook, TerminalPlanSpec } from '../../../manifest.js'
 import { decodeCursor } from '../../../store/cursor-codec.js'
 import type {
   AcceptPort,
@@ -162,6 +163,8 @@ import {
 } from '../../host.js'
 import { ReadOnGate, type ReadOnOutcome, type ReadOnStart, readOnOnce } from '../../read-on.js'
 import { isAskUserTool } from '../ask-user-gate.js'
+import { injectionPayload } from './paste.js'
+import { TerminalPlans } from './plan-approval.js'
 
 const log = createLogger('harness:terminal-driver')
 
@@ -433,6 +436,8 @@ interface DriverSession {
    * other agents of the session work and ask while it waits.
    */
   heldPermissions: Map<string, HeldPermission>
+  /** Plans given their verdict on the program's screen (POD-283), where it can take one. */
+  plans?: TerminalPlans
   /** The open ask a screen-classified wait opened, if any (POD-4632). */
   screenAskId?: string
   lease: SessionLease | null
@@ -519,6 +524,8 @@ export interface TerminalHarnessProfile {
   interactionsFromHooks?: boolean
   /** The harness's permission hook can answer the prompt (POD-248). */
   permissionHook?: TerminalPermissionHook
+  /** How a finished plan is found and approved (POD-283). */
+  plan?: TerminalPlanSpec
   /** Whether transcript entries say when they were written — the echo proof's
    *  floor across segments. Manifest-owned; see `TranscriptTimestampFidelity`. */
   transcriptTimestamps: TranscriptTimestampFidelity
@@ -1046,6 +1053,15 @@ export function createTerminalRuntime(
     }
     if (session.interactions.has(interaction.id) || session.answered.has(interaction.id)) return
     if (shownByHeldPermission(session, interaction)) return
+    // Claude repeats after some seconds that it waits, without a tool's name: the plan's card is it.
+    if (
+      session.plans?.waiting &&
+      interaction.kind === 'permission' &&
+      !observation.state.need?.ask
+    ) {
+      session.plans.screenChanged()
+      return
+    }
     closeOpenInteractions(session, interaction.askedAt, null)
     openAsk(session, interaction, observation.providerCursor)
     if (
@@ -1251,9 +1267,12 @@ export function createTerminalRuntime(
     answeredBy: 'policy' | 'agent' | 'human' | null,
   ): void {
     session.answerScript?.cancel('the menu was resolved or replaced')
+    session.plans?.screenChanged()
     for (const id of [...session.interactions.keys()]) {
       // Only its own hook ends a held permission.
       if (session.heldPermissions.has(id)) continue
+      // A plan ends when the screen no longer asks about it: a repeated notice is no answer.
+      if (session.plans?.owns(id)) continue
       session.interactions.delete(id)
       session.interactionOwners.delete(id)
       session.answered.add(id)
@@ -1269,6 +1288,77 @@ export function createTerminalRuntime(
         at,
         'live',
       )
+    }
+  }
+
+  // -- plans answered on the program's own screen (POD-283) ---------------------
+
+  function plansFor(
+    session: DriverSession,
+    profile: TerminalHarnessProfile,
+  ): TerminalPlans | undefined {
+    const { plan: spec } = profile
+    const { readPlan } = host
+    if (!spec || !readPlan) return undefined
+    const write = (bytes: string): void => {
+      const terminal = terminalFor(session)
+      if (!terminal) throw new Error('the session’s terminal is not attached')
+      terminal.writeBase64(Buffer.from(bytes, 'utf8').toString('base64'))
+    }
+    return new TerminalPlans({
+      sessionId: session.sessionId,
+      spec,
+      port: host.planModes,
+      alive: () => session.alive && !session.disposed && terminalFor(session) !== undefined,
+      idle: () => host.trackedState(session.sessionId)?.phase === 'idle',
+      now: () => host.now(),
+      sleep: (ms) => new Promise((resolve) => void host.setTimer(resolve, ms)),
+      readScreen: () => readPlan(session.sessionId),
+      write,
+      paste: (text) => write(injectionPayload(text, { rawFirstTurn: false }).bytes),
+      written: () => writtenSincePrompt(session, spec),
+      send: async (text) => {
+        const handle = slots.get(session.sessionId)
+        const receipt = await handle?.send({ text }, { origin: 'human', delivery: 'when-ready' })
+        if (!receipt || receipt.outcome === 'refused')
+          throw new Error(receipt?.refusal.detail ?? 'the agent did not take the message')
+      },
+      raise: (interaction) => {
+        openAsk(session, interaction)
+        // The turn may be over, and the server takes no ask of a closed turn off the stream.
+        host.send({
+          type: 'runtimeInteractionAsked',
+          sessionId: session.sessionId,
+          interaction,
+        })
+      },
+      settle: (id, answeredBy) =>
+        settleAsk(session, id, { ev: 'answered', id, answeredBy, at: observedAt() }),
+    })
+  }
+
+  /** What the agent wrote in answer to the last prompt, as far as it may be a plan. */
+  async function writtenSincePrompt(
+    session: DriverSession,
+    spec: TerminalPlanSpec,
+  ): Promise<{ plan?: string | undefined; words?: string | undefined }> {
+    try {
+      const { items } = await host.readHistory(
+        {
+          sessionId: session.sessionId,
+          agentKind: session.agentKind,
+          cwd: session.cwd,
+          ...(session.resume ? { resume: session.resume } : {}),
+        },
+        { limit: 200 },
+      )
+      const answer = items.slice(items.findLastIndex((item) => item.role === 'user') + 1)
+      return {
+        plan: answer.map((item) => spec.fromItem?.(item)).findLast((plan) => plan !== undefined),
+        words: answer.findLast((item) => item.role === 'assistant' && item.text)?.text,
+      }
+    } catch {
+      return {}
     }
   }
 
@@ -1863,6 +1953,7 @@ export function createTerminalRuntime(
         // AttachEndpoint). What the driver takes from them is the one fact the
         // queue drain needs: when the terminal last said anything.
         session.lastOutputAtMs = host.now()
+        session.plans?.screenChanged()
         return
       }
       default:
@@ -1887,6 +1978,7 @@ export function createTerminalRuntime(
         at,
         'live',
       )
+      session.plans?.turnStarted()
       return
     }
     if (state.phase === 'idle' && activeTurnPhase(prior)) {
@@ -1907,6 +1999,7 @@ export function createTerminalRuntime(
         at,
         'live',
       )
+      if (!state.idle || state.idle.kind === 'done') session.plans?.turnEnded()
     }
   }
 
@@ -2104,7 +2197,9 @@ export function createTerminalRuntime(
     // Driver-private screen state does not authorize transcript reconciliation.
     if (observation.transitionKind === 'turn_terminal') {
       void reconcileTranscript(session, transcriptFence)
-    }
+      if (observation.provenance === 'live' && (change.state.idle?.kind ?? 'done') === 'done')
+        session.plans?.turnEnded()
+    } else if (observation.transitionKind === 'turn_opened') session.plans?.turnStarted()
 
     if (observation.nextPhase === 'needs_user') askFromObservation(session, observation)
     else if (observation.priorPhase === 'needs_user') {
@@ -2235,6 +2330,7 @@ export function createTerminalRuntime(
     const session = sessions.get(sessionId)
     if (!session || session.disposed) return
     contextFor(session).observe(payload)
+    session.plans?.onHook(payload)
     const correlation = profiles.get(sessionId)?.acceptCorrelation?.hook
     if (!correlation?.accepts(payload)) return
     // Never a receipt (POD-4905): the hook may carry the program's own id for
@@ -3124,6 +3220,7 @@ export function createTerminalRuntime(
     sessions.set(session.sessionId, session)
     profiles.set(session.sessionId, profile)
     session.injection = injectionFor(session)
+    session.plans = plansFor(session, profile)
     void restoreProofWatches(session)
     // A REBIND INTO A PROCESS THAT HAS NEVER SEEN THIS SESSION is the daemon
     // itself having restarted (the in-process rebind above is the other case).
@@ -3519,6 +3616,12 @@ export function createTerminalRuntime(
         // IDEMPOTENT: a second answer is a typed error, never a second script
         // typed into a menu that is no longer there.
         if (session.answered.has(interactionId)) return { ok: false, reason: 'already-answered' }
+        if (session.plans && isTerminalPlanAsk(interactionId))
+          return session.plans.answer(
+            interactionId,
+            answer,
+            answeredByFor(answerOptions?.principal),
+          )
         const held = session.heldPermissions.get(interactionId)
         if (held) {
           return answerHeldPermission(
@@ -3833,6 +3936,7 @@ export function createTerminalRuntime(
     if (session) {
       session.answerScript?.cancel('the driver was disposed')
       releaseHeldPermissions(session)
+      session.plans?.dispose()
       contextFor(session).dispose()
       session.disposed = true
       session.injection.dispose()
@@ -3875,6 +3979,7 @@ export function createTerminalRuntime(
       for (const session of [...sessions.values()]) {
         session.answerScript?.cancel('the driver was disposed')
         releaseHeldPermissions(session)
+        session.plans?.dispose()
         contextFor(session).dispose()
         session.disposed = true
         session.injection.dispose()
@@ -3946,6 +4051,7 @@ export function createTerminalRuntime(
           },
           profile,
         )
+        sessions.get(sessionId)?.plans?.launched(spec.posture?.mode, spec.posture?.plan)
         launched.announce()
         return handle
       })
@@ -4018,6 +4124,7 @@ export function createTerminalRuntime(
           )
         }
         recovered.announce()
+        if (!current) sessions.get(sessionId)?.plans?.adopted()
         return handle
       })
     })()
@@ -4278,6 +4385,7 @@ function capabilitiesFor(profile: TerminalHarnessProfile | undefined): DriverCap
     reportsContextPercent: resolved.reportsContextPercent,
     archivable: resolved.archivable,
     queuesBusyInput: resolved.queuesBusyInput === true,
+    approvesPlans: resolved.plan !== undefined,
   })
   capabilityCache.set(resolved, built)
   return built

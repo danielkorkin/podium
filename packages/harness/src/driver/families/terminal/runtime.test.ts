@@ -58,6 +58,7 @@ import { decodeCursor, encodeCursor, fileByteSource, readFileItems } from '@podi
 import type {
   AgentKind,
   AgentRuntimeState,
+  PlanModeChoice,
   ResumeRef,
   SessionId,
   TranscriptItem,
@@ -71,6 +72,7 @@ import {
   claudeTranscriptSegmentId,
 } from '../../../adapters/claude-code/state-provider.js'
 import { permissionHoldUrl } from '../../../adapters/shared/permission-hold.js'
+import type { PlanScreen } from '../../../agent-state/types.js'
 import { compareProviderCursor } from '../../../observer.js'
 import {
   harnessInterrupt,
@@ -116,6 +118,7 @@ function testProfileFor(agentKind: AgentKind): TerminalHarnessProfile | undefine
     acceptCorrelation: terminal.acceptCorrelation,
     interactionsFromHooks: terminal.interactionsFromHooks === true,
     ...(terminal.permissionHook ? { permissionHook: terminal.permissionHook } : {}),
+    ...(terminal.plan ? { plan: terminal.plan } : {}),
     transcriptTimestamps: terminal.transcriptTimestamps,
     exitLosesUnrecorded: terminal.exitLosesUnrecorded === true,
     lifecycleFromState: terminal.lifecycleFromState === true,
@@ -8273,5 +8276,90 @@ describe("permissions answered through the program's hook", () => {
     expect(events().at(-1)).toMatchObject({ ev: 'asked', interaction: { id: ask!.id } })
     expect(await s.session.answer(ask!.id, ALLOW)).toEqual({ ok: true })
     expect(await hook.body).toEqual(allowed)
+  })
+})
+
+/** A plan answered on Claude's own screen (POD-283); the steps are `plan-approval.test.ts`. */
+describe('plans in a terminal', () => {
+  const HOOK = {
+    hook_event_name: 'PermissionRequest',
+    tool_name: 'ExitPlanMode',
+    tool_input: { plan: '# The whole plan' },
+  }
+  async function setUp(plan?: 'review' | 'auto') {
+    const world = makeWorld({ macrotaskTimers: true })
+    const asking: PlanScreen = {
+      planning: true,
+      dialog: {
+        approve: [{ key: '2', mode: 'ask' }],
+        revise: { key: '3', takesText: true, selected: false, text: '' },
+      },
+    }
+    let choice: PlanModeChoice | undefined
+    // The dialog goes when its key comes, as Claude's does.
+    world.host.readPlan = async () => (world.written.includes('2') ? { planning: false } : asking)
+    world.host.planModes = {
+      planMode: () => choice,
+      setPlanMode: (_id, next) => {
+        choice = next
+      },
+    }
+    const session = await world.runtime.driverFor('claude-code', CLAUDE).create({
+      ...SPEC,
+      posture: { mode: 'supervised', ...(plan ? { plan } : {}) },
+    })
+    const id = session.binding.sessionId
+    world.bind(id)
+    const dialog = (ask?: { toolName: string }) =>
+      world.observe(id, {
+        transitionKind: 'needs_user',
+        nextPhase: 'needs_user',
+        state: {
+          phase: 'needs_user',
+          since: new Date(world.now()).toISOString(),
+          nativeSubagentCount: 0,
+          need: { kind: 'permission', ...(ask ? { ask: { ...ask, canAlwaysAllow: false } } : {}) },
+        },
+      })
+    world.runtime.onHookPayload(id, HOOK)
+    dialog({ toolName: 'ExitPlanMode' })
+    return {
+      world,
+      session,
+      dialog,
+      choice: () => choice,
+      plans: async () =>
+        (await session.interactions()).filter((ask) => ask.kind === 'plan-approval'),
+    }
+  }
+
+  it('raises the plan over the ask frame too, keeps it through a second notice, and approves it', async () => {
+    const t = await setUp('review')
+    await vi.waitFor(async () => expect(await t.plans()).toHaveLength(1))
+    const [ask] = await t.plans()
+    expect(ask).toMatchObject({ payload: { plan: '# The whole plan' }, answerable: 'structured' })
+    expect(
+      t.world.frames.filter((frame) => frame.type === 'runtimeInteractionAsked'),
+    ).toMatchObject([{ interaction: { id: ask?.id } }])
+    t.dialog()
+    // Claude's reminder names no tool: it is about the plan, not another ask.
+    const all = await t.session.interactions()
+    expect(all.filter((open) => open.kind !== 'plan-approval')).toMatchObject([
+      { payload: { toolName: 'ExitPlanMode' } },
+    ])
+    expect(await t.plans()).toHaveLength(1)
+    expect(
+      await t.session.answer(ask?.id ?? '', { kind: 'plan-approval', decision: 'approve' }, {}),
+    ).toEqual({ ok: true })
+    expect(t.world.written).toContain('2')
+    expect(answeredEvents(t.world)).toContainEqual({ id: ask?.id, answeredBy: 'policy' })
+    expect(t.choice()).toBe('off')
+  })
+
+  it('"Plan, then build" presses the approval itself', async () => {
+    const t = await setUp('auto')
+    await vi.waitFor(() => expect(t.choice()).toBe('off'))
+    expect(t.world.written.filter((keys) => keys === '2')).toHaveLength(1)
+    expect(await t.plans()).toEqual([])
   })
 })

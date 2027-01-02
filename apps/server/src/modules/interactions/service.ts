@@ -54,7 +54,12 @@ import type {
   QuestionSelection,
   RecoveryAskReason,
 } from '@podium/protocol'
-import { hasTranscriptCard, isPermissionHookAsk, isResumeTimeRecovery } from '@podium/protocol'
+import {
+  hasTranscriptCard,
+  isPermissionHookAsk,
+  isResumeTimeRecovery,
+  isTerminalPlanAsk,
+} from '@podium/protocol'
 import type { TurnEvent } from '@podium/protocol/daemon'
 import { TRPCError } from '@trpc/server'
 import { afterCommit } from '../../store/executor/executor'
@@ -122,8 +127,14 @@ const TURN_BOUNDARY_RESOLVES: ReadonlySet<InteractionKind> = new Set(['login', '
  * newer than the state is one whose own state is still on its way.
  */
 function movedPast(row: InteractionRow, next: AgentState): boolean {
-  if (row.status !== 'asked' || (row.kind !== 'question' && row.kind !== 'permission')) return false
-  if (!STATE_DERIVED_SOURCES.has(row.source)) return false
+  if (row.status !== 'asked') return false
+  // A terminal's plan may open after its turn ended, so only the times tell (POD-283).
+  if (
+    !isTerminalPlanAsk(row.id) &&
+    ((row.kind !== 'question' && row.kind !== 'permission') ||
+      !STATE_DERIVED_SOURCES.has(row.source))
+  )
+    return false
   if (next.state !== 'working' && !(next.state === 'idle' && next.outcome)) return false
   return Date.parse(row.askedAt) < Date.parse(next.since)
 }
@@ -514,6 +525,20 @@ export class InteractionService {
       )
     const recorded = await this.deps.sessionWrite(a.sessionId, async (stored) => {
       if (input.guard && !(await input.guard(stored))) return null
+      // ONE PLAN CARD (POD-283). The driver's, which it can answer, takes the place of the one the
+      // state raised for the terminal, and of one a daemon before this one raised.
+      if (
+        a.id !== undefined &&
+        isTerminalPlanAsk(a.id) &&
+        !(await this.deps.store.get(await this.rowIdFor(a.sessionId, a.id)))
+      ) {
+        await this.closeOpen(
+          a.sessionId,
+          'superseded',
+          'the driver raised the plan itself',
+          (row) => row.kind === 'plan-approval',
+        )
+      }
       const saved = await this.deps.store.insert({
         id: a.id === undefined ? `ixn_${randomUUID()}` : await this.rowIdFor(a.sessionId, a.id),
         sessionId: a.sessionId,
@@ -683,11 +708,17 @@ export class InteractionService {
             })
             return false
           }
+          if (ask.spec.kind === 'plan-approval' && (await this.driverHasPlan(input))) return false
           // A state that re-reports the SAME ask leaves the open row alone; a state
           // that reports a DIFFERENT one closes the stale row first, because two
           // open asks on one terminal session would both claim the same menu.
           for (const open of await this.deps.store.listOpen(input.sessionId)) {
-            if (owns(open) && open.fingerprint !== ask.fingerprint) await this.supersede(open.id)
+            if (
+              (owns(open) && open.fingerprint !== ask.fingerprint) ||
+              // The plan of an earlier wait: this one is another.
+              (ask.spec.kind === 'plan-approval' && isTerminalPlanAsk(open.id))
+            )
+              await this.supersede(open.id)
           }
           return true
         },
@@ -697,6 +728,19 @@ export class InteractionService {
       // break the state-change fan-out that the badge and the inbox ride on.
       log.warn('interaction synthesis failed', { err, sessionId: input.sessionId })
     }
+  }
+
+  /**
+   * Whether the driver raised the plan this state waits on (POD-283). It did if its plan came since
+   * the wait began, answered or not: an approval on its way still finds the state asking.
+   */
+  private async driverHasPlan(input: { sessionId: SessionId; next: AgentState }): Promise<boolean> {
+    return (await this.deps.store.listForSession(input.sessionId, 20)).some(
+      (row) =>
+        isTerminalPlanAsk(row.id) &&
+        (row.status === 'asked' || row.status === 'answered') &&
+        Date.parse(row.askedAt) >= Date.parse(input.next.since),
+    )
   }
 
   /**

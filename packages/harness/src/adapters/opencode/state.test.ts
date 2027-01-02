@@ -1313,3 +1313,31 @@ describe('OpenCode adopt rebinding (POD-4794 defect 1)', () => {
     }
   })
 })
+
+/** OpenCode 2.7.0's composer, as the real TUI drew it (POD-283). */
+describe('plan mode on the screen', () => {
+  const composer = (agent: string, hint = 'shift+tab agents  ctrl+p commands') =>
+    opencodeStateProvider.screen?.([
+      '  ┃  Ask anything… "Fix broken tests"',
+      '  ┃',
+      `  ┃  ${agent} · some-model provider`,
+      `  ╹${'▀'.repeat(40)}`,
+      `  ~/work/repo:main  ${hint}`,
+    ])?.plan
+
+  it('reads the agent and the key that changes it', () => {
+    expect(composer('Plan')).toEqual({ planning: true, nextModeKey: '\x1b[Z' })
+    expect(composer('Build')).toEqual({ planning: false, nextModeKey: '\x1b[Z' })
+  })
+
+  it('does not take one of the person’s own agents for the one that builds', () => {
+    expect(composer('Reviewer')).toMatchObject({ planning: false, mode: 'other' })
+  })
+
+  it('knows the key after the first answer too, when the footer shows the usage instead', () => {
+    expect(composer('Plan', '2 (0%)  ctrl+p commands')).toEqual({
+      planning: true,
+      nextModeKey: '\x1b[Z',
+    })
+  })
+})

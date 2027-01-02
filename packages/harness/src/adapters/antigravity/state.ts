@@ -1,10 +1,28 @@
 import { access } from 'node:fs/promises'
-import type { AgentStateProvider } from '../../agent-state/types.js'
+import type { AgentStateProvider, PlanScreen } from '../../agent-state/types.js'
 import { withStateChannel } from '../../agent-state/types.js'
 import type { HarnessObserver } from '../../manifest.js'
 import { isRecord, stringField } from '../shared/json-util.js'
 import { antigravityHookEvents } from './instrumentation.js'
 import { CONVERSATION_ID, transcriptPath } from './paths.js'
+
+/**
+ * Plan mode, measured on 1.6.7 (POD-283): the footer names the mode before the model
+ * (`plan · Gemini Helium · high`) and names none in the default one. Shift+Tab goes through them.
+ * Only the idle footer counts: a menu or a question keeps the keys for itself. `auto` is a mode
+ * not to work in: Podium pairs it with `--sandbox`, which only a launch can set.
+ */
+function planVisible(text: string): PlanScreen | undefined {
+  const footer = text.trimEnd().split('\n').at(-1) ?? ''
+  if (!/^\s*\? for shortcuts\b.* · /u.test(footer)) return undefined
+  const mode = /\s{2,}(plan|accept-edits|auto) · /u.exec(footer)?.[1]
+  if (mode === 'plan') return { planning: true, nextModeKey: '\x1b[Z' }
+  return {
+    planning: false,
+    mode: mode === 'accept-edits' ? 'edits' : mode === 'auto' ? 'other' : 'ask',
+    nextModeKey: '\x1b[Z',
+  }
+}
 
 export const antigravityState: AgentStateProvider = {
   instrumentation: () => ({ args: [] }),
@@ -72,7 +90,8 @@ export const antigravityState: AgentStateProvider = {
         ),
         interactionVisible: true,
       }
-    return { events: [] }
+    const plan = planVisible(text)
+    return { events: [], ...(plan ? { plan } : {}) }
   },
 }
 

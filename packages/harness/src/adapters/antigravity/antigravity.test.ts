@@ -26,7 +26,11 @@ import { antigravityHookEvents, antigravityInstrumentation } from './instrumenta
 import { parseAntigravityModels } from './model-probe.js'
 import { ANTIGRAVITY_HOME, antigravityRoots, transcriptPath } from './paths.js'
 import { antigravityState, observeAntigravity } from './state.js'
-import { antigravityPromptTextMatches, antigravityRecordToItems } from './transcript.js'
+import {
+  antigravityPlanFromItem,
+  antigravityPromptTextMatches,
+  antigravityRecordToItems,
+} from './transcript.js'
 import { antigravityUsageFromLine } from './usage.js'
 
 const id = '11111111-1111-4111-8111-111111111111'
@@ -542,5 +546,62 @@ describe('Google home configuration', () => {
     await writeFile(settings, '{"editorMode":"default"}')
     prepareAntigravityHomeLaunch(home, { defaultDir })
     expect(JSON.parse(await readFile(settings, 'utf8'))).toEqual({ editorMode: 'default' })
+  })
+})
+
+/** Antigravity 1.6.7's footer, as the real CLI drew it (POD-283). */
+describe('plan mode on the screen', () => {
+  const idle = (mode: string, left = '? for shortcuts') =>
+    antigravityState.screen?.([
+      '─'.repeat(60),
+      '> ',
+      '─'.repeat(60),
+      `${left}${' '.repeat(40)}${mode}Gemini Helium · high`,
+    ])?.plan
+
+  it('reads the mode the footer names', () => {
+    expect(idle('plan · ')).toEqual({ planning: true, nextModeKey: '\x1b[Z' })
+    expect(idle('')).toMatchObject({ planning: false, mode: 'ask' })
+    expect(idle('accept-edits · ')).toMatchObject({ planning: false, mode: 'edits' })
+    // Podium's own automatic mode is sandboxed, and only a launch can do that.
+    expect(idle('auto · ')).toMatchObject({ planning: false, mode: 'other' })
+  })
+
+  it('says nothing while a menu or a turn has the keys', () => {
+    expect(idle('plan · ', 'esc to cancel')).toBeUndefined()
+  })
+})
+
+/** Plan mode writes its plan as an artifact that requests feedback (1.6.7, POD-283). */
+describe('the plan of a planning turn', () => {
+  const written = (content: string, feedback = true) =>
+    antigravityRecordToItems({
+      step_index: 1,
+      source: 'MODEL',
+      type: 'PLANNER_RESPONSE',
+      status: 'DONE',
+      created_at: '2027-01-02T06:35:21Z',
+      tool_calls: [
+        {
+          name: 'write_file',
+          args: {
+            ArtifactMetadata: { RequestFeedback: feedback, UserFacing: true },
+            Content: content,
+          },
+        },
+      ],
+    })
+      .map(antigravityPlanFromItem)
+      .filter((plan) => plan !== undefined)
+
+  it('is the artifact that requests feedback, and no other file', () => {
+    expect(written('# Plan\n\n1. Say "hi"')).toEqual(['# Plan\n\n1. Say "hi"'])
+    expect(written('# Notes', false)).toEqual([])
+  })
+
+  it('says so where the transcript reader cut it', () => {
+    const [plan] = written(`# Plan\n${'a "quoted" step\n'.repeat(4000)}`)
+    expect(plan).toMatch(/^# Plan\na "quoted" step/u)
+    if (plan && plan.length < 50_000) expect(plan).toContain('/artifact')
   })
 })

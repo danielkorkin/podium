@@ -71,6 +71,7 @@ export function terminalProfileFor(agentKind: AgentKind): TerminalHarnessProfile
     acceptCorrelation: terminal.acceptCorrelation,
     interactionsFromHooks: terminal.interactionsFromHooks === true,
     ...(terminal.permissionHook ? { permissionHook: terminal.permissionHook } : {}),
+    ...(terminal.plan ? { plan: terminal.plan } : {}),
     transcriptTimestamps: terminal.transcriptTimestamps,
     exitLosesUnrecorded: terminal.exitLosesUnrecorded === true,
     lifecycleFromState: terminal.lifecycleFromState === true,
