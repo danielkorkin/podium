@@ -28,7 +28,7 @@ import {
   toolBatchTitles,
 } from '@podium/client-core/values'
 import type { SessionModel } from '@podium/client-graph/models'
-import { MESSAGE_ACCEPTED_LINE } from '@podium/model'
+import { MESSAGE_ACCEPTED_LINE, splitMessageContext } from '@podium/model'
 import type { SessionId } from '@podium/model/browser'
 import { agentErrorRecoveryInstruction, formatAgentError } from '@podium/model/browser'
 import { ArrowUp, Ban, Image as ImageIcon, RotateCcw } from 'lucide-react'
@@ -363,7 +363,7 @@ export const PendingBubbles = observer(function PendingBubbles({
               >
                 <div className="transcript-you-body">
                   <PendingMarkdown
-                    text={p.text}
+                    text={splitMessageContext(p.text)?.body ?? p.text}
                     sessionId={sessionId}
                     cwd={cwd}
                     openFile={openFile}

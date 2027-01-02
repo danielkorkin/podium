@@ -28,6 +28,7 @@ import '@/test-support/mock-core-store-handle'
 import { asMachineId } from '@podium/model'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { typePrompt } from '@/test-support/prompt-field'
 import { ColdStartComposer } from './ColdStartComposer'
 import { EMPTY_FIRST_TASK_DRAFT, persistFirstTaskDraft } from './first-task-draft'
 
@@ -151,9 +152,7 @@ describe('the launch box — use is a code-execution boundary', () => {
     await waitFor(() => expect(launchButton().disabled).toBe(true))
     expect(screen.getByText(/do not have access to run work on this machine/)).toBeTruthy()
 
-    fireEvent.change(screen.getByLabelText('What do you want to work on?'), {
-      target: { value: 'Ship it' },
-    })
+    typePrompt('Ship it')
     expect(launchButton().disabled).toBe(true)
     fireEvent.click(launchButton())
     expect(spawnDraftAgent).not.toHaveBeenCalled()

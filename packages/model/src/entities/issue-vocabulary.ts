@@ -28,6 +28,7 @@
 
 import { z } from 'zod'
 import { ArtifactIdField, IssueIdField, IssuePanelItemIdField } from '../ids'
+import { withoutMentionLinks } from '../mentions'
 import { boundedArray, WIRE_ANSWER_LIST_MAX } from '../wire-bounds'
 import { LABEL_COLOR_SLOTS } from './label-color'
 
@@ -311,7 +312,7 @@ export const DRAFT_ISSUE_TITLE = 'Draft'
 
 /** The title a prompt gives its task: its first line with words in it. */
 export function promptTitle(prompt: string): string {
-  const firstLine = prompt
+  const firstLine = withoutMentionLinks(prompt)
     .split('\n')
     .map((line) => line.trim())
     .find(Boolean)

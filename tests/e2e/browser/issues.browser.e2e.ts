@@ -252,7 +252,7 @@ test('New task from a column files the task there, and an unfinished one is kept
   await page.keyboard.press('Escape')
   await expect(box).toHaveCount(0)
   await board.getByRole('button', { name: 'New task in Planning' }).click()
-  await expect(prompt).toHaveValue(title)
+  await expect(prompt).toHaveText(title)
 
   await box.getByRole('button', { name: 'Save to Planning' }).click({ timeout: 15_000 })
   await expect(box).toHaveCount(0, { timeout: 15_000 })

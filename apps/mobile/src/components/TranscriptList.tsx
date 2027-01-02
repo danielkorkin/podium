@@ -33,7 +33,7 @@ import {
 } from '@podium/client-core/values'
 import type { MailReply } from '@podium/client-graph/mail-reply'
 import { streamItemIdOf } from '@podium/harness/browser'
-import { machinePathBasename, type TranscriptItem } from '@podium/model'
+import { machinePathBasename, splitMessageContext, type TranscriptItem } from '@podium/model'
 import * as Haptics from 'expo-haptics'
 import { untracked } from 'mobx'
 import { observer } from 'mobx-react-lite'
@@ -1403,7 +1403,7 @@ const TranscriptFeedRow = memo(
             <View style={styles.pendingBubbleLine}>
               <View style={styles.userCard}>
                 <MessageText
-                  text={row.pendingText}
+                  text={splitMessageContext(row.pendingText)?.body ?? row.pendingText}
                   style={styles.userText}
                   onRefPress={onRefPress}
                 />

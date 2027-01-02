@@ -1070,8 +1070,12 @@ export function messageContextOf(
   item: Pick<TranscriptItem, 'role' | 'text'>,
 ): MessageContextSplit | null {
   if (item.role !== 'user') return null
-  const split = splitMessageContext(item.text)
-  if (split) return { context: split.context, body: split.body, label: 'message context' }
+  // Files sent with a message are typed as their paths, in front of everything else.
+  const lines = item.text.split('\n')
+  const typed = lines.findIndex((line) => stagedAttachmentId(line) === undefined)
+  const paths = typed > 0 ? `${lines.slice(0, typed).join('\n')}\n` : ''
+  const split = splitMessageContext(item.text.slice(paths.length))
+  if (split) return { context: split.context, body: paths + split.body, label: 'message context' }
   return null
 }
 
@@ -1104,8 +1108,10 @@ export function messageAttachmentText(
     !message.attachments?.length
   )
     return item.text
-  const body = message.body.trimEnd()
-  if (item.text === message.body.trim()) return item.text
+  // The row shows the words without their context block (`messageContextOf`).
+  const words = splitMessageContext(message.body)?.body ?? message.body
+  const body = (item.text.endsWith(message.body.trimEnd()) ? message.body : words).trimEnd()
+  if (item.text === body.trim()) return item.text
   const prefix =
     body === ''
       ? item.text

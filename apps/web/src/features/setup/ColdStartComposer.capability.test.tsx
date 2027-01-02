@@ -20,6 +20,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { closeSetupAgents, setupAgentsRequest } from '@/features/setup-agents/open-setup-agents'
+import { promptBox, promptText, typePrompt } from '@/test-support/prompt-field'
 import { ColdStartComposer } from './ColdStartComposer'
 
 const machineId = asMachineId('machine-a')
@@ -159,14 +160,14 @@ describe('the empty-state agent menu lists available harnesses', () => {
   it('hands setup back as a selection and retains the prompt without launching', async () => {
     render(<ColdStartComposer first={false} />)
     const prompt = screen.getByLabelText('What do you want to work on?')
-    fireEvent.change(prompt, { target: { value: 'Keep my task draft' } })
+    typePrompt('Keep my task draft')
     await openMenu()
     fireEvent.click(screen.getByRole('menuitem', { name: 'Set up agents…' }))
     expect(setupAgentsRequest()).toMatchObject({ machineId, origin: 'menu' })
     const before = store.spawnDraftAgent.mock.calls.length
     act(() => setupAgentsRequest()?.onStart?.('codex'))
     expect(chip().textContent).toContain('Codex')
-    expect((prompt as HTMLTextAreaElement).value).toBe('Keep my task draft')
+    expect(promptText()).toBe('Keep my task draft')
     expect(store.spawnDraftAgent.mock.calls.length).toBe(before)
   })
 
@@ -202,9 +203,7 @@ describe('a signed-out harness still starts headed', () => {
     ).toBeTruthy()
     expect(screen.queryByText(/Open Settings → Agents/)).toBeNull()
 
-    fireEvent.change(screen.getByLabelText('What do you want to work on?'), {
-      target: { value: 'Sign in, then do the thing' },
-    })
+    typePrompt('Sign in, then do the thing')
     fireEvent.click(screen.getByRole('button', { name: 'Start task' }))
 
     expect(store.spawnDraftAgent).toHaveBeenCalledWith(
@@ -215,19 +214,15 @@ describe('a signed-out harness still starts headed', () => {
 })
 
 describe('the empty-state prompt answers the session focus chord', () => {
-  function textarea(): HTMLTextAreaElement {
-    return screen.getByLabelText('What do you want to work on?') as HTMLTextAreaElement
-  }
-
   it('puts the caret in the box from the shared slash chord', () => {
     render(<ColdStartComposer first={false} />)
-    expect(document.activeElement).not.toBe(textarea())
+    expect(document.activeElement).not.toBe(promptBox())
 
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: '/', ctrlKey: true, bubbles: true }))
     })
 
-    expect(document.activeElement).toBe(textarea())
+    expect(document.activeElement).toBe(promptBox())
   })
 
   it('puts the caret in the box from the native Focus Session Prompt hook', () => {
@@ -240,6 +235,6 @@ describe('the empty-state prompt answers the session focus chord', () => {
       hook?.()
     })
 
-    expect(document.activeElement).toBe(textarea())
+    expect(document.activeElement).toBe(promptBox())
   })
 })

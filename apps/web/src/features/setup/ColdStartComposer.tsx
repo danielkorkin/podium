@@ -8,6 +8,13 @@ import {
   selectedFirstTaskMachine,
   selectedFirstTaskRepository,
 } from '@podium/client-core/new-task'
+import {
+  appliedMentions,
+  mentionApplies,
+  mentionedLaunch,
+  mentionLaunchPatch,
+  promptWithMentions,
+} from '@podium/client-core/new-task-mentions'
 import { useFirstTaskRepositoryPicker } from '@podium/client-core/react'
 import { CLOUD_PLACE } from '@podium/model/browser'
 import { Cloud } from 'lucide-react'
@@ -28,6 +35,7 @@ import {
   draftForLaunchContext,
   draftForReportedModels,
   type LaunchPickContext,
+  lastLaunchPick,
   readLastLaunchPicks,
   rememberLaunchPick,
 } from '@podium/client-core/agent-models'
@@ -67,6 +75,7 @@ import {
   type IssueStage,
   machinePathBasename,
   machinePresence,
+  withoutMentionLinks,
 } from '@podium/model/browser'
 import { ChevronDown, Folder, Monitor, Paperclip, SlidersHorizontal } from 'lucide-react'
 import type { JSX } from 'react'
@@ -98,7 +107,11 @@ import { CapabilityAgentMenu } from '@/features/setup-agents/CapabilityAgentMenu
 import { useTipMoment } from '@/features/tips'
 import { useGitHubStarOnNewPrompt } from '@/features/tips/github-star-tip'
 import { noteFirstSend } from '@/features/worklist/first-send-tip'
-import { agentFleetStatus, candidateFromAvailability } from '@/lib/agent-capability'
+import {
+  type AgentRowStatus,
+  agentFleetStatus,
+  candidateFromAvailability,
+} from '@/lib/agent-capability'
 import { HelpButton } from '@/lib/ControlHelp'
 import {
   ISSUE_AGENT_KINDS,
@@ -107,6 +120,8 @@ import {
   issueAgentLabel,
 } from '@/lib/issue-agents'
 import { EffortPicker, ModelPicker } from '@/lib/ModelEffortPicker'
+import { type ChipTarget, MentionField, type MentionFieldHandle } from '@/lib/mentions/MentionField'
+import { type MentionOption, modelEffortOptions } from '@/lib/mentions/mention-options'
 import { ariaShortcut, modChord } from '@/lib/mod-chord'
 import { useMyCodingHarness } from '@/lib/my-preferences'
 import { PlanModeMenu } from '@/lib/PlanModeMenu'
@@ -115,9 +130,7 @@ import { registerQuoteSink } from '@/lib/quote/quote-sinks'
 import { headlessRuntimeDrivers, terminalRuntimeDriver } from '@/lib/runtime-driver-options'
 import { useFeature } from '@/lib/use-feature'
 import { useModelCatalog } from '@/lib/use-model-catalog'
-import { useNativeDraftText } from '@/lib/use-native-draft-text'
 import { cn } from '@/lib/utils'
-import { useColdStartPromptAutoGrow } from './cold-start-prompt-height'
 import { FIRST_PROMPT_ANCHOR, FirstPromptGhost, firstPromptCards } from './FirstPromptTip'
 import {
   clearFirstTaskDraft,
@@ -129,6 +142,7 @@ import {
 import { RunModeMenu } from './RunModeMenu'
 import { type RunMode, runModeChoice } from './run-mode'
 import { SetupError } from './SetupFeedback'
+import { useTaskMentions } from './use-task-mentions'
 
 const readMoreOpen = (raw: string | null): boolean => raw === 'open'
 const writeMoreOpen = (open: boolean): string | null => (open ? 'open' : null)
@@ -360,7 +374,8 @@ export function ColdStartComposer({
       )
   // What the selected machine reported for this harness; `undefined` until the
   // list arrives, or if it never does. See `draftForReportedModels`.
-  const reportedModels = useModelCatalog(selectedMachine?.id, cloud ? agent : undefined)[agent]
+  const modelCatalog = useModelCatalog(selectedMachine?.id, cloud ? agent : undefined)
+  const reportedModels = modelCatalog[agent]
   const availableHeadedDriver = runtimeDriversEnabled
     ? terminalRuntimeDriver(selectedMachine, agent)
     : undefined
@@ -418,7 +433,7 @@ export function ColdStartComposer({
   // credential belong to the agent shown, so picking one of those keeps that agent too.
   const picked =
     draft.launchPicked === true || pickedRunMode !== undefined || credentialPick !== undefined
-  const promptPreview = usePromptRulePreview(draft.title, selectedRepo?.repoId)
+  const promptPreview = usePromptRulePreview(withoutMentionLinks(draft.title), selectedRepo?.repoId)
   const rulePreview = picked || draft.pendingIssueId ? undefined : promptPreview
   const followRules = (): void => {
     setPickedRunMode(undefined)
@@ -473,18 +488,120 @@ export function ColdStartComposer({
     draft: { attachments: draft.attachments, uiState },
   })
 
-  const inputRef = useRef<HTMLTextAreaElement>(null)
-  const initialPrompt = useNativeDraftText(inputRef, draft.title)
+  const inputRef = useRef<MentionFieldHandle>(null)
   const [rootEl, setRootEl] = useState<HTMLFieldSetElement | null>(null)
-  useColdStartPromptAutoGrow({ taRef: inputRef, value: draft.title })
+
+  // ---- mentions (POD-280): what `@` names, and what naming it sets ----
+  const [mentionQuery, setMentionQuery] = useState<string | null>(null)
+  // As in the agent menu: one that is not installed here is not offered, any other says why.
+  const mentionHarnesses = useMemo(
+    () =>
+      agentOptions.flatMap(({ value, status }) => {
+        const { hidden, hint }: AgentRowStatus = status
+        return hidden ? [] : [{ kind: value, ...(hint ? { hint } : {}) }]
+      }),
+    [agentOptions],
+  )
+  const mentions = useTaskMentions({
+    text: draft.title,
+    query: mentionQuery,
+    agent,
+    model: draft.model,
+    models: modelCatalog,
+    harnesses: mentionHarnesses,
+    checkout: selectedCheckout,
+    machineId: selectedMachine?.id,
+  })
+  /** The controls as a launch would send them; while a rule still chooses, no agent is set. */
+  const launchControls = { ...draft, agent: rulePreview ? ('' as const) : agent, priority }
+  const applied = appliedMentions(draft.title, launchControls)
+  /** Controls a mention set, in the draft. The harness is marked as the one these belong to, or
+   *  the restore below would put its last model over them. */
+  const withPicks = (next: FirstTaskDraft): FirstTaskDraft => {
+    if (next.agent && next.agent !== agent) {
+      setPickedRunMode(undefined)
+      if (placeId) previousLaunchContext.current = { machineId: placeId, harness: next.agent }
+    }
+    return withoutCreateReservation(next)
+  }
+  const writePrompt = (title: string): void => {
+    const patch = mentionLaunchPatch(draft.title, title, draft, (kind) =>
+      lastLaunchPick(lastLaunchPicks, { machineId: placeId ?? '', harness: kind }),
+    )
+    setDraft(withPicks({ ...draft, ...patch, title }))
+  }
+  /** What a chip offers when it is clicked: to run this task with it, its levels, to take it out. */
+  const chipOptions = (chip: ChipTarget): MentionOption[] => {
+    const { mention } = chip
+    const group = 'This mention'
+    const use = (label: string, patch: Partial<FirstTaskDraft>): MentionOption[] =>
+      mentionApplies(mention, launchControls)
+        ? []
+        : [
+            {
+              id: 'use',
+              group,
+              label,
+              mark: mention,
+              run: () => setDraft(withPicks({ ...draft, ...patch })),
+            },
+          ]
+    const picked = { launchPicked: true, launchPickTouched: true }
+    const remove: MentionOption = {
+      id: 'remove',
+      group,
+      label: 'Remove',
+      run: () => chip.replace(''),
+    }
+    if (mention.kind === 'model') {
+      const kind = issueAgentKind(mention.agent)
+      return [
+        ...modelEffortOptions(
+          mention,
+          chip.label,
+          modelCatalog[mention.agent]?.find(({ value }) => value === mention.model),
+        ),
+        ...(kind
+          ? use('Run this task with it', {
+              agent: kind,
+              model: mention.model,
+              effort: mention.effort ?? AUTO,
+              ...picked,
+            })
+          : []),
+        remove,
+      ]
+    }
+    if (mention.kind === 'agent') {
+      const kind = issueAgentKind(mention.agent)
+      return [
+        ...(kind
+          ? use('Run this task with it', {
+              agent: kind,
+              ...lastLaunchPick(lastLaunchPicks, { machineId: placeId ?? '', harness: kind }),
+              ...picked,
+            })
+          : []),
+        remove,
+      ]
+    }
+    if (mention.kind === 'effort')
+      return [
+        // A level is a model's own: on Auto there is none to set it on.
+        ...(draft.model === AUTO
+          ? []
+          : use('Use for this task', { effort: mention.effort, ...picked })),
+        remove,
+      ]
+    if (mention.kind === 'priority')
+      return [...use('Set as the priority', { priority: mention.priority }), remove]
+    return [remove]
+  }
   // Mount-only: the overlay opens ready to type, and the caret lands after any
   // prompt the draft brought back.
   useEffect(() => {
     if (!autoFocus) return
-    const field = inputRef.current
-    if (!field) return
-    field.focus()
-    field.setSelectionRange(field.value.length, field.value.length)
+    inputRef.current?.focusEnd()
   }, [autoFocus])
   /**
    * THE FOCUS CHORD (POD-993). The session prompt already answers ⌘/ (and ⌘L
@@ -501,7 +618,7 @@ export function ColdStartComposer({
   const attachDisabled = busy || Boolean(draft.pendingIssueId || draft.createIssueId)
   const { processFiles } = attachments
   useEffect(() => {
-    const composer = inputRef.current
+    const composer = inputRef.current?.dom
     if (!rootEl || !composer || attachDisabled) return
     return registerQuoteSink({
       scope: rootEl,
@@ -626,13 +743,13 @@ export function ColdStartComposer({
   }
   const insertSecret = (marker: string): void => {
     const field = inputRef.current
-    const now = field?.value ?? draft.title
+    const now = field?.text() ?? draft.title
     // Given again under its name: the text already says where it belongs.
     if (!now.includes(marker))
       setDraft(
         withoutCreateReservation({
           ...draft,
-          title: insertSecretText(now, field?.selectionStart ?? now.length, marker),
+          title: insertSecretText(now, field?.caret() ?? now.length, marker),
         }),
       )
     setError(null)
@@ -734,6 +851,15 @@ export function ColdStartComposer({
           sessionId: asSessionId(randomUUID()),
           mutationId: asMutationId(randomUUID()),
         }
+
+  /** What the agent is told about the mentions in its prompt. */
+  const mentionFacts = {
+    ...(rulePreview ? {} : { runs: { agent, model: draft.model, effort: draft.effort } }),
+    priority,
+    tasks: mentions.tasks,
+    sessions: mentions.sessions,
+    branches: mentions.branches,
+  }
 
   /** `placed`: its secrets are on the machine, for these ids, and this prompt names them. */
   const start = (placed?: { ids: ReturnType<typeof createIds>; prompt: string }): void => {
@@ -880,7 +1006,9 @@ export function ColdStartComposer({
           ...(cloud ? { cloud: picker.place } : { machineId: asMachineId(placeId) }),
           ...(selectedRepo.repoId !== undefined ? { repoId: selectedRepo.repoId } : {}),
         },
-        firstPrompt: [placed?.prompt ?? prompt, brief].filter(Boolean).join('\n\n'),
+        firstPrompt: [promptWithMentions(placed?.prompt ?? prompt, mentionFacts), brief]
+          .filter(Boolean)
+          .join('\n\n'),
         agentKind: agent,
         ...pickedPriority,
         // Sent with what is shown: that starts when no rule chooses (POD-59).
@@ -1017,6 +1145,14 @@ export function ColdStartComposer({
         title,
         ...(text === title ? {} : { description: text }),
         ...pickedPriority,
+        // What its words name is kept for the day it starts, when no box sets it.
+        ...(mentionedLaunch(text).agent && draft.launchPicked
+          ? {
+              defaultAgent: agent,
+              ...(draft.model !== AUTO ? { defaultModel: draft.model } : {}),
+              ...(draft.effort !== AUTO ? { defaultEffort: draft.effort } : {}),
+            }
+          : {}),
         startNow: false,
       })
       // `create` files in Backlog; another column is a move after it.
@@ -1063,11 +1199,7 @@ export function ColdStartComposer({
       }),
     )
     requestAnimationFrame(() => {
-      const field = inputRef.current
-      if (!field) return
-      field.focus()
-      field.setSelectionRange(field.value.length, field.value.length)
-      field.scrollTop = field.scrollHeight
+      inputRef.current?.focusEnd()
     })
   }
   const words = countWords(draft.title)
@@ -1188,28 +1320,31 @@ export function ColdStartComposer({
               }
             }}
           >
-            <textarea
-              ref={inputRef}
-              aria-label="What do you want to work on?"
-              rows={2}
-              defaultValue={initialPrompt}
-              disabled={busy || Boolean(draft.pendingIssueId)}
-              data-ghosted={ghost ? 'true' : undefined}
-              aria-hidden={ghost || undefined}
-              onChange={(event) => {
-                const field = event.currentTarget
-                const taken = takeSecretCommand(field.value, field.selectionStart)
-                if (taken) {
-                  setSecret(taken.value)
-                  field.value = taken.text
-                  field.setSelectionRange(taken.caret, taken.caret)
-                }
-                setDraft(withoutCreateReservation({ ...draft, title: field.value }))
-              }}
-              onPaste={attachments.onPaste}
-              placeholder="What should change, and why?"
-              className="cold-start-input block w-full resize-none bg-transparent text-text-strong outline-none placeholder:text-text-dim disabled:opacity-60"
-            />
+            {/* A file pasted here is attached, before the field can take its name as text. */}
+            <div onPasteCapture={attachments.onPaste}>
+              <MentionField
+                ref={inputRef}
+                label="What do you want to work on?"
+                value={draft.title}
+                onChange={writePrompt}
+                intercept={(text, caret) => {
+                  const taken = takeSecretCommand(text, caret)
+                  if (!taken) return null
+                  // The field is mid-edit; the form opens once it is done.
+                  queueMicrotask(() => setSecret(taken.value))
+                  return taken
+                }}
+                onQuery={setMentionQuery}
+                options={mentions.options}
+                chipOptions={chipOptions}
+                refs={mentions.refs}
+                applied={applied}
+                placeholder="What should change, and why?"
+                disabled={busy || Boolean(draft.pendingIssueId)}
+                hidden={ghost}
+                className="cold-start-input text-text-strong"
+              />
+            </div>
             {ghost && <FirstPromptGhost />}
             {attachments.attachments.length > 0 && (
               <div className="px-8 pb-3">

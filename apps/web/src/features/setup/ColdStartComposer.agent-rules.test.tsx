@@ -7,6 +7,7 @@ import type { AgentRulePreview } from '@podium/client-graph/agent-rule-preview'
 import { asIssueId, asMachineId, asSessionId } from '@podium/model'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { typePrompt } from '@/test-support/prompt-field'
 import { ColdStartComposer } from './ColdStartComposer'
 
 const machineId = asMachineId('machine-a')
@@ -99,8 +100,7 @@ afterEach(() => {
   modelCatalogFixture.current = {}
 })
 
-const write = (text: string) =>
-  fireEvent.change(screen.getByRole('textbox'), { target: { value: text } })
+const write = (text: string) => typePrompt(text)
 const note = () => screen.queryByTestId('cold-start-rules')?.textContent
 async function launch() {
   const button = await screen.findByTestId('cold-start-launch')
